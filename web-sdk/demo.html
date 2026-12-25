@@ -252,7 +252,7 @@
         { gravity: 0.62, jumpForce: 1.18 },
         { proposedBy: "@demo/telemetry-bot", reason: "Player requested low-gravity moon physics patch", requireApproval: true }
       );
-      document.getElementById("status-msg").textContent = "Patch sent to Shift.app [!] Menubar Approval Gate!";
+      document.getElementById("status-msg").textContent = "Patch sent to CAPSLOCK [!] Menubar Approval Gate!";
     });
 
     // Connect to local Shift.app (:4820)
@@ -266,7 +266,7 @@
         const pill = document.getElementById("conn-pill");
         const label = document.getElementById("conn-label");
         pill.classList.toggle("live", ok);
-        label.textContent = ok ? "Shift.app :4820 LIVE" : "Standalone (Launch Shift.app for HUD & Sliders)";
+        label.textContent = ok ? "CAPSLOCK :4820 LIVE" : "Standalone (Launch CAPSLOCK for HUD & Sliders)";
       },
       onParams: (updated) => {
         Object.assign(liveParams, updated);
@@ -330,7 +330,7 @@
             running = false;
             finished = true;
             document.getElementById("status-msg").textContent =
-              `Run finished! ${Math.round(score)} pts in ${(elapsedMs / 1000).toFixed(2)}s — synced to Shift.app`;
+              `Run finished! ${Math.round(score)} pts in ${(elapsedMs / 1000).toFixed(2)}s · synced to CAPSLOCK`;
             ShiftLive.submitRun({ score, elapsedMs, playerName: "You" });
           }
         }
@@ -413,7 +413,7 @@
         ctx.fillText("PRESS SPACE OR CLICK TO RACE DAILY SEED #" + SEED, 165, 165);
         ctx.fillStyle = "#9aa1ac";
         ctx.font = "13px monospace";
-        ctx.fillText("Streams live telemetry to Shift.app HUD & receives real-time slider / voice physics", 118, 195);
+        ctx.fillText("Streams live telemetry to CAPSLOCK HUD & receives real-time slider / voice physics", 118, 195);
       }
 
       requestAnimationFrame(loop);

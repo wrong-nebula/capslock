@@ -2523,10 +2523,18 @@ img {
 }
 
 .ea-gatekeeper-fix code {
-  font-size: 0.75rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.71rem;
   color: var(--ink);
   overflow-x: auto;
   white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.ea-gatekeeper-fix code::-webkit-scrollbar,
+.ea-cmd-box code::-webkit-scrollbar {
+  display: none;
 }
 
 .ea-cmd-label {

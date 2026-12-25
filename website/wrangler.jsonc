@@ -19,7 +19,10 @@
       "/downloads/*",
       "/install.sh",
       "/install.ps1",
+      "/play",
       "/play/*",
+      "/games",
+      "/games/*",
       "/hosted/*",
       "/sdk/*",
       "/.well-known/*"

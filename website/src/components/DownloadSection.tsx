@@ -155,6 +155,7 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess }
             <div>
               <h3 className="footer-col-title">Core</h3>
               <ul className="footer-links">
+                <li><a href="/games">Live Play Directory</a></li>
                 <li><a href="#modes">Play Web &amp; Steam</a></li>
                 <li><a href="#lobby">Encrypted Squad Voice</a></li>
                 <li><a href="#engine">65% Ghost HUD Studio</a></li>

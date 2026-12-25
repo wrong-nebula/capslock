@@ -357,6 +357,248 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
   }
 }
 
+async function fetchMergedFeed(
+  env: RegistryEnv,
+  origin: string,
+  today: string,
+  limit = 32,
+  includeClay = true
+): Promise<{ games: FeedGameItem[]; registryCount: number; clayCount: number }> {
+  let dbGames: FeedGameItem[] = [];
+  if (env.REGISTRY_DB) {
+    const rows = await env.REGISTRY_DB.prepare(
+      `SELECT * FROM games WHERE visibility = 'public' ORDER BY updated_at DESC LIMIT ?`
+    )
+      .bind(limit)
+      .all<GameRow>();
+    dbGames = rows.results.map((r) => rowToFeedItem(r, origin, today));
+  }
+
+  const clayGames = includeClay ? await fetchClayLiveGames(origin, today) : [];
+  const seen = new Set<string>();
+  const merged: FeedGameItem[] = [];
+  for (const g of [...dbGames, ...clayGames]) {
+    if (seen.has(g.slug)) continue;
+    seen.add(g.slug);
+    merged.push(g);
+  }
+
+  return {
+    games: merged.slice(0, limit),
+    registryCount: dbGames.length,
+    clayCount: clayGames.length,
+  };
+}
+
+function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): string {
+  const cardsHtml = games
+    .map((g) => {
+      const monogram = escapeHtml(g.title.slice(0, 2).toUpperCase());
+      const thumb = g.thumbnailUrl
+        ? `<div class="tile-cover"><div class="tile-fallback">${monogram}</div><img src="${escapeHtml(g.thumbnailUrl)}" alt="${escapeHtml(g.title)}" loading="lazy" onerror="this.remove()" /></div>`
+        : `<div class="tile-cover"><div class="tile-fallback">${monogram}</div></div>`;
+      return `
+      <article class="tile" data-source="${escapeHtml(g.sourceKind)}" data-live="${g.hasLiveControls ? '1' : '0'}" data-seed="${g.hasDailySeed ? '1' : '0'}">
+        <a href="${escapeHtml(g.playPageUrl)}" class="tile-link">${thumb}</a>
+        <div class="tile-body">
+          <div class="tile-badges">
+            <span class="badge">${escapeHtml(g.genre)}</span>
+            ${g.hasLiveControls ? '<span class="badge live">LIVE SLIDERS</span>' : ''}
+          </div>
+          <a href="${escapeHtml(g.playPageUrl)}" class="tile-title">${escapeHtml(g.title)}</a>
+          <p class="tile-tagline">${escapeHtml(g.tagline)}</p>
+          <div class="tile-actions">
+            <a class="btn-sm primary" href="${escapeHtml(g.playPageUrl)}">Play</a>
+            <a class="btn-sm ghost" href="${escapeHtml(g.portalUri)}">Open in CAPSLOCK</a>
+            <a class="btn-sm ghost" href="${escapeHtml(g.remixUrl)}" target="_blank" rel="noopener">Remix in Clay</a>
+          </div>
+        </div>
+      </article>`;
+    })
+    .join('');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CAPSLOCK Play · WebGPU, Clay & Hosted Indie Games</title>
+  <meta name="description" content="Live playable web games from Clay, Swingverse, and R2-hosted CAPSLOCK builds with 1-click Ghost Races and live sliders." />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: #0c0e11; color: #f4f6f8;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding-bottom: 22px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: #f4f6f8; text-decoration: none; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-dot { width: 8px; height: 8px; border-radius: 999px; background: #4ade80; box-shadow: 0 0 12px rgba(74,222,128,0.65); }
+    .nav-links { display: flex; align-items: center; gap: 14px; font-size: 0.86rem; }
+    .nav-links a { color: #9aa4b2; text-decoration: none; }
+    .nav-links a:hover { color: #f4f6f8; }
+    .hero { padding: 34px 0 24px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; }
+    .hero h1 { margin: 0 0 6px; font-size: clamp(1.7rem, 3.2vw, 2.35rem); letter-spacing: -0.035em; }
+    .hero p { margin: 0; color: #9aa4b2; max-width: 56ch; line-height: 1.5; }
+    .submit-bar {
+      margin: 8px 0 22px; display: flex; flex-wrap: wrap; gap: 10px;
+      padding: 10px; border-radius: 16px; background: #13161b; border: 1px solid rgba(255,255,255,0.1);
+    }
+    .submit-bar input {
+      flex: 1; min-width: 240px; height: 40px; padding: 0 14px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1); background: #0b0d10; color: #f4f6f8;
+      font-size: 0.9rem; outline: none;
+    }
+    .submit-bar input:focus { border-color: rgba(74,222,128,0.55); }
+    .submit-bar button {
+      height: 40px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer;
+      background: #4ade80; color: #05180c; font-weight: 700; font-size: 0.88rem;
+    }
+    .submit-msg { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #4ade80; display: none; }
+    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+    .chip {
+      height: 32px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; font-weight: 600;
+    }
+    .chip[data-active="1"] { background: rgba(74,222,128,0.16); border-color: rgba(74,222,128,0.45); color: #4ade80; }
+    .seed-pill { margin-left: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #9aa4b2; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    .tile {
+      border-radius: 16px; overflow: hidden; background: #14171c;
+      border: 1px solid rgba(255,255,255,0.09); display: flex; flex-direction: column;
+      transition: transform 160ms ease, border-color 160ms ease;
+    }
+    .tile:hover { transform: translateY(-2px); border-color: rgba(74,222,128,0.34); }
+    .tile-link { display: block; text-decoration: none; }
+    .tile-cover {
+      position: relative; width: 100%; height: 168px;
+      background: radial-gradient(circle at 28% 24%, rgba(74,222,128,0.18), #0b0d10 72%);
+      overflow: hidden;
+    }
+    .tile-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tile-fallback {
+      width: 100%; height: 100%; display: grid; place-items: center;
+      font-size: 2.2rem; font-weight: 800; letter-spacing: -0.04em; color: #4ade80;
+    }
+    .tile-body { padding: 14px 15px 16px; display: flex; flex-direction: column; flex: 1; }
+    .tile-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1;
+    }
+    .badge.live { background: rgba(74,222,128,0.14); border-color: rgba(74,222,128,0.42); color: #4ade80; }
+    .tile-title {
+      color: #f4f6f8; text-decoration: none; font-size: 1.05rem; font-weight: 700;
+      letter-spacing: -0.02em; margin-bottom: 5px; display: block;
+    }
+    .tile-tagline {
+      margin: 0 0 14px; font-size: 0.84rem; color: #9aa4b2; line-height: 1.45;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      flex: 1;
+    }
+    .tile-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn-sm {
+      display: inline-flex; align-items: center; justify-content: center; height: 32px;
+      padding: 0 11px; border-radius: 999px; text-decoration: none; font-size: 0.78rem; font-weight: 600;
+    }
+    .btn-sm.primary { background: #4ade80; color: #05180c; }
+    .btn-sm.ghost { background: rgba(255,255,255,0.06); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-dot"></span><span>CAPSLOCK PLAY</span></a>
+      <nav class="nav-links">
+        <a href="/">Home</a>
+        <a href="/api/v1/feed">JSON Feed</a>
+        <a href="https://clay.now" target="_blank" rel="noopener">Build on Clay</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div>
+        <h1>Playable web &amp; Clay games.</h1>
+        <p>Every game below launches in a native frameless CAPSLOCK window with 65% Ghost HUD, deterministic daily seeds, live sliders, and 1-click Remix in Clay.</p>
+      </div>
+    </section>
+
+    <form class="submit-bar" id="publish-form">
+      <input id="publish-url" type="url" required placeholder="Paste any Clay, Swingverse, itch.io, or WebGPU game URL to ship to CAPSLOCK..." />
+      <button type="submit" id="publish-btn">Publish URL ($0)</button>
+      <div class="submit-msg" id="publish-msg"></div>
+    </form>
+
+    <div class="filters" role="group" aria-label="Filter games">
+      <button type="button" class="chip" data-filter="all" data-active="1">All (${games.length})</button>
+      <button type="button" class="chip" data-filter="clay" data-active="0">Clay Live</button>
+      <button type="button" class="chip" data-filter="bundle" data-active="0">Hosted R2</button>
+      <button type="button" class="chip" data-filter="url" data-active="0">Web URLs</button>
+      <span class="seed-pill">DAILY SEED · ${escapeHtml(today)}</span>
+    </div>
+
+    <section class="grid" id="games-grid">
+      ${cardsHtml}
+    </section>
+  </div>
+
+  <script>
+    document.querySelectorAll('.chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const f = btn.getAttribute('data-filter');
+        document.querySelectorAll('.chip').forEach((b) => b.setAttribute('data-active', b === btn ? '1' : '0'));
+        document.querySelectorAll('.tile').forEach((tile) => {
+          const src = tile.getAttribute('data-source');
+          tile.style.display = f === 'all' || src === f ? '' : 'none';
+        });
+      });
+    });
+
+    const form = document.getElementById('publish-form');
+    const urlInput = document.getElementById('publish-url');
+    const msg = document.getElementById('publish-msg');
+    const submitBtn = document.getElementById('publish-btn');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Publishing...';
+      msg.style.display = 'block';
+      msg.style.color = '#9aa4b2';
+      msg.textContent = 'Checking capslock.json & OpenGraph metadata...';
+      try {
+        const res = await fetch('/api/v1/publish/url', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: urlInput.value.trim(), visibility: 'public' }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          msg.style.color = '#f87171';
+          msg.textContent = data.error || 'Could not publish URL.';
+        } else {
+          msg.style.color = '#4ade80';
+          msg.innerHTML = 'Live! Open <a href="' + data.playPageUrl + '" style="color:#4ade80">' + data.playPageUrl + '</a>';
+          urlInput.value = '';
+        }
+      } catch (err) {
+        msg.style.color = '#f87171';
+        msg.textContent = 'Network error while publishing.';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Publish URL ($0)';
+      }
+    });
+  </script>
+</body>
+</html>`;
+}
+
 function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today: string): string {
   const monogram = escapeHtml(game.title.slice(0, 2).toUpperCase());
   const coverHtml = game.thumbnailUrl
@@ -416,15 +658,22 @@ function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today: strin
     h1 { margin: 0 0 8px; font-size: 1.75rem; letter-spacing: -0.03em; }
     p.tagline { margin: 0 0 20px; color: #9aa4b2; line-height: 1.5; }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-    a.btn {
+    a.btn, button.btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       height: 44px; padding: 0 18px; border-radius: 999px; text-decoration: none;
-      font-weight: 600; font-size: 0.9rem; transition: transform 140ms ease, opacity 140ms ease;
+      font-weight: 600; font-size: 0.9rem; cursor: pointer; font-family: inherit;
+      transition: transform 140ms ease, opacity 140ms ease;
     }
-    a.btn:active { transform: scale(0.97); }
-    a.btn.primary { background: #4ade80; color: #05180c; }
-    a.btn.secondary { background: rgba(255,255,255,0.09); color: #f8fafc; border: 1px solid rgba(255,255,255,0.14); }
-    a.btn.clay { background: rgba(255,255,255,0.04); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
+    a.btn:active, button.btn:active { transform: scale(0.97); }
+    .btn.primary { background: #4ade80; color: #05180c; border: 0; }
+    .btn.secondary { background: rgba(255,255,255,0.09); color: #f8fafc; border: 1px solid rgba(255,255,255,0.14); }
+    .btn.clay { background: rgba(255,255,255,0.04); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
+    .top-crumb {
+      position: absolute; top: 14px; left: 14px; z-index: 3;
+      padding: 6px 12px; border-radius: 999px; background: rgba(11,13,16,0.72);
+      border: 1px solid rgba(255,255,255,0.14); color: #f4f6f8; text-decoration: none;
+      font-size: 0.78rem; font-weight: 600; backdrop-filter: blur(8px);
+    }
     .ghost-box {
       margin-top: 22px; padding: 14px 16px; border-radius: 14px;
       background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
@@ -450,7 +699,8 @@ function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today: strin
   </style>
 </head>
 <body>
-  <article class="card">
+  <article class="card" style="position:relative">
+    <a class="top-crumb" href="/games">← All Games</a>
     ${coverHtml}
     <div class="body">
       <div class="badges">
@@ -463,8 +713,9 @@ function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today: strin
       <p class="tagline">${escapeHtml(game.tagline)}</p>
       <div class="actions">
         <a class="btn primary" href="${escapeHtml(game.portalUri)}">Open in CAPSLOCK</a>
-        <a class="btn secondary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">Race Daily Seed</a>
+        <a class="btn secondary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">${game.sourceKind === 'bundle' ? 'Play Hosted' : 'Race Daily Seed'}</a>
         <a class="btn clay" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener">Remix in Clay</a>
+        <button type="button" class="btn clay" id="copy-portal-btn" data-uri="${escapeHtml(game.portalUri)}">Copy Squad Link</button>
       </div>
       <div class="ghost-box">
         <div class="ghost-head">
@@ -479,6 +730,19 @@ function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today: strin
       </div>
     </div>
   </article>
+  <script>
+    const copyBtn = document.getElementById('copy-portal-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        const uri = copyBtn.getAttribute('data-uri') || '';
+        try {
+          await navigator.clipboard.writeText(uri);
+          copyBtn.textContent = 'Copied capslock://';
+          setTimeout(() => { copyBtn.textContent = 'Copy Squad Link'; }, 1800);
+        } catch {}
+      });
+    }
+  </script>
 </body>
 </html>`;
 }
@@ -522,41 +786,35 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const includeClay = url.searchParams.get('includeClay') !== '0';
     const limitRaw = Number(url.searchParams.get('limit') ?? 32);
     const limit = Math.max(1, Math.min(60, Number.isFinite(limitRaw) ? limitRaw : 32));
-
-    let dbGames: FeedGameItem[] = [];
-    if (env.REGISTRY_DB) {
-      const rows = await env.REGISTRY_DB.prepare(
-        `SELECT * FROM games WHERE visibility = 'public' ORDER BY updated_at DESC LIMIT ?`
-      )
-        .bind(limit)
-        .all<GameRow>();
-      dbGames = rows.results.map((r) => rowToFeedItem(r, url.origin, today));
-    }
-
-    const clayGames = includeClay ? await fetchClayLiveGames(url.origin, today) : [];
-    const seen = new Set<string>();
-    const merged: FeedGameItem[] = [];
-    for (const g of [...dbGames, ...clayGames]) {
-      if (seen.has(g.slug)) continue;
-      seen.add(g.slug);
-      merged.push(g);
-    }
+    const feed = await fetchMergedFeed(env, url.origin, today, limit, includeClay);
 
     return jsonResponse(
       {
         ok: true,
         spec: 'capslock/0.1',
         dailySeed: today,
-        count: merged.length,
+        count: feed.games.length,
         sources: {
-          registry: dbGames.length,
-          clay: clayGames.length,
+          registry: feed.registryCount,
+          clay: feed.clayCount,
         },
-        games: merged.slice(0, limit),
+        games: feed.games,
       },
       200,
       { 'cache-control': 'public, max-age=45' }
     );
+  }
+
+  // 2b. Live Playable Games Directory (/games and /play)
+  if ((path === '/games' || path === '/games/' || path === '/play' || path === '/play/') && request.method === 'GET') {
+    const feed = await fetchMergedFeed(env, url.origin, today, 36, true);
+    return new Response(renderGamesDirectoryHtml(feed.games, today), {
+      status: 200,
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=30',
+      },
+    });
   }
 
   // 3. Path 1: Zero-Friction URL Publish (Clay, Swingverse, itch.io, Vercel, custom domains)
@@ -981,10 +1239,10 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       'cross-origin-resource-policy': 'cross-origin',
       'content-security-policy': [
         "default-src 'self' blob: data:",
-        `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: ${url.origin}`,
+        `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: ${url.origin} https://static.cloudflareinsights.com`,
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' blob: data: https:",
-        `connect-src 'self' ${url.origin} http://127.0.0.1:4820 http://127.0.0.1:1337 https://clay.now https://clay.wrong.systems`,
+        `connect-src 'self' ${url.origin} https://cloudflareinsights.com http://127.0.0.1:4820 http://127.0.0.1:1337 https://clay.now https://clay.wrong.systems`,
       ].join('; '),
     });
 
