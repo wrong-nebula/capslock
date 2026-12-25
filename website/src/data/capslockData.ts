@@ -1,94 +1,68 @@
 export interface StarterCommand {
   id: string;
   label: string;
+  icon: 'play' | 'mic' | 'sparkles' | 'flag' | 'sliders';
   mode: 'Play' | 'Squad' | 'Ship';
-  tier: string;
-  latency: string;
-  tokens: string;
-  target: string;
+  badgeLabel: string;
+  metaLabel: string;
   outcome: string;
+  spaceIndex: 0 | 1 | 2 | 3;
+  needsApproval?: boolean;
+  approvedOutcome?: string;
 }
 
 export const STARTER_COMMANDS: StarterCommand[] = [
   {
     id: 'play-swingverse',
     label: 'Play Swingverse',
+    icon: 'play',
     mode: 'Play',
-    tier: 'T0 GRAMMAR',
-    latency: '0.16 ms',
-    tokens: '0 tok',
-    target: 'swingverse.app · Chrome App',
-    outcome: 'Launches Swingverse in a frameless native window with gamepad support and Ghost HUD pinned.',
+    badgeLabel: 'Launch Game',
+    metaLabel: 'Instant · Local',
+    outcome: 'Opens Swingverse fullscreen with gamepad and Ghost HUD ready.',
+    spaceIndex: 0,
+  },
+  {
+    id: 'join-voice',
+    label: "Join Maya's voice",
+    icon: 'mic',
+    mode: 'Squad',
+    badgeLabel: 'Squad Voice',
+    metaLabel: '11 ms · E2EE',
+    outcome: 'Drops you into encrypted voice with Maya & Kai, no server setup.',
+    spaceIndex: 1,
+  },
+  {
+    id: 'ask-claude',
+    label: 'Ask @claude to fix jump',
+    icon: 'sparkles',
+    mode: 'Ship',
+    badgeLabel: 'Needs OK',
+    metaLabel: '1-tap approval',
+    outcome: '@claude proposes +12% jump height in Swingverse.',
+    approvedOutcome: 'Pushed +12% jump height live to Swingverse (say "undo" anytime).',
+    spaceIndex: 2,
+    needsApproval: true,
   },
   {
     id: 'race-maya',
     label: "Race Maya's ghost",
+    icon: 'flag',
     mode: 'Squad',
-    tier: 'T0 GRAMMAR',
-    latency: '0.24 ms',
-    tokens: '0 tok',
-    target: 'Ghost HUD · Seed #2026',
-    outcome: 'Loads Maya Lin’s 9,420 pts verified GhostReceipt and starts a live split timer.',
-  },
-  {
-    id: 'join-voice',
-    label: 'Join Squad voice',
-    mode: 'Squad',
-    tier: 'T0 GRAMMAR',
-    latency: '11 ms',
-    tokens: '0 tok',
-    target: 'E2EE Opus · #capslock-squad',
-    outcome: 'Joins private encrypted voice (Maya · Kai +5) with speaker echo cancellation, no Discord server needed.',
-  },
-  {
-    id: 'open-spawn',
-    label: 'Open Spawn · Tokyo Loft',
-    mode: 'Play',
-    tier: 'T0 GRAMMAR',
-    latency: '0.18 ms',
-    tokens: '0 tok',
-    target: 'spawn.co · Co-op World',
-    outcome: 'Drops you straight into Sora’s co-op Spawn room with your Chrome session and squad voice live.',
-  },
-  {
-    id: 'launch-helldivers',
-    label: 'Launch Helldivers 2',
-    mode: 'Play',
-    tier: 'T0 GRAMMAR',
-    latency: '0.19 ms',
-    tokens: '0 tok',
-    target: 'Steam · Native Shelf',
-    outcome: 'Starts Helldivers 2 from your Steam library with your 65% ghost HUD floating cleanly over fullscreen.',
+    badgeLabel: 'Ghost Race',
+    metaLabel: '0.24 ms · Local',
+    outcome: 'Loads Maya’s 9,420 pt run with a live split timer in your HUD.',
+    spaceIndex: 1,
   },
   {
     id: 'tune-gravity',
-    label: 'Set gravity to 0.72g',
+    label: 'Set gravity 0.72g',
+    icon: 'sliders',
     mode: 'Ship',
-    tier: 'T2 LIVE SDK',
-    latency: '4.6 ms',
-    tokens: '0 tok',
-    target: 'capslock-live.js · :1337',
-    outcome: 'Hot-patches gravity=0.72 inside your running web game canvas without reloading.',
-  },
-  {
-    id: 'obs-clip',
-    label: 'Save OBS clip',
-    mode: 'Squad',
-    tier: 'T2 BRIDGE',
-    latency: '6.2 ms',
-    tokens: '0 tok',
-    target: 'OBS WebSocket · :4455',
-    outcome: 'Saves the last 30s replay clip and drops it straight into Squad chat.',
-  },
-  {
-    id: 'ship-squad',
-    label: 'Ask @claude to tune physics',
-    mode: 'Ship',
-    tier: 'T4 MESH [!]',
-    latency: '140 ms',
-    tokens: '~180 tok',
-    target: 'Menubar [!] Approval Gate',
-    outcome: 'Stages a live physics patch behind a 1-tap [!] approval gate while your squad keeps playing.',
+    badgeLabel: 'Live Slider',
+    metaLabel: '4.6 ms · Local',
+    outcome: 'Changes gravity to 0.72g inside your running game, no reload.',
+    spaceIndex: 3,
   },
 ];
 

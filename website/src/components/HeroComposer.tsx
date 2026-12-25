@@ -1,9 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Check, Flag, Mic, Play, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { STARTER_COMMANDS, type StarterCommand } from '../data/capslockData';
+import { playClayUi } from '../utils/clayUiSound';
 
 interface HeroComposerProps {
   onNotify: (message: string) => void;
+}
+
+function CommandIcon({ kind }: { kind: StarterCommand['icon'] }) {
+  switch (kind) {
+    case 'play':
+      return <Play size={13} strokeWidth={2.3} />;
+    case 'mic':
+      return <Mic size={13} strokeWidth={2.3} />;
+    case 'sparkles':
+      return <Sparkles size={13} strokeWidth={2.3} />;
+    case 'flag':
+      return <Flag size={13} strokeWidth={2.3} />;
+    case 'sliders':
+      return <SlidersHorizontal size={13} strokeWidth={2.3} />;
+  }
 }
 
 function resolveFreeformCommand(raw: string): StarterCommand {
@@ -17,48 +33,50 @@ function resolveFreeformCommand(raw: string): StarterCommand {
     return {
       id: 'custom-slider',
       label: q,
+      icon: 'sliders',
       mode: 'Ship',
-      tier: 'T2 LIVE SDK',
-      latency: '4.6 ms',
-      tokens: '0 tok',
-      target: 'capslock-live.js · :1337',
-      outcome: `Hot-patched "${q}" directly into the live canvas without reloading.`,
+      badgeLabel: 'Live Slider',
+      metaLabel: '4.6 ms · Local',
+      outcome: `Updates "${q}" inside your running game with zero reload.`,
+      spaceIndex: 3,
     };
   }
   if (lower.includes('@') || lower.includes('claude') || lower.includes('gemini') || lower.includes('gpt') || lower.includes('ask ')) {
     return {
       id: 'custom-mesh',
       label: q,
+      icon: 'sparkles',
       mode: 'Ship',
-      tier: 'T4 MESH [!]',
-      latency: '135 ms',
-      tokens: '~190 tok',
-      target: 'Menubar [!] Approval Gate',
-      outcome: `Staged "${q}" behind a 1-tap [!] approval gate.`,
+      badgeLabel: 'Needs OK',
+      metaLabel: '1-tap approval',
+      outcome: `Staged "${q}" and waiting for your 1-tap OK before changing anything.`,
+      approvedOutcome: `Approved and applied "${q}" live.`,
+      spaceIndex: 2,
+      needsApproval: true,
     };
   }
   if (lower.includes('voice') || lower.includes('squad') || lower.includes('maya') || lower.includes('kai')) {
     return {
       id: 'custom-squad',
       label: q,
+      icon: 'mic',
       mode: 'Squad',
-      tier: 'T0 GRAMMAR',
-      latency: '11 ms',
-      tokens: '0 tok',
-      target: 'E2EE Squad Room',
-      outcome: `Executed "${q}" over AES-256-GCM Squad Voice with Neural Echo Cancellation.`,
+      badgeLabel: 'Squad Voice',
+      metaLabel: '11 ms · E2EE',
+      outcome: `Connects "${q}" over private encrypted voice with echo cancellation.`,
+      spaceIndex: 1,
     };
   }
 
   return {
     id: 'custom-run',
     label: q,
+    icon: 'play',
     mode: 'Play',
-    tier: 'T0 BITMASK',
-    latency: '0.16 ms',
-    tokens: '0 tok',
-    target: 'CommandSearchCoordinator · Local',
-    outcome: `Matched "${q}" locally in 0.16 ms via 64-bit bitmask search (0 tokens).`,
+    badgeLabel: 'Launch Game',
+    metaLabel: '0.16 ms · Local',
+    outcome: `Matched "${q}" instantly on your Mac with zero cloud delay.`,
+    spaceIndex: 0,
   };
 }
 
@@ -96,12 +114,14 @@ const OVERLAY_SPACES = [
 export function HeroComposer({ onNotify }: HeroComposerProps) {
   const [query, setQuery] = useState(STARTER_COMMANDS[0].label);
   const [activeCommand, setActiveCommand] = useState<StarterCommand>(STARTER_COMMANDS[0]);
+  const [approvedId, setApprovedId] = useState<string | null>(null);
   const [stageMode, setStageMode] = useState<'hardware' | 'ui'>('hardware');
   const [spaceIdx, setSpaceIdx] = useState(0);
   const [cycleReady, setCycleReady] = useState(false);
   const [stageInView, setStageInView] = useState(true);
   const [stageHovered, setStageHovered] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
+  const [cyclePausedUntil, setCyclePausedUntil] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const lastZone = useRef<'top' | 'scrolled'>('top');
   const preloadedSpaces = useRef(false);
@@ -156,19 +176,20 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
     };
   }, [stageMode]);
 
-  // Smoothly cycle 1 -> 2 -> 3 -> 4 when Overlay is visible, decoded, not hovered, and motion allowed
+  // Smooth, low-overhead 1 -> 2 -> 3 -> 4 space cycling when Overlay is visible
   useEffect(() => {
     if (stageMode !== 'ui' || !cycleReady || !stageInView || stageHovered || !tabVisible) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (mq.matches) return;
 
-    const id = window.setInterval(() => {
+    const timer = window.setInterval(() => {
+      if (Date.now() < cyclePausedUntil) return;
       setSpaceIdx((prev) => (prev + 1) % OVERLAY_SPACES.length);
     }, 3200);
-    return () => window.clearInterval(id);
-  }, [stageMode, cycleReady, stageInView, stageHovered, tabVisible]);
+    return () => window.clearInterval(timer);
+  }, [stageMode, cycleReady, stageInView, stageHovered, tabVisible, cyclePausedUntil]);
 
-  // Auto-switch from Physical Key to full Real macOS UI as the user scrolls down,
-  // and back to Physical Key when scrolling back to the top.
+  // Auto-switch from the physical keycap to the full macOS UI as the user scrolls down
   useEffect(() => {
     let rafId = 0;
 
@@ -208,22 +229,45 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
     };
   }, []);
 
+  const syncStageToCommand = (cmd: StarterCommand) => {
+    setSpaceIdx(cmd.spaceIndex);
+    setCyclePausedUntil(Date.now() + 7000);
+    if (stageMode !== 'ui') {
+      setStageMode('ui');
+    }
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const cleaned = query.trim();
     if (!cleaned) {
-      onNotify('Type a command or tap any starter chip below.');
+      onNotify('Type a command or tap any chip below.');
       return;
     }
+    playClayUi('press');
+    window.setTimeout(() => playClayUi('release'), 90);
     const resolved = resolveFreeformCommand(cleaned);
     setActiveCommand(resolved);
-    onNotify(`${resolved.tier} · ${resolved.latency} (${resolved.tokens})`);
+    setApprovedId(null);
+    syncStageToCommand(resolved);
+    onNotify(`${resolved.badgeLabel} · ${resolved.metaLabel}`);
   };
 
   const handleChipClick = (cmd: StarterCommand) => {
+    playClayUi('select');
     setQuery(cmd.label);
     setActiveCommand(cmd);
+    setApprovedId(null);
+    syncStageToCommand(cmd);
   };
+
+  const handleApprovePreview = () => {
+    playClayUi('crystal');
+    setApprovedId(activeCommand.id);
+    onNotify('Approved and applied live');
+  };
+
+  const isApproved = approvedId === activeCommand.id;
 
   return (
     <section id="top" className="hero">
@@ -233,19 +277,22 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
           Browser and AI-built games have no launcher, no voice party, no ghost races, and no HUD. Press Caps Lock to wrap Swingverse, Spawn, Clay, itch.io, and your Steam library in one ultra-light native overlay.
         </p>
 
+        <p className="composer-hint">Try what happens when you press Caps Lock:</p>
+
         <form className="composer-shell" onSubmit={handleSubmit} role="search" aria-label="Try a CAPSLOCK command">
           <button
             type="button"
             className="composer-keycap-btn"
             aria-label="Simulate Caps Lock key press"
-            title="Press Caps Lock"
+            title="Cycle example command"
             onClick={() => {
               const nextIdx = (STARTER_COMMANDS.findIndex((c) => c.id === activeCommand.id) + 1) % STARTER_COMMANDS.length;
               handleChipClick(STARTER_COMMANDS[nextIdx]);
             }}
           >
             <span className="composer-keycap-dot" aria-hidden="true" />
-            <ArrowUp size={16} strokeWidth={2.4} />
+            <ArrowUp size={13} strokeWidth={2.5} />
+            <span>Caps</span>
           </button>
 
           <input
@@ -253,7 +300,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
             className="composer-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder='Try "Play Swingverse", "Join Squad voice", or "Set gravity to 0.72g"...'
+            placeholder='Try "Play Swingverse", "Join Maya&apos;s voice", or "Ask @claude"...'
             aria-label="CAPSLOCK command input"
             maxLength={140}
           />
@@ -270,9 +317,11 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
               type="button"
               className="starter-chip"
               data-active={activeCommand.id === cmd.id}
+              onMouseEnter={() => playClayUi('hover')}
               onClick={() => handleChipClick(cmd)}
             >
-              {cmd.label}
+              <CommandIcon kind={cmd.icon} />
+              <span>{cmd.label}</span>
             </button>
           ))}
         </div>
@@ -280,12 +329,25 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
         <div className="command-trace-slot" aria-live="polite">
           <div className="command-trace-pill">
             <div className="command-trace-left">
-              <span className="tier-badge">{activeCommand.tier}</span>
-              <span className="command-trace-outcome">{activeCommand.outcome}</span>
+              <span className="tier-badge" data-approved={isApproved}>
+                {isApproved ? 'Applied' : activeCommand.badgeLabel}
+              </span>
+              <span className="command-trace-outcome">
+                {isApproved && activeCommand.approvedOutcome ? activeCommand.approvedOutcome : activeCommand.outcome}
+              </span>
             </div>
-            <span className="command-trace-meta tabular">
-              {activeCommand.latency} · {activeCommand.tokens}
-            </span>
+            {activeCommand.needsApproval && !isApproved ? (
+              <button type="button" className="trace-approve-btn" onClick={handleApprovePreview}>
+                Approve
+              </button>
+            ) : isApproved ? (
+              <span className="trace-approved-tag">
+                <Check size={13} strokeWidth={2.6} />
+                Live
+              </span>
+            ) : (
+              <span className="command-trace-meta tabular">{activeCommand.metaLabel}</span>
+            )}
           </div>
         </div>
 
@@ -350,7 +412,6 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
               </div>
             </div>
           </div>
-
           <p className="stage-caption">
             Native on macOS, Windows, and Linux. Runs locally on <span className="mono">127.0.0.1:1337</span>.
           </p>

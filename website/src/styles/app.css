@@ -325,7 +325,7 @@ img {
 
 /* Elevated pure-white pill command composer */
 .composer-shell {
-  margin: 34px auto 0;
+  margin: 0 auto;
   max-width: 680px;
   display: flex;
   align-items: center;
@@ -343,19 +343,30 @@ img {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05), 0 16px 42px rgba(21, 128, 61, 0.11);
 }
 
+.composer-hint {
+  margin: 26px auto 10px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  letter-spacing: -0.005em;
+}
+
 .composer-keycap-btn {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  height: 38px;
+  padding: 0 12px;
   border-radius: 999px;
-  border: 0;
+  border: 1px solid rgba(22, 22, 22, 0.08);
   background: var(--surface-subtle);
   color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
   cursor: pointer;
-  position: relative;
   transition: background-color 150ms ease, transform 140ms var(--ease-out);
 }
 
@@ -364,11 +375,8 @@ img {
 }
 
 .composer-keycap-dot {
-  position: absolute;
-  top: 7px;
-  left: 7px;
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
   background: var(--phosphor-deep);
 }
@@ -413,10 +421,10 @@ img {
   }
 }
 
-/* 8 Starter Chips (Womp 2-row centered chip cloud) */
+/* 5 Starter Chips (clean single row on desktop) */
 .chip-cloud {
-  margin: 18px auto 0;
-  max-width: 720px;
+  margin: 16px auto 0;
+  max-width: 860px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -457,11 +465,11 @@ img {
   }
 }
 
-/* Live interactive command trace bar (reserved min-height -> zero CLS!) */
+/* Live interactive command preview bar (reserved min-height -> zero CLS!) */
 .command-trace-slot {
-  margin: 18px auto 0;
-  max-width: 680px;
-  min-height: 60px;
+  margin: 14px auto 0;
+  max-width: 740px;
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -474,7 +482,7 @@ img {
   justify-content: space-between;
   gap: 12px;
   text-align: left;
-  padding: 11px 16px;
+  padding: 10px 14px;
   border-radius: 16px;
   background: var(--surface-dark);
   color: var(--ink-on-dark);
@@ -491,18 +499,19 @@ img {
 
 .tier-badge {
   flex-shrink: 0;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 3px 7px;
-  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 650;
+  padding: 4px 9px;
+  border-radius: 8px;
   background: var(--phosphor-soft);
   color: var(--phosphor);
   border: 1px solid rgba(74, 222, 128, 0.35);
+  white-space: nowrap;
 }
 
 .command-trace-outcome {
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   color: var(--ink-on-dark);
   line-height: 1.35;
 }
@@ -512,6 +521,40 @@ img {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--ink-on-dark-muted);
+  white-space: nowrap;
+}
+
+.trace-approve-btn {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 0;
+  background: #22c55e;
+  color: #052010;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out), background-color 140ms ease;
+}
+
+.trace-approve-btn:hover {
+  background: #4ade80;
+}
+
+.trace-approve-btn:active {
+  transform: scale(0.95);
+}
+
+.trace-approved-tag {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #4ade80;
   white-space: nowrap;
 }
 
