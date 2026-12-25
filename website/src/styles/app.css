@@ -2038,58 +2038,12 @@ img {
   gap: 16px;
 }
 
-.ea-toy-keycap {
-  position: relative;
+.ea-pass-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   flex-shrink: 0;
-  width: 78px;
-  height: 70px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: linear-gradient(180deg, #2b2e35 0%, #17191e 100%);
-  color: #f4f6f8;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  cursor: pointer;
-  box-shadow:
-    0 6px 0 #0a0b0e,
-    0 10px 18px rgba(0, 0, 0, 0.38),
-    inset 0 1px 1px rgba(255, 255, 255, 0.2);
-  transform: translateY(0);
-  transition: transform 90ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 90ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.ea-toy-keycap:hover {
-  background: linear-gradient(180deg, #32363f 0%, #1b1e24 100%);
-}
-
-.ea-toy-keycap[data-pressed='true'],
-.ea-toy-keycap:active {
-  transform: translateY(5px) scale(0.98);
-  box-shadow:
-    0 1px 0 #0a0b0e,
-    0 3px 8px rgba(0, 0, 0, 0.35),
-    inset 0 1px 1px rgba(255, 255, 255, 0.16);
-}
-
-.ea-toy-led {
-  position: absolute;
-  top: 9px;
-  left: 10px;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  transition: background-color 180ms ease, box-shadow 180ms ease;
-}
-
-.ea-toy-keylabel {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  opacity: 0.85;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32);
 }
 
 .ea-toy-copy {
@@ -2152,6 +2106,31 @@ img {
 
 .ea-swatch-dot:active {
   transform: scale(0.92);
+}
+
+.ea-save-card-btn {
+  margin-left: auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease;
+}
+
+.ea-save-card-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ea-save-card-btn:active {
+  transform: scale(0.95);
 }
 
 .ea-tactile-btn {

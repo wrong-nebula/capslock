@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import {
-  ArrowUp,
   ArrowUpRight,
   Check,
   Copy,
+  Download,
   KeyRound,
   LockOpen,
   Mail,
@@ -71,8 +71,6 @@ export function EarlyAccessModal({
   const [selectedInstall, setSelectedInstall] = useState(INSTALL_TARGETS[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [themeIdx, setThemeIdx] = useState(0);
-  const [keyPressed, setKeyPressed] = useState(false);
-  const [pressCount, setPressCount] = useState(0);
   const [soundOn, setSoundOn] = useState(() => isSfxEnabled());
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 35 });
 
@@ -87,7 +85,7 @@ export function EarlyAccessModal({
     }
   }, [initialInviteCode]);
 
-  // Play Clay open cue & listen for Escape + real physical Caps Lock key presses!
+  // Play Clay open cue & close on Escape
   useEffect(() => {
     if (!open) return;
     playClayUi('open');
@@ -95,17 +93,6 @@ export function EarlyAccessModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
-        return;
-      }
-      if (e.key === 'CapsLock') {
-        setKeyPressed(true);
-        setPressCount((c) => c + 1);
-        setThemeIdx((idx) => (idx + 1) % CAPSLOCK_THEMES.length);
-        playClayUi('press');
-        window.setTimeout(() => {
-          setKeyPressed(false);
-          playClayUi('release');
-        }, 120);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -178,17 +165,6 @@ export function EarlyAccessModal({
 
   const currentInstall = INSTALL_TARGETS.find((t) => t.id === selectedInstall) ?? INSTALL_TARGETS[0];
 
-  const triggerToyKeycap = () => {
-    setKeyPressed(true);
-    setPressCount((c) => c + 1);
-    setThemeIdx((idx) => (idx + 1) % CAPSLOCK_THEMES.length);
-    playClayUi('press');
-    window.setTimeout(() => {
-      setKeyPressed(false);
-      playClayUi('release');
-    }, 115);
-  };
-
   const handleCardMove = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
@@ -202,6 +178,82 @@ export function EarlyAccessModal({
   };
 
   const handleCardLeave = () => setTilt({ rx: 0, ry: 0, gx: 50, gy: 35 });
+
+  const handleDownloadPassCard = () => {
+    playClayUi('select');
+    const c = document.createElement('canvas');
+    c.width = 1200;
+    c.height = 675;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+
+    // Studio background
+    ctx.fillStyle = theme.isLight ? '#f4f2ea' : '#0b0d10';
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    // Subtle accent radial glow
+    const grad = ctx.createRadialGradient(900, 180, 20, 900, 180, 520);
+    grad.addColorStop(0, `${theme.accent}38`);
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    // Outer card frame
+    ctx.strokeStyle = theme.accentBorder;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(48, 48, 1104, 579, 32);
+    ctx.stroke();
+
+    // Accent dot + kicker
+    ctx.fillStyle = theme.accent;
+    ctx.beginPath();
+    ctx.arc(108, 128, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillStyle = theme.accent;
+    ctx.fillText(
+      pass ? `CAPSLOCK EARLY ACCESS · ${pass.passNumber}` : 'CAPSLOCK EARLY ACCESS PASS',
+      132,
+      136
+    );
+
+    // Main title
+    ctx.font = '700 66px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillStyle = theme.primaryText;
+    ctx.fillText('CAPSLOCK', 98, 252);
+
+    // Tagline
+    ctx.font = '500 32px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillStyle = theme.secondaryText;
+    ctx.fillText('One key for web games, desktop games, and your squad.', 98, 314);
+
+    // Theme + specs strip
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillStyle = theme.primaryText;
+    ctx.fillText(`THEME: ${theme.name.toUpperCase()}`, 98, 458);
+    ctx.fillStyle = theme.secondaryText;
+    ctx.fillText('0.16 ms p50 search · Encrypted squad voice · capslock.run', 98, 504);
+
+    // Bottom pill
+    ctx.fillStyle = theme.accentFill;
+    ctx.beginPath();
+    ctx.roundRect(98, 536, 260, 48, 24);
+    ctx.fill();
+    ctx.strokeStyle = theme.accentBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.font = '700 22px "JetBrains Mono", monospace';
+    ctx.fillStyle = theme.accent;
+    ctx.fillText('capslock.run', 142, 568);
+
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = `capslock-pass-${theme.id}.png`;
+    a.click();
+    onNotify(`Saved ${theme.name} pass card PNG for X`);
+  };
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -379,7 +431,7 @@ export function EarlyAccessModal({
           </div>
         </div>
 
-        {/* Interactive Clay-style Tactile Pass Toy + Pressable 3D Caps Lock Keycap */}
+        {/* Clean Holographic Early Access Pass Preview */}
         <div
           className="ea-toy-card"
           onPointerMove={handleCardMove}
@@ -394,61 +446,35 @@ export function EarlyAccessModal({
           <div
             className="ea-toy-sheen"
             style={{
-              background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, ${theme.accent}33 0%, transparent 62%)`,
+              background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, ${theme.accent}2e 0%, transparent 62%)`,
             }}
             aria-hidden="true"
           />
 
           <div className="ea-toy-row">
-            <button
-              type="button"
-              className="ea-toy-keycap"
-              data-pressed={keyPressed}
-              onPointerDown={() => {
-                setKeyPressed(true);
-                playClayUi('press');
-              }}
-              onPointerUp={() => {
-                setKeyPressed(false);
-                setPressCount((c) => c + 1);
-                setThemeIdx((idx) => (idx + 1) % CAPSLOCK_THEMES.length);
-                playClayUi('release');
-              }}
-              onPointerLeave={() => setKeyPressed(false)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  triggerToyKeycap();
-                }
-              }}
-              aria-label="Press physical Caps Lock keycap to cycle pass theme"
-              title="Tap me or press Caps Lock on your keyboard"
-            >
-              <span
-                className="ea-toy-led"
-                style={{ background: theme.accent, boxShadow: `0 0 10px ${theme.accent}` }}
-                aria-hidden="true"
-              />
-              <ArrowUp size={20} strokeWidth={2.5} />
-              <span className="ea-toy-keylabel">caps</span>
-            </button>
+            <img
+              src="/images/capslock-icon.webp"
+              alt=""
+              width={48}
+              height={48}
+              decoding="async"
+              className="ea-pass-icon"
+            />
 
             <div className="ea-toy-copy">
               <div className="ea-toy-kicker" style={{ color: theme.accent }}>
-                {pass ? `MEMBER ${pass.passNumber} · ACTIVE` : 'TAP KEYCAP OR HIT CAPS LOCK'}
+                {pass ? `MEMBER ${pass.passNumber} · ACTIVE` : 'CAPSLOCK EARLY ACCESS'}
               </div>
               <div className="ea-toy-name">
-                {pass ? pass.handle : `CAPSLOCK · ${theme.name}`}
+                {pass ? pass.handle : theme.name}
               </div>
               <div className="ea-toy-meta" style={{ color: theme.secondaryText }}>
-                {pressCount > 0
-                  ? `Locked in ×${pressCount} · 0.16ms Swift + 3 squad invites`
-                  : 'macOS · Windows · Linux · +3 squad invites included'}
+                macOS · Windows · Linux · +3 squad invites included
               </div>
             </div>
           </div>
 
-          <div className="ea-toy-swatches" role="group" aria-label="Customize pass theme">
+          <div className="ea-toy-swatches" role="group" aria-label="Choose your pass and HUD theme">
             {CAPSLOCK_THEMES.map((t, i) => (
               <button
                 key={t.id}
@@ -469,6 +495,20 @@ export function EarlyAccessModal({
                 <span style={{ background: t.accent }} />
               </button>
             ))}
+
+            <button
+              type="button"
+              className="ea-save-card-btn"
+              onMouseEnter={() => playClayUi('hover')}
+              onClick={handleDownloadPassCard}
+              style={{
+                color: theme.primaryText,
+                borderColor: theme.border,
+              }}
+            >
+              <Download size={12} />
+              <span>Save card PNG</span>
+            </button>
           </div>
         </div>
 
