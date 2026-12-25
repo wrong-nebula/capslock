@@ -1,75 +1,128 @@
-# CAPSLOCK — Cross-Platform Overlay & Open Standard (`capslock/0.1`)
+<div align="center">
 
-**One open key for every game, 3D world, friend, and AI agent — across macOS, Omarchy, Linux, and Windows.**
+<img src="Resources/AppIcon.iconset/icon_256x256.png" width="112" height="112" alt="CAPSLOCK App Icon" />
 
-CAPSLOCK combines ultra-lean native clients (Swift 6 `Capslock.app` on macOS + zero-dependency Rust `capslock` daemon/CLI on **Omarchy, Linux, SteamOS, and Windows 11**) with the **CAPSLOCK Open Overlay & Presence Protocol (`capslock/0.1`)**—so any playable web game (`swingverse.app`, `hexgl.bkcore.com`, `meshy.land`, `spawn.co`, `clay.now`) or native engine (Steam/Proton, Epic/Heroic, Unreal Engine 5, Godot 4, Unity) plugs in with zero lock-in.
+# CAPSLOCK
+
+**One key for every game, 3D world, friend, and AI agent.**
+
+Hit **`⇪` Caps Lock** anywhere to launch games, jump into friends' worlds, talk in encrypted party voice, and approve AI agents — without alt-tabbing, losing browser logins, or getting trapped inside one launcher.
+
+`macOS 15+` · `Windows 11` · `Linux / SteamOS` · `Omarchy`
+
+<br />
+
+<img src="docs/capslock-showcase.png" width="100%" alt="CAPSLOCK Overlay, Floating HUD, Cross-Platform Friends, and Human-Gated AI Agents" />
+
+</div>
 
 ---
 
-## Native Platform Editions & Deep Integrations
+## Why CAPSLOCK?
 
-| Platform | Implementation | Deep OS Integrations |
+Playing and building across modern games means juggling Steam, Epic, browser tabs, Discord, Unreal Engine, and separate AI chat windows. **CAPSLOCK collapses all of it into one instant overlay.**
+
+| Without CAPSLOCK | With CAPSLOCK |
+| :--- | :--- |
+| Separate launchers for Steam, Epic, Unreal, Godot, and browser games | **One search bar & key (`⇪`)** launches every native game and playable web world |
+| Embedded webviews lose your Google/Chrome logins and extensions | **Frameless Chrome/Edge App Mode** keeps all your real browser cookies and sessions |
+| Friends split across Discord, Steam, X, GitHub, and web worlds | **One cross-platform squad** with 1-click portal links (`capslock://`) and **E2EE Opus voice** |
+| Heavy Electron overlays eat RAM and drop game frames | **Native & tiny:** Swift 6 on macOS, **~509 KB zero-dependency Rust binary** on Windows & Linux |
+| AI agents can't see your live world — or make unreviewed changes | **Human-gated AI mesh:** Claude, Codex, Gemini, and world agents share context behind a **1-click Approve gate** |
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+    Key["Press ⇪ Caps Lock"] --> Overlay["Instant Native Overlay"]
+    Overlay --> Games["Games & 3D Worlds<br/>Steam · Epic · UE5 · Web"]
+    Overlay --> Squad["Friends & Voice<br/>1-Click Join · E2EE Opus"]
+    Overlay --> Agents["AI Agent Mesh<br/>1-Click Human Approval"]
+    Games <--> Bridge["Local :4820 Bridge<br/>Live Sliders · HUD · Ghosts"]
+    Agents --> Bridge
+```
+
+- **Works immediately with zero setup** for any installed game or browser URL (Swingverse, Spawn, Meshy Land, Clay, HexGL, itch.io, Steam, Epic, UE5, Godot, Unity).
+- **Progressively upgrades** when a game adds 3 lines of JS or a `/.well-known/capslock.json` manifest — unlocking floating live-run splits, verified SHA-256 ghost leaderboards, and live parameter tuning.
+
+---
+
+## Native Everywhere
+
+| Platform | Built With | Highlights |
 | :--- | :--- | :--- |
-| **macOS 15+** | Swift 6 / SwiftUI + AppKit (`Sources/ShiftOverlay/`) | Hardware `⇪` Caps Lock trigger, `NSPanel` floating HUD, 6-tier ANE Voice PTT, Skydive AX click badges, DualSense/Xbox gamepad, Chrome App Mode keeping cookies. |
-| **Omarchy (Arch + Hyprland)** | Rust (`crates/`) + `platforms/omarchy/` | Native Hyprland Unix socket IPC (`j/activewindow`, `special:capslock` scratchpad), live Omarchy `colors.toml` theme sync + `theme-set.d` hook, Waybar custom JSON module (`RTMIN+9`), Walker launcher provider, PipeWire `wpctl` mic toggle, Arch `PKGBUILD`. |
-| **Linux / SteamOS** | Rust (`crates/`) + `platforms/linux/` | Valve VDF/ACF Steam + Proton library scanner, `/proc/<pid>/environ` (`SteamAppId=`) active game tracker, Heroic/UE5/Godot discovery, automatic `gamemoderun` + `MANGOHUD=1` + `gamescope`, freedesktop notifications, `systemd --user` unit, `capslock://` XDG URI handler. |
-| **Windows 11** | Rust (`crates/`) + `platforms/windows/` | Zero-dep Win32 FFI (`user32`, `kernel32`, `dwmapi` Mica/Dark backdrop), foreground DX/Vulkan game tracking, DWM Registry accent sync, Steam VDF + Epic `.item` + UE5 discovery, Chrome/Edge App Mode, zero-admin `HKCU` `capslock://` protocol handler, Win32 System Tray + PowerToys Run + Winget manifest. |
+| **macOS 15+** | Swift 6 / SwiftUI + AppKit | Hardware `⇪` Caps Lock trigger, floating `NSPanel` HUD, on-device voice commands, Skydive click hints, gamepad support |
+| **Windows 11** | Rust + Win32 FFI | Mica dark backdrop, System Tray, PowerToys Run, Steam/Epic/UE5 discovery, zero-admin `capslock://` handler |
+| **Linux / SteamOS** | Rust | Steam/Proton VDF scanner, automatic `gamemoderun` + `MangoHud` + `gamescope`, `systemd --user` service |
+| **Omarchy** | Rust + Hyprland IPC | `special:capslock` scratchpad, Waybar status pill, Walker launcher, automatic Omarchy theme sync |
 
 ---
 
-## CAPSLOCK Open Standard (`capslock/0.1`)
+## Quick Start
 
-| Surface | Location | Purpose |
-| :--- | :--- | :--- |
-| **Formal RFC Spec** | `spec/CAPSLOCK-SPEC.md` | 5-layer open protocol: `/.well-known/capslock.json`, `capslock://` URIs, `:4820` bridge, federated E2EE/Opus relay, human-gated AI agent mesh, SHA-256 Ghost Receipts. |
-| **JSON Schemas** | `spec/schemas/*.schema.json` | Draft 2020-12 schemas for world manifests, telemetry events, agent proposals, and SHA-256 ghost receipts. |
-| **Reference Manifests** | `spec/examples/*.capslock.json` | Ready-to-use manifests for Swingverse, Spawn (Tokyo Rain Loft), HexGL, and UE5 NeonAlley. |
-| **Zero-Dep JS/TS SDK** | `sdk/js/capslock-sdk.js` | Drop-in browser client (`window.capslock`) with 120fps coalescing, visibility-aware delta polling, actions, rich presence, and WebCrypto SHA-256 receipts. |
-| **Cross-Platform Rust Core** | `crates/{capslock-core,capslock-platform,capslock-cli}/` | Zero-dependency native `:4820` bridge, OS backends, Waybar/Walker/PowerToys feeds, and embedded theme-reactive Overlay/HUD UI. |
-| **Interactive Playground** | `spec/playground.html` | Live browser validator & local `:4820` bridge tester. |
-| **Native Engine Adapters** | `spec/adapters/{godot4,unity,unreal}/` | Drop-in starters for Godot 4 GDScript, Unity C#, and Unreal Engine 5 C++. |
-
----
-
-## Quick Install & Build
-
-### Omarchy (Arch Linux + Hyprland)
-```bash
-./platforms/omarchy/install-omarchy.sh
-capslock doctor
-```
-
-### Linux (Arch / Fedora / Ubuntu / SteamOS)
-```bash
-./platforms/linux/install-linux.sh
-capslock doctor
-```
-
-### Windows 11 (PowerShell)
-```powershell
-.\platforms\windows\install-windows.ps1
-capslock doctor
-```
-
-### macOS (`Capslock.app`)
+**macOS**
 ```zsh
 ./scripts/bundle_app.sh release --disable-sandbox
 open build/Capslock.app
 ```
 
-### Run All Conformance Tests
+**Omarchy (Arch + Hyprland)**
+```bash
+./platforms/omarchy/install-omarchy.sh && capslock doctor
+```
+
+**Linux / SteamOS**
+```bash
+./platforms/linux/install-linux.sh && capslock doctor
+```
+
+**Windows 11 (PowerShell)**
+```powershell
+.\platforms\windows\install-windows.ps1
+capslock doctor
+```
+
+---
+
+## Connect Any Web Game in 3 Lines
+
+```js
+import { createCapslockClient } from "./sdk/js/capslock-sdk.js";
+
+const capslock = createCapslockClient({ gameId: "my-world", title: "My World" });
+capslock.registerTunables([{ key: "gravity", label: "Gravity", value: 9.8, min: 1, max: 25 }]);
+capslock.sendTelemetry({ score: 1240, elapsedMs: 41820 });
+```
+
+Native engine starters for **Unreal Engine 5**, **Godot 4**, and **Unity** live in `spec/adapters/`, and the interactive local tester is at `spec/playground.html`.
+
+---
+
+## Repository Map
+
+| Folder | What's Inside |
+| :--- | :--- |
+| `Sources/ShiftOverlay/` | Native macOS Swift 6 app (`Capslock.app`) |
+| `crates/` | Zero-dependency Rust core, OS backends, and `:4820` bridge (`capslock`) |
+| `platforms/` | Deep install packs for Omarchy, Linux/SteamOS, and Windows 11 |
+| `party-relay/` | Cloudflare Durable Objects E2EE party chat & WebRTC Opus voice relay |
+| `sdk/js/` & `spec/` | `capslock/0.1` protocol spec, JSON schemas, JS/TS SDK, engine adapters |
+| `Tests/` & `tear-tests/` | Swift, Rust, SDK, relay, and model-based/property-based test suites |
+
+<details>
+<summary><strong>Run Tests</strong></summary>
+
 ```zsh
-# Rust cross-platform core, platform & loopback bridge conformance suite
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-
-# Swift 6 native macOS suite
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 swift test --disable-sandbox
-
-# @capslock/sdk + CLI suite
 cd sdk/js && bun test
-
-# Cloudflare Durable Objects E2EE party & voice relay suite
 cd party-relay && bun test
 ```
+
+</details>
+
+---
+
+*Private repository — All rights reserved.*
