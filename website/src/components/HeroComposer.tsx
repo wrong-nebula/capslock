@@ -123,7 +123,6 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
   const [tabVisible, setTabVisible] = useState(true);
   const [cyclePausedUntil, setCyclePausedUntil] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
-  const lastZone = useRef<'top' | 'scrolled'>('top');
   const preloadedSpaces = useRef(false);
 
   // Track hero stage visibility & tab visibility so cycling uses 0 CPU off-screen
@@ -189,8 +188,9 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
     return () => window.clearInterval(timer);
   }, [stageMode, cycleReady, stageInView, stageHovered, tabVisible, cyclePausedUntil]);
 
-  // Auto-switch from the physical keycap to the full macOS UI as the user scrolls down
+  // One-way auto-switch from the physical keycap to the full macOS UI once scrolled or interacted with
   useEffect(() => {
+    if (stageMode === 'ui') return;
     let rafId = 0;
 
     const evaluate = () => {
@@ -199,19 +199,8 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight || 900;
-      const enterUIThreshold = vh * 0.34;
-      const returnKeyThreshold = vh * 0.48;
-
-      let nextZone = lastZone.current;
-      if (rect.top <= enterUIThreshold) {
-        nextZone = 'scrolled';
-      } else if (rect.top >= returnKeyThreshold) {
-        nextZone = 'top';
-      }
-
-      if (nextZone !== lastZone.current) {
-        lastZone.current = nextZone;
-        setStageMode(nextZone === 'scrolled' ? 'ui' : 'hardware');
+      if (rect.top <= vh * 0.34) {
+        setStageMode('ui');
       }
     };
 
@@ -227,7 +216,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
-  }, []);
+  }, [stageMode]);
 
   const syncStageToCommand = (cmd: StarterCommand) => {
     setSpaceIdx(cmd.spaceIndex);
@@ -389,7 +378,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
                       height={1018}
                       decoding="async"
                       className="hero-space-frame"
-                      data-active={spaceIdx === 0}
+                      data-active={spaceIdx === 0 || !cycleReady}
                     />
                     {cycleReady &&
                       OVERLAY_SPACES.slice(1).map((space, offset) => {
