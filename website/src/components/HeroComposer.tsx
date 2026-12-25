@@ -228,7 +228,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
   return (
     <section id="top" className="hero">
       <div className="container">
-        <h1 className="hero-title">One key for web games, desktop games, and your squad.</h1>
+        <h1 className="hero-title">One key for games, agents, and your friends</h1>
         <p className="hero-subtitle">
           Browser and AI-built games have no launcher, no voice party, no ghost races, and no HUD. Press Caps Lock to wrap Swingverse, Spawn, Clay, itch.io, and your Steam library in one ultra-light native overlay.
         </p>
