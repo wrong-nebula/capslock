@@ -358,9 +358,10 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
 }
 
 function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today: string): string {
+  const monogram = escapeHtml(game.title.slice(0, 2).toUpperCase());
   const coverHtml = game.thumbnailUrl
-    ? `<img src="${escapeHtml(game.thumbnailUrl)}" alt="${escapeHtml(game.title)}" class="cover" />`
-    : `<div class="cover cover-fallback"><span>${escapeHtml(game.title.slice(0, 2).toUpperCase())}</span></div>`;
+    ? `<div class="cover-wrap"><div class="cover cover-fallback"><span>${monogram}</span></div><img src="${escapeHtml(game.thumbnailUrl)}" alt="${escapeHtml(game.title)}" class="cover cover-img" onerror="this.remove()" /></div>`
+    : `<div class="cover-wrap"><div class="cover cover-fallback"><span>${monogram}</span></div></div>`;
 
   const ghostRowsHtml =
     ghosts.length > 0
@@ -400,8 +401,10 @@ function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today: strin
       background: #14171c; border: 1px solid rgba(255,255,255,0.12);
       box-shadow: 0 32px 80px rgba(0,0,0,0.55);
     }
-    .cover { width: 100%; height: 280px; object-fit: cover; display: block; background: #0a0c0f; }
-    .cover-fallback { display: grid; place-items: center; font-size: 3rem; font-weight: 800; color: #4ade80; }
+    .cover-wrap { position: relative; width: 100%; height: 260px; background: radial-gradient(circle at 30% 25%, rgba(74,222,128,0.18), #0a0c0f 70%); overflow: hidden; }
+    .cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cover-img { position: absolute; inset: 0; }
+    .cover-fallback { display: grid; place-items: center; font-size: 3.2rem; font-weight: 800; letter-spacing: -0.04em; color: #4ade80; }
     .body { padding: 24px; }
     .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .badge {
@@ -784,14 +787,19 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         if (isIndex) {
           hasIndex = true;
           if (withHud) {
-            const html = new TextDecoder().decode(bytes);
-            if (!html.includes('capslock-live.js')) {
+            let html = new TextDecoder().decode(bytes);
+            // Rewrite local/relative capslock-live.js references to canonical hosted SDK
+            html = html.replace(
+              /src=["'](?:\.?\/|https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/v1\/sdk)?\/)?capslock-live\.js(\?[^"']*)?["']/gi,
+              (_match, qs = '') => `src="${url.origin}/sdk/capslock-live.js${qs}"`
+            );
+            if (!html.includes('/sdk/capslock-live.js')) {
               const snippet = `\n<script src="${url.origin}/sdk/capslock-live.js?auto=1"></script>\n`;
-              const patched = html.includes('</body>')
+              html = html.includes('</body>')
                 ? html.replace('</body>', `${snippet}</body>`)
                 : `${html}${snippet}`;
-              bytes = new TextEncoder().encode(patched);
             }
+            bytes = new TextEncoder().encode(html);
           }
         }
 
