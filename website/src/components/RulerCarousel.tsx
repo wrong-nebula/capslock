@@ -70,14 +70,16 @@ export function RulerCarousel({ id, heading, lead, ctaLabel, ctaHref, items }: R
           <article key={item.id} className="carousel-card">
             <div className="carousel-visual" data-dark={Boolean(item.codeBlock || item.metricsVisual)}>
               {item.image && (
-                <img
-                  src={item.image}
-                  alt={item.imageAlt ?? item.lead}
-                  width={1400}
-                  height={914}
-                  loading="lazy"
-                  decoding="async"
-                />
+                <div className="macos-window-shell carousel-window-shell">
+                  <img
+                    src={item.image}
+                    alt={item.imageAlt ?? item.lead}
+                    width={1400}
+                    height={914}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
               )}
 
               {item.codeBlock && (

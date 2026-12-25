@@ -110,13 +110,24 @@ export function App() {
                 <div>
                   <div className="audience-media">
                     <img
-                      src={activeAudience.image}
-                      alt={activeAudience.imageAlt}
+                      src="/images/macos-desktop.webp"
+                      alt=""
+                      className="macos-desktop-bg"
                       width={1600}
-                      height={1019}
+                      height={900}
                       loading="lazy"
                       decoding="async"
                     />
+                    <div className="macos-window-shell audience-window-shell">
+                      <img
+                        src={activeAudience.image}
+                        alt={activeAudience.imageAlt}
+                        width={1600}
+                        height={1018}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
                   </div>
                   <p className="stage-caption" style={{ textAlign: 'left', marginTop: 10 }}>
                     {activeAudience.caption}

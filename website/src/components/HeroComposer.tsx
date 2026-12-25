@@ -269,12 +269,41 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
             <div className="hero-stage-media" data-visible={stageMode === 'ui'}>
               <div className="hero-stage-ui-frame">
                 <img
-                  src="/images/ui-play.webp"
-                  alt="CAPSLOCK native SwiftUI Play overlay showing Neon Dash, NeonAlley UE5, Helldivers 2, Hades II, and Balatro"
+                  src="/images/macos-desktop.webp"
+                  alt=""
+                  className="macos-desktop-bg"
                   width={1600}
-                  height={1019}
+                  height={900}
                   decoding="async"
                 />
+                <div className="macos-menubar" aria-hidden="true">
+                  <div className="macos-menubar-left">
+                    <span className="macos-apple-mark"></span>
+                    <strong>Spawn</strong>
+                    <span>File</span>
+                    <span>Edit</span>
+                    <span>View</span>
+                    <span>Window</span>
+                  </div>
+                  <div className="macos-menubar-right">
+                    <span className="macos-menubar-capslock">
+                      <span className="macos-menubar-led" />
+                      ⇪
+                    </span>
+                    <span className="tabular">Tue 14:20</span>
+                  </div>
+                </div>
+                <div className="macos-window-stage">
+                  <div className="macos-window-shell">
+                    <img
+                      src="/images/ui-play.webp"
+                      alt="CAPSLOCK native SwiftUI Play overlay showing Neon Dash, NeonAlley UE5, Helldivers 2, Hades II, and Balatro"
+                      width={1600}
+                      height={1018}
+                      decoding="async"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </div>
