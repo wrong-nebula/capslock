@@ -86,13 +86,111 @@ function resolveFreeformCommand(raw: string): StarterCommand {
   };
 }
 
+const OVERLAY_SPACES = [
+  {
+    id: 'play',
+    key: '⌘1',
+    label: 'Play',
+    src: '/images/ui-play.webp',
+    alt: 'CAPSLOCK Play space showing Neon Dash hero banner and Steam, Unreal Engine 5, and browser game tiles',
+  },
+  {
+    id: 'squad',
+    key: '⌘2',
+    label: 'Squad',
+    src: '/images/ui-squad.webp',
+    alt: 'CAPSLOCK Squad space showing friends, nested AI agents, ghost challenge banner, and encrypted squad chat',
+  },
+  {
+    id: 'command',
+    key: '⌘3',
+    label: 'Command',
+    src: '/images/ui-command.webp',
+    alt: 'CAPSLOCK Command space showing priority commands and searchable Cmd+K action panel',
+  },
+  {
+    id: 'studio',
+    key: '⌘4',
+    label: 'Studio',
+    src: '/images/ui-studio.webp',
+    alt: 'CAPSLOCK Studio space showing on-device voice, active free screen watcher, and 6-tier local ladder',
+  },
+] as const;
+
 export function HeroComposer({ onNotify }: HeroComposerProps) {
   const [query, setQuery] = useState(STARTER_COMMANDS[0].label);
   const [activeCommand, setActiveCommand] = useState<StarterCommand>(STARTER_COMMANDS[0]);
   const [stageMode, setStageMode] = useState<'hardware' | 'ui'>('hardware');
+  const [spaceIdx, setSpaceIdx] = useState(0);
+  const [cycleReady, setCycleReady] = useState(false);
+  const [stageInView, setStageInView] = useState(true);
+  const [stageHovered, setStageHovered] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
   const stageRef = useRef<HTMLDivElement>(null);
   const manualOverride = useRef<'hardware' | 'ui' | null>(null);
   const lastZone = useRef<'top' | 'scrolled'>('top');
+  const preloadedSpaces = useRef(false);
+
+  // Track hero stage visibility & tab visibility so cycling uses 0 CPU off-screen
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setStageInView(entries[0]?.isIntersecting ?? true);
+      },
+      { threshold: 0.15 }
+    );
+    io.observe(el);
+    const onVis = () => setTabVisible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
+  // Load static ui-play.webp FIRST; lazily preload & decode Spaces 2-4 only after Overlay becomes active
+  useEffect(() => {
+    if (stageMode !== 'ui' || preloadedSpaces.current) return;
+    preloadedSpaces.current = true;
+    let cancelled = false;
+
+    const rest = OVERLAY_SPACES.slice(1);
+    Promise.all(
+      rest.map(
+        (space) =>
+          new Promise<void>((resolve) => {
+            const img = new Image();
+            img.decoding = 'async';
+            img.src = space.src;
+            if (typeof img.decode === 'function') {
+              img.decode().then(() => resolve()).catch(() => resolve());
+            } else {
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            }
+          })
+      )
+    ).then(() => {
+      if (!cancelled) setCycleReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [stageMode]);
+
+  // Smoothly cycle 1 -> 2 -> 3 -> 4 when Overlay is visible, decoded, not hovered, and motion allowed
+  useEffect(() => {
+    if (stageMode !== 'ui' || !cycleReady || !stageInView || stageHovered || !tabVisible) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const id = window.setInterval(() => {
+      setSpaceIdx((prev) => (prev + 1) % OVERLAY_SPACES.length);
+    }, 3200);
+    return () => window.clearInterval(id);
+  }, [stageMode, cycleReady, stageInView, stageHovered, tabVisible]);
 
   // Auto-switch from Physical Key to full Real macOS UI as the user scrolls down,
   // and back to Physical Key when scrolling back to the top.
@@ -250,6 +348,31 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
               </button>
             </div>
 
+            <div
+              className="hero-space-switcher"
+              data-visible={stageMode === 'ui'}
+              role="tablist"
+              aria-label="CAPSLOCK spaces"
+            >
+              {OVERLAY_SPACES.map((space, idx) => (
+                <button
+                  key={space.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={spaceIdx === idx}
+                  className="hero-space-btn"
+                  data-active={spaceIdx === idx}
+                  onClick={() => {
+                    setCycleReady(true);
+                    setSpaceIdx(idx);
+                  }}
+                >
+                  <span className="mono">{space.key}</span>
+                  <span>{space.label}</span>
+                </button>
+              ))}
+            </div>
+
             <div className="hero-scroll-hint" data-visible={stageMode === 'hardware'} aria-hidden="true">
               <ArrowDown size={12} strokeWidth={2.5} />
               <span>Scroll to open UI</span>
@@ -266,7 +389,12 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
               />
             </div>
 
-            <div className="hero-stage-media" data-visible={stageMode === 'ui'}>
+            <div
+              className="hero-stage-media"
+              data-visible={stageMode === 'ui'}
+              onMouseEnter={() => setStageHovered(true)}
+              onMouseLeave={() => setStageHovered(false)}
+            >
               <div className="hero-stage-ui-frame">
                 <img
                   src="/images/macos-desktop.webp"
@@ -278,13 +406,32 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
                 />
                 <div className="macos-window-stage">
                   <div className="macos-window-shell hero-window-shell">
+                    {/* Static Space 1 (Play) renders immediately; Spaces 2-4 mount only after lazy decode */}
                     <img
-                      src="/images/ui-play.webp"
-                      alt="CAPSLOCK native SwiftUI Play overlay showing Neon Dash, NeonAlley UE5, Helldivers 2, Hades II, and Balatro"
+                      src={OVERLAY_SPACES[0].src}
+                      alt={OVERLAY_SPACES[0].alt}
                       width={1600}
                       height={1018}
                       decoding="async"
+                      className="hero-space-frame"
+                      data-active={spaceIdx === 0}
                     />
+                    {cycleReady &&
+                      OVERLAY_SPACES.slice(1).map((space, offset) => {
+                        const idx = offset + 1;
+                        return (
+                          <img
+                            key={space.id}
+                            src={space.src}
+                            alt={space.alt}
+                            width={1600}
+                            height={1018}
+                            decoding="async"
+                            className="hero-space-frame"
+                            data-active={spaceIdx === idx}
+                          />
+                        );
+                      })}
                   </div>
                 </div>
               </div>
