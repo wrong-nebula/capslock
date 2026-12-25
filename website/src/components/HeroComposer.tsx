@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowUp } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { STARTER_COMMANDS, type StarterCommand } from '../data/capslockData';
 
 interface HeroComposerProps {
@@ -21,7 +21,7 @@ function resolveFreeformCommand(raw: string): StarterCommand {
       tier: 'T2 LIVE SDK',
       latency: '4.6 ms',
       tokens: '0 tok',
-      target: 'capslock-live.js · :4820',
+      target: 'capslock-live.js · :1337',
       outcome: `Hot-patched "${q}" directly into the live viewport without restarting.`,
     };
   }
@@ -46,7 +46,7 @@ function resolveFreeformCommand(raw: string): StarterCommand {
       latency: '2.8 ms',
       tokens: '0 tok',
       target: 'ActionJournal',
-      outcome: 'Rewound previous multi-step voice & agent mutations cleanly.',
+      outcome: 'Rewound previous multi-step voice and agent mutations cleanly.',
     };
   }
   if (lower.includes('@') || lower.includes('claude') || lower.includes('gemini') || lower.includes('gpt') || lower.includes('ask ')) {
@@ -58,7 +58,7 @@ function resolveFreeformCommand(raw: string): StarterCommand {
       latency: '135 ms',
       tokens: '~190 tok',
       target: 'Menubar Approval Gate',
-      outcome: `Routed "${q}" through SafetyGate — awaiting 1-tap [!] approval.`,
+      outcome: `Routed "${q}" through SafetyGate. Awaiting 1-tap [!] approval.`,
     };
   }
   if (lower.includes('voice') || lower.includes('squad') || lower.includes('maya') || lower.includes('kai')) {
@@ -90,6 +90,59 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
   const [query, setQuery] = useState(STARTER_COMMANDS[0].label);
   const [activeCommand, setActiveCommand] = useState<StarterCommand>(STARTER_COMMANDS[0]);
   const [stageMode, setStageMode] = useState<'hardware' | 'ui'>('hardware');
+  const stageRef = useRef<HTMLDivElement>(null);
+  const manualOverride = useRef<'hardware' | 'ui' | null>(null);
+  const lastZone = useRef<'top' | 'scrolled'>('top');
+
+  // Auto-switch from Physical Key to full Real macOS UI as the user scrolls down,
+  // and back to Physical Key when scrolling back to the top.
+  useEffect(() => {
+    let rafId = 0;
+
+    const evaluate = () => {
+      rafId = 0;
+      const el = stageRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || 900;
+      const enterUIThreshold = vh * 0.34;
+      const returnKeyThreshold = vh * 0.48;
+
+      let nextZone = lastZone.current;
+      if (rect.top <= enterUIThreshold) {
+        nextZone = 'scrolled';
+      } else if (rect.top >= returnKeyThreshold) {
+        nextZone = 'top';
+      }
+
+      if (nextZone !== lastZone.current) {
+        lastZone.current = nextZone;
+        manualOverride.current = null;
+        setStageMode(nextZone === 'scrolled' ? 'ui' : 'hardware');
+      } else if (manualOverride.current === null) {
+        const desired = nextZone === 'scrolled' ? 'ui' : 'hardware';
+        setStageMode((prev) => (prev === desired ? prev : desired));
+      }
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(evaluate);
+    };
+
+    evaluate();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  const selectStageMode = (mode: 'hardware' | 'ui') => {
+    manualOverride.current = mode;
+    setStageMode(mode);
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -111,9 +164,9 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
   return (
     <section id="top" className="hero">
       <div className="container">
-        <h1 className="hero-title">One key for every game and agent.</h1>
+        <h1 className="hero-title">One key for every game, friends and agents.</h1>
         <p className="hero-subtitle">
-          CAPSLOCK puts your games, E2EE squad voice, live sliders, and AI agents one tap away — without ever leaving your viewport.
+          CAPSLOCK puts your games, E2EE squad voice, live sliders, and AI agents one tap away, without ever leaving your viewport.
         </p>
 
         <form className="composer-shell" onSubmit={handleSubmit} role="search" aria-label="Try a CAPSLOCK command">
@@ -173,7 +226,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
         </div>
 
         <div className="hero-stage-wrap">
-          <div className="hero-stage-card">
+          <div ref={stageRef} className="hero-stage-card">
             <div className="hero-stage-switcher" role="tablist" aria-label="Hero showcase view">
               <button
                 type="button"
@@ -181,7 +234,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
                 aria-selected={stageMode === 'hardware'}
                 className="segmented-btn"
                 data-active={stageMode === 'hardware'}
-                onClick={() => setStageMode('hardware')}
+                onClick={() => selectStageMode('hardware')}
               >
                 Physical Key
               </button>
@@ -191,36 +244,43 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
                 aria-selected={stageMode === 'ui'}
                 className="segmented-btn"
                 data-active={stageMode === 'ui'}
-                onClick={() => setStageMode('ui')}
+                onClick={() => selectStageMode('ui')}
               >
                 Real macOS UI
               </button>
             </div>
 
+            <div className="hero-scroll-hint" data-visible={stageMode === 'hardware'} aria-hidden="true">
+              <ArrowDown size={12} strokeWidth={2.5} />
+              <span>Scroll to open UI</span>
+            </div>
+
             <div className="hero-stage-media" data-visible={stageMode === 'hardware'}>
               <img
-                src="/images/hero-keycap.jpg"
+                src="/images/hero-keycap.webp"
                 alt="Studio macro photograph of a fingertip poised above a matte-anthracite machined aluminum Caps Lock keycap with a glowing phosphor-green LED"
                 width={1600}
                 height={900}
                 fetchPriority="high"
+                decoding="sync"
               />
             </div>
 
             <div className="hero-stage-media" data-visible={stageMode === 'ui'}>
               <div className="hero-stage-ui-frame">
                 <img
-                  src="/images/ui-play.png"
+                  src="/images/ui-play.webp"
                   alt="CAPSLOCK native SwiftUI Play overlay showing Neon Dash, NeonAlley UE5, Helldivers 2, Hades II, and Balatro"
-                  width={2160}
-                  height={1376}
+                  width={1600}
+                  height={1019}
+                  decoding="async"
                 />
               </div>
             </div>
           </div>
 
           <p className="stage-caption">
-            Native Swift 6 on macOS + Rust core on Windows &amp; Linux. Local-first on <span className="mono">127.0.0.1:4820</span>.
+            Native Swift 6 on macOS + Rust core on Windows &amp; Linux. Local-first on <span className="mono">127.0.0.1:1337</span>.
           </p>
         </div>
       </div>

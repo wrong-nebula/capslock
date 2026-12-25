@@ -70,11 +70,11 @@ export function DownloadSection({ onNotify }: DownloadSectionProps) {
           <div className="footer-grid">
             <div>
               <div className="nav-brand" style={{ marginBottom: 10 }}>
-                <img src="/images/capslock-icon.png" alt="" width={26} height={26} className="nav-brand-icon" />
+                <img src="/images/capslock-icon.webp" alt="" width={26} height={26} decoding="async" className="nav-brand-icon" />
                 <span>CAPSLOCK</span>
               </div>
               <p style={{ margin: 0, maxWidth: '34ch', lineHeight: 1.55, color: 'var(--ink-secondary)' }}>
-                Local-first command overlay for gamers, vibecoders, and game devs. Everything stays on your machine on <span className="mono">127.0.0.1:4820</span>.
+                Local-first command overlay for gamers, vibecoders, and game devs. Everything stays on your machine on <span className="mono">127.0.0.1:1337</span>.
               </p>
             </div>
 

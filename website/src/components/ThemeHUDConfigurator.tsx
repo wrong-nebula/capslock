@@ -36,12 +36,13 @@ export function ThemeHUDConfigurator() {
         onMouseLeave={() => setHudHovered(false)}
       >
         <img
-          src="/images/ue5-neonalley.jpg"
+          src="/images/ue5-neonalley.webp"
           alt="Unreal Engine 5 NeonAlley viewport behind the floating CAPSLOCK HUD"
           className="configurator-bg"
           width={1280}
           height={720}
           loading="lazy"
+          decoding="async"
         />
 
         <div className="live-hud-stack" aria-label={`Floating HUD preview in ${theme.name} at ${Math.round(effective * 100)}% opacity`}>
@@ -200,7 +201,7 @@ export function ThemeHUDConfigurator() {
       </div>
 
       <p className="carousel-caption" style={{ marginTop: 18 }}>
-        <strong>Every theme, every opacity — {theme.name}.</strong> Per-game HUD presets fade the card surface cleanly at 65% while keeping scores, squad voice, and agent progress razor-sharp; hover snaps back to 100%.
+        <strong>Every theme, every opacity ({theme.name}).</strong> Per-game HUD presets fade the card surface cleanly at 65% while keeping scores, squad voice, and agent progress sharp. Hover snaps back to 100%.
       </p>
     </div>
   );

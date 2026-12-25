@@ -66,15 +66,16 @@ export function App() {
           <div className="container">
             <div className="lineup-card">
               <img
-                src="/images/hardware-lineup.jpg"
+                src="/images/hardware-lineup.webp"
                 alt="Studio overhead lineup of a compact mechanical keyboard with glowing green Caps Lock LED, wireless gamepad, anodized DAC dial, and laptop edge"
                 width={1600}
                 height={900}
                 loading="lazy"
+                decoding="async"
               />
             </div>
             <p className="stage-caption">
-              Keyboard, gamepad, studio DAC, and fullscreen viewport — one consistent command surface across all of them.
+              Keyboard, gamepad, studio DAC, and fullscreen viewport. One consistent command surface across all of them.
             </p>
           </div>
         </section>
@@ -111,9 +112,10 @@ export function App() {
                     <img
                       src={activeAudience.image}
                       alt={activeAudience.imageAlt}
-                      width={1080}
-                      height={688}
+                      width={1600}
+                      height={1019}
                       loading="lazy"
+                      decoding="async"
                     />
                   </div>
                   <p className="stage-caption" style={{ textAlign: 'left', marginTop: 10 }}>
@@ -143,7 +145,7 @@ export function App() {
         <RulerCarousel
           id="lobby"
           heading="From lobby to live build."
-          lead="Real native screens — launch games, talk in encrypted squad rooms, and approve AI proposals without breaking flow."
+          lead="Real native screens. Launch games, talk in encrypted squad rooms, and approve AI proposals without breaking flow."
           items={LOBBY_CAROUSEL}
         />
 
@@ -180,7 +182,7 @@ export function App() {
         {/* 9. Scroll-Highlighted Monospace Pull Quote */}
         <ScrollRevealQuote
           text="“We stopped alt-tabbing between Unreal Engine, Steam, Discord, and four AI terminals. One tap on Caps Lock puts the whole squad and studio in one place.”"
-          attribution="CAPSLOCK — Built for players who mod, and builders who play."
+          attribution="CAPSLOCK · Built for players who mod, and builders who play."
         />
 
         {/* 10. Bottom Conversion CTA + Footer */}

@@ -67,13 +67,14 @@ export function HudComparisonSlider() {
     >
       {/* Right / base layer: 65% Vibrant Ghost HUD */}
       <div className="compare-layer">
-        <img src="/images/ue5-neonalley.jpg" alt="" className="compare-bg" width={1280} height={720} />
+        <img src="/images/ue5-neonalley.webp" alt="" className="compare-bg" width={1280} height={720} decoding="async" />
         <img
-          src="/images/hud-65.png"
+          src="/images/hud-65.webp"
           alt="CAPSLOCK floating HUD at 65% ghost vibrancy over Unreal Engine 5"
           className="compare-hud-img"
           width={584}
           height={520}
+          decoding="async"
         />
       </div>
 
@@ -83,13 +84,14 @@ export function HudComparisonSlider() {
         style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}
         aria-hidden="true"
       >
-        <img src="/images/ue5-neonalley.jpg" alt="" className="compare-bg" width={1280} height={720} />
+        <img src="/images/ue5-neonalley.webp" alt="" className="compare-bg" width={1280} height={720} decoding="async" />
         <img
-          src="/images/hud-100.png"
+          src="/images/hud-100.webp"
           alt=""
           className="compare-hud-img"
           width={584}
           height={520}
+          decoding="async"
         />
       </div>
 

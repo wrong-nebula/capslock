@@ -38,10 +38,11 @@ export function Navbar({ onSelectAudience }: NavbarProps) {
         <div className="container nav-inner">
           <a href="#top" className="nav-brand" aria-label="CAPSLOCK home">
             <img
-              src="/images/capslock-icon.png"
+              src="/images/capslock-icon.webp"
               alt=""
               width={30}
               height={30}
+              decoding="async"
               className="nav-brand-icon"
             />
             <span>CAPSLOCK</span>
@@ -112,7 +113,7 @@ export function Navbar({ onSelectAudience }: NavbarProps) {
         <div className="mobile-drawer-panel" role="dialog" aria-label="Navigation menu">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <span className="nav-brand">
-              <img src="/images/capslock-icon.png" alt="" width={26} height={26} className="nav-brand-icon" />
+              <img src="/images/capslock-icon.webp" alt="" width={26} height={26} decoding="async" className="nav-brand-icon" />
               CAPSLOCK
             </span>
             <button

@@ -15,7 +15,7 @@ const MANIFEST_SNIPPET = `{
     "ghost-hud",
     "squad-e2ee"
   ],
-  "loopback": "http://127.0.0.1:4820"
+  "loopback": "http://127.0.0.1:1337"
 }`;
 
 const BARCODE_WIDTHS = [2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 1, 3, 2, 1, 2, 2, 1, 3, 1, 2, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2];
@@ -43,7 +43,7 @@ export function TechnicalBento({ onNotify }: TechnicalBentoProps) {
           <HudComparisonSlider />
         </div>
         <p className="carousel-caption">
-          <strong>Ghost HUD, zero clutter.</strong> Drag across to compare 100% Full against 65% Vibrant Ghost opacity — card backdrops fade cleanly over dark viewports while scores and progress bars stay sharp.
+          <strong>Ghost HUD, zero clutter.</strong> Drag across to compare 100% Full against 65% Vibrant Ghost opacity. Card backdrops fade cleanly over dark viewports while scores and progress bars stay sharp.
         </p>
       </article>
 
@@ -89,21 +89,8 @@ export function TechnicalBento({ onNotify }: TechnicalBentoProps) {
                 <span>CAPSLOCK/0.1 · MANIFEST</span>
                 <button
                   type="button"
+                  className="ticket-copy-btn"
                   onClick={copyManifest}
-                  style={{
-                    border: '1px solid rgba(22,22,22,0.18)',
-                    background: '#ffffff',
-                    color: '#161616',
-                    borderRadius: 6,
-                    padding: '3px 8px',
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    fontFamily: 'var(--font-mono)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    cursor: 'pointer',
-                  }}
                 >
                   {copiedManifest ? <Check size={11} /> : <Copy size={11} />}
                   {copiedManifest ? 'Copied' : 'Copy'}
@@ -121,7 +108,7 @@ export function TechnicalBento({ onNotify }: TechnicalBentoProps) {
           </div>
         </div>
         <p className="carousel-caption">
-          <strong>Open protocol, one manifest.</strong> Any engine or web game speaks <span className="mono">capslock/0.1</span> over loopback <span className="mono">127.0.0.1:4820</span> with zero cloud lock-in.
+          <strong>Open protocol, one manifest.</strong> Any engine or web game speaks <span className="mono">capslock/0.1</span> over loopback <span className="mono">127.0.0.1:1337</span> with zero cloud lock-in.
         </p>
       </article>
 
@@ -165,7 +152,7 @@ export function TechnicalBento({ onNotify }: TechnicalBentoProps) {
           </div>
         </div>
         <p className="carousel-caption">
-          <strong>Native everywhere.</strong> Built with Swift 6 on macOS and a shared Rust <span className="mono">capslock-core</span> daemon for Windows, Linux, and Omarchy — no Electron tax.
+          <strong>Native everywhere.</strong> Built with Swift 6 on macOS and a shared Rust <span className="mono">capslock-core</span> daemon for Windows, Linux, and Omarchy, with zero Electron overhead.
         </p>
       </article>
     </div>

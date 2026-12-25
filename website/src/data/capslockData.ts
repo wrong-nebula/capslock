@@ -17,7 +17,7 @@ export const STARTER_COMMANDS: StarterCommand[] = [
     tier: 'T0 GRAMMAR',
     latency: '0.4 ms',
     tokens: '0 tok',
-    target: 'Playable Web · :4820',
+    target: 'Playable Web · :1337',
     outcome: 'Launches Neon Dash · CAPSLOCK Live with Daily Seed ghost & HUD pinned.',
   },
   {
@@ -37,7 +37,7 @@ export const STARTER_COMMANDS: StarterCommand[] = [
     tier: 'T2 LIVE SDK',
     latency: '4.8 ms',
     tokens: '0 tok',
-    target: 'capslock-live.js · :4820',
+    target: 'capslock-live.js · :1337',
     outcome: 'Hot-patches gravity=0.72 inside the running canvas without reloading the game.',
   },
   {
@@ -110,9 +110,9 @@ export const AUDIENCE_LENSES: AudienceLens[] = [
     headline: 'Every launcher, squad room, and ghost race under one key.',
     description:
       'Steam, native macOS titles, Unreal builds, Spawn, Clay, and Meshy worlds live in one unified visual shelf with zero-bloat E2EE Opus voice and instant OBS clips.',
-    image: '/images/ui-play.png',
+    image: '/images/ui-play.webp',
     imageAlt: 'CAPSLOCK Play space showing Neon Dash hero banner and Steam, UE5, and playable web game tiles',
-    caption: 'Play space — unified library across Steam, UE5, and playable web worlds.',
+    caption: 'Play space: unified library across Steam, UE5, and playable web worlds.',
     highlights: [
       { label: 'Auto HUD', detail: 'Fades to 65% ghost vibrancy over fullscreen games and snaps back on hover.' },
       { label: 'Squad E2EE', detail: 'AES-256-GCM rooms + 1-click Join & Ghost Challenges without alt-tabbing.' },
@@ -125,11 +125,11 @@ export const AUDIENCE_LENSES: AudienceLens[] = [
     headline: 'Tune physics, ship web games, and steer multi-vendor agents live.',
     description:
       'Drop one script tag into any HTML5, Three.js, or PlayCanvas build to expose live sliders, daily seeds, and gated AI agent co-pilots right beside your viewport.',
-    image: '/images/ui-command.png',
+    image: '/images/ui-command.webp',
     imageAlt: 'CAPSLOCK Command palette with priority frecency ranking and searchable Cmd+K Action Panel',
-    caption: 'Command space — frecency ranking, instant arrow navigation, and searchable ⌘K actions.',
+    caption: 'Command space: frecency ranking, instant arrow navigation, and searchable ⌘K actions.',
     highlights: [
-      { label: '1-Line Web SDK', detail: 'capslock-live.js binds live gravity, speed, and hitstop sliders over 127.0.0.1:4820.' },
+      { label: '1-Line Web SDK', detail: 'capslock-live.js binds live gravity, speed, and hitstop sliders over 127.0.0.1:1337.' },
       { label: '⌘K Action Panel', detail: 'Pending [!] approvals pin at #1 above your most frequent commands.' },
       { label: 'Federated Agents', detail: 'Coordinate @claude, @gemini, @gpt, and @grok in one scoped squad mesh.' },
     ],
@@ -140,9 +140,9 @@ export const AUDIENCE_LENSES: AudienceLens[] = [
     headline: 'Keep Unreal, Unity, and Godot moving while local watchers guard your build.',
     description:
       'Connect Unreal Remote Control, run $0 local screen watchers for shader bakes or lighting builds, and gate every agent write behind a tactile Menubar approval.',
-    image: '/images/ui-studio.png',
+    image: '/images/ui-studio.webp',
     imageAlt: 'CAPSLOCK Studio panel with GlideCore Parakeet Ultra ANE voice, $0 Local Poll screen watcher, and 6-tier execution ladder',
-    caption: 'Studio space — embedded GlideCore voice, $0 local screen watchers, and 6-tier execution ladder.',
+    caption: 'Studio space: embedded GlideCore voice, $0 local screen watchers, and 6-tier execution ladder.',
     highlights: [
       { label: '$0 Screen Watchers', detail: 'ScreenCaptureKit + Vision OCR watches shader compiles and lobby states locally.' },
       { label: '[!] Safety Gate', detail: 'Agents propose scene patches and parameter diffs; you approve or deny in one tap.' },
@@ -175,35 +175,35 @@ export const LOBBY_CAROUSEL: CarouselCardItem[] = [
     id: 'one-shelf',
     lead: 'Every game, one shelf.',
     body: 'Steam, native Mac builds, Unreal projects, and instant browser worlds ranked by session length, mood, and active friends.',
-    image: '/images/ui-play.png',
+    image: '/images/ui-play.webp',
     imageAlt: 'CAPSLOCK Play mode showing curated games and local Steam and Unreal Engine titles',
   },
   {
     id: 'squad-voice',
     lead: 'Squad voice with zero bloat.',
     body: 'End-to-end encrypted AES-256-GCM rooms, low-latency Opus voice, and federated friend agents right next to your party list.',
-    image: '/images/ui-squad.png',
+    image: '/images/ui-squad.webp',
     imageAlt: 'CAPSLOCK Squad space showing friends, nested AI agents, ghost challenge banner, and E2EE room chat',
   },
   {
     id: 'menubar-gate',
     lead: 'One gate for every AI agent.',
     body: 'Approve or inspect agent scene proposals from the menubar, switch CoreAudio output and mic, and trigger OBS Replay clips.',
-    image: '/images/ui-menubar.png',
+    image: '/images/ui-menubar.webp',
     imageAlt: 'CAPSLOCK Menubar popover showing mesh relay approval card, Squad Voice controls, and live agent progress bars',
   },
   {
     id: 'command-speed',
     lead: 'Command at keyboard speed.',
     body: 'Zero-latency arrow navigation, frecency-ranked actions, and a searchable ⌘K panel built for 100+ presses a day.',
-    image: '/images/ui-command.png',
+    image: '/images/ui-command.webp',
     imageAlt: 'CAPSLOCK Command space with priority frecency section and Cmd+K Action Panel',
   },
   {
     id: 'zero-token-watchers',
     lead: 'Zero-token screen watchers.',
     body: 'Say "ping me when UE5 finishes baking shaders" and let on-device Vision OCR watch your screen locally for $0.',
-    image: '/images/ui-studio.png',
+    image: '/images/ui-studio.webp',
     imageAlt: 'CAPSLOCK Studio panel showing active $0 Local Poll watcher and GlideCore voice engine',
   },
 ];
@@ -212,12 +212,12 @@ export const BUILDER_CAROUSEL: CarouselCardItem[] = [
   {
     id: 'live-sdk',
     lead: 'One script tag for live sliders.',
-    body: 'Drop capslock-live.js into any web game or Three.js prototype to hot-tune gravity, speed, and hitstop over loopback :4820.',
+    body: 'Drop capslock-live.js into any web game or Three.js prototype to hot-tune gravity, speed, and hitstop over loopback :1337.',
     codeBlock: {
       filename: 'index.html',
       lang: 'HTML / JS',
       lines: [
-        '<script src="http://127.0.0.1:4820/v1/sdk/capslock-live.js"></script>',
+        '<script src="http://127.0.0.1:1337/v1/sdk/capslock-live.js"></script>',
         '<script>',
         '  window.CapslockLive.register({',
         '    gameId: "neon-dash",',
@@ -438,7 +438,7 @@ export const INSTALL_TARGETS = [
   {
     id: 'sdk',
     label: '1-Line Web Game SDK',
-    command: '<script src="http://127.0.0.1:4820/v1/sdk/capslock-live.js"></script>',
+    command: '<script src="http://127.0.0.1:1337/v1/sdk/capslock-live.js"></script>',
     meta: 'capslock/0.1 open protocol · Live sliders + Ghost HUD',
     cta: 'Copy SDK tag',
   },
