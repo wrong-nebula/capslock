@@ -276,23 +276,6 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
                   height={900}
                   decoding="async"
                 />
-                <div className="macos-menubar" aria-hidden="true">
-                  <div className="macos-menubar-left">
-                    <span className="macos-apple-mark"></span>
-                    <strong>Spawn</strong>
-                    <span>File</span>
-                    <span>Edit</span>
-                    <span>View</span>
-                    <span>Window</span>
-                  </div>
-                  <div className="macos-menubar-right">
-                    <span className="macos-menubar-capslock">
-                      <span className="macos-menubar-led" />
-                      ⇪
-                    </span>
-                    <span className="tabular">Tue 14:20</span>
-                  </div>
-                </div>
                 <div className="macos-window-stage">
                   <div className="macos-window-shell hero-window-shell">
                     <img
