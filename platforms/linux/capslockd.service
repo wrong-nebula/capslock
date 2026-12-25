@@ -1,0 +1,15 @@
+[Unit]
+Description=CAPSLOCK Open Overlay & Presence Bridge (127.0.0.1:4820)
+Documentation=https://github.com/capslock-protocol/capslock
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/capslock daemon --port 4820
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

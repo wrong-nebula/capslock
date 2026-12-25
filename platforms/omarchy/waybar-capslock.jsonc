@@ -1,0 +1,13 @@
+// Add "custom/capslock" to modules-right (or modules-center) in ~/.config/waybar/config.jsonc
+{
+  "custom/capslock": {
+    "exec": "capslock status --waybar",
+    "return-type": "json",
+    "interval": 2,
+    "signal": 9,
+    "tooltip": true,
+    "on-click": "capslock overlay",
+    "on-click-right": "capslock hud",
+    "on-click-middle": "capslock mic-toggle"
+  }
+}

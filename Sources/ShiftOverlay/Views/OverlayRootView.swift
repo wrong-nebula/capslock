@@ -1,0 +1,511 @@
+import SwiftUI
+
+struct OverlayRootView: View {
+    @Bindable var store: ShiftStore
+    @FocusState private var searchFocused: Bool
+    @State private var showingSettingsPopover = false
+    @State private var hoveredTab: OverlayTab?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var palette: ShiftPalette { store.palette }
+
+    /// Type-Anywhere Search: typing in the top bar from Play, Squad, or Studio
+    /// immediately surfaces filtered Command results until cleared with Esc or ×.
+    private var isShowingSearchOverlay: Bool {
+        store.selectedTab == .command || !store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var groupedCommands: [(category: CommandCategory, items: [ShiftCommand])] {
+        let grouped = Dictionary(grouping: store.filteredCommands, by: \.category)
+        let order: [CommandCategory] = [.contextAction, .agent, .friend, .experience, .integration]
+        return order.compactMap { cat in
+            guard let matches = grouped[cat], !matches.isEmpty else { return nil }
+            return (cat, matches)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // 1. Decluttered 4-Element Header: Capslock LED Keycap + Search | Surface | Voice | ⋯ Settings
+            HStack(spacing: 11) {
+                ZStack(alignment: .topLeading) {
+                    Image(systemName: "capslock.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(palette.primaryText)
+                        .frame(width: 28, height: 26)
+                        .background(palette.elevatedControlFill, in: .rect(cornerRadius: 7))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7)
+                                .strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
+                        }
+
+                    Circle()
+                        .fill(palette.terminalGreen)
+                        .frame(width: 4.5, height: 4.5)
+                        .shadow(color: palette.terminalGreen.opacity(0.85), radius: 2.5)
+                        .padding(3.5)
+                }
+                .help("CAPSLOCK — Locked In")
+
+                TextField(
+                    "Type anywhere to search games, friends, agents, live sliders, or workflows...",
+                    text: $store.searchQuery
+                )
+                .textFieldStyle(.plain)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(palette.primaryText)
+                .focused($searchFocused)
+                .onSubmit(store.executeSelectedCommand)
+
+                if !store.searchQuery.isEmpty {
+                    Button {
+                        store.searchQuery = ""
+                        searchFocused = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 13))
+                            Text("Esc")
+                                .font(ShiftTypography.mono(10.5, weight: .semibold))
+                        }
+                        .foregroundStyle(palette.secondaryText)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3.5)
+                        .background(palette.subtleFill, in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Clear search and return to \(store.selectedTab.title)")
+                }
+
+                // Active Surface Context Pill
+                Menu {
+                    Button("Auto-Track (\(store.frontmostAppName))") {
+                        store.setSurfaceFocus(nil)
+                    }
+                    Divider()
+                    ForEach([SurfaceKind.unreal, .steam, .spawn, .vr, .discord, .obs, .desktop]) { surface in
+                        Button(surface.displayName, systemImage: surface.systemImage) {
+                            store.setSurfaceFocus(surface)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(palette.terminalGreen)
+                            .frame(width: 7, height: 7)
+                        Text(store.effectiveSurface.shortName)
+                            .font(ShiftTypography.mono(12, weight: .semibold))
+                            .foregroundStyle(palette.primaryText)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(palette.elevatedControlFill, in: .rect(cornerRadius: 8))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+
+                // Global Push-to-Talk Voice Pill
+                Button(action: store.toggleVoiceListening) {
+                    HStack(spacing: 5) {
+                        Image(systemName: store.isVoiceListening ? "waveform" : "mic.fill")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(store.isVoiceListening ? palette.terminalGreenInk : palette.terminalGreen)
+                        Text(store.isVoiceListening ? "LIVE" : "Voice")
+                            .font(ShiftTypography.mono(11.5, weight: .semibold))
+                            .foregroundStyle(store.isVoiceListening ? palette.terminalGreenInk : palette.primaryText)
+                    }
+                    .padding(.horizontal, 9.5)
+                    .padding(.vertical, 6)
+                    .background(
+                        store.isVoiceListening ? palette.terminalGreen : palette.elevatedControlFill,
+                        in: .rect(cornerRadius: 8)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(store.isVoiceListening ? palette.terminalGreen : palette.elevatedControlBorder, lineWidth: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .help("Push-to-Talk Voice Control (\(store.activeVoiceShortcut?.displayString ?? "⌃⌥V"))")
+
+                // Unified Settings Popover (Themes, Shortcuts, Auto-HUD, :4820)
+                Button {
+                    showingSettingsPopover.toggle()
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(palette.primaryText)
+                        .frame(width: 32, height: 28)
+                        .background(palette.elevatedControlFill, in: .rect(cornerRadius: 8))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
+                        }
+                }
+                .buttonStyle(.plain)
+                .help("Settings: Themes, Shortcuts, Auto-HUD, Daemon")
+                .accessibilityLabel("CAPSLOCK Settings")
+                .popover(isPresented: $showingSettingsPopover, arrowEdge: .bottom) {
+                    SettingsPopoverView(store: store) {
+                        showingSettingsPopover = false
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 13)
+
+            Rectangle().fill(palette.divider).frame(height: 1)
+
+            // 2. Clean 4-Space Navigation Bar (Play · Squad · Command · Studio)
+            HStack(spacing: 6) {
+                ForEach(OverlayTab.allCases) { tab in
+                    let isSelected = !isShowingSearchOverlay ? (store.selectedTab == tab) : (tab == .command)
+                    let isHovered = hoveredTab == tab
+                    let badgeCount = badgeCountFor(tab)
+
+                    Button {
+                        if tab != .command {
+                            store.searchQuery = ""
+                        }
+                        store.selectedTab = tab
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: tab.systemImage)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(isSelected ? palette.terminalGreen : palette.mutedText)
+                            Text(tab.title)
+                                .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                                .foregroundStyle(isSelected ? palette.primaryText : palette.secondaryText)
+                            Text(tab.shortcutBadge)
+                                .font(ShiftTypography.mono(10))
+                                .foregroundStyle(palette.mutedText)
+
+                            if badgeCount > 0 {
+                                Text("\(badgeCount)")
+                                    .font(ShiftTypography.mono(10, weight: .bold))
+                                    .foregroundStyle(palette.terminalGreenInk)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(palette.terminalGreen, in: .capsule)
+                            }
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(
+                            isSelected
+                                ? palette.terminalGreenFill
+                                : (isHovered ? palette.subtleFill : Color.clear),
+                            in: .rect(cornerRadius: 8)
+                        )
+                        .overlay {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
+                            }
+                        }
+                        .animation(.easeOut(duration: 0.1), value: isHovered)
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hovering in
+                        hoveredTab = hovering ? tab : (hoveredTab == tab ? nil : hoveredTab)
+                    }
+                }
+
+                Spacer()
+
+                // Contextual Live-Ops Drawer Toggle when on Play
+                if store.selectedTab == .play && !isShowingSearchOverlay {
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            store.showLiveOpsDrawer.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(store.activeLiveSession.isConnectedLive ? palette.terminalGreen : palette.mutedText)
+                                .frame(width: 6, height: 6)
+                            Text(store.showLiveOpsDrawer ? "Hide Live-Ops" : "Live-Ops & Ghosts")
+                                .font(ShiftTypography.mono(11, weight: .semibold))
+                            if !store.pendingLiveOpsPatches.isEmpty {
+                                Text("!")
+                                    .font(ShiftTypography.mono(10, weight: .bold))
+                                    .foregroundStyle(palette.terminalGreenInk)
+                                    .padding(.horizontal, 4.5)
+                                    .background(palette.terminalGreen, in: .capsule)
+                            }
+                        }
+                        .foregroundStyle(store.showLiveOpsDrawer ? palette.terminalGreen : palette.primaryText)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(store.showLiveOpsDrawer ? palette.terminalGreenFill : palette.elevatedControlFill, in: .rect(cornerRadius: 7))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 7)
+                                .strokeBorder(store.showLiveOpsDrawer ? palette.terminalGreenBorder : palette.elevatedControlBorder, lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .help("Toggle Live-Ops parameter sliders & Daily Seed ghosts (Tab)")
+                }
+
+                if let banner = store.statusBanner {
+                    HStack(spacing: 6) {
+                        Circle().fill(palette.terminalGreen).frame(width: 6, height: 6)
+                        Text(banner)
+                            .font(ShiftTypography.mono(11.5, weight: .medium))
+                            .foregroundStyle(palette.primaryText)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
+                    .background(palette.terminalGreenFill, in: .rect(cornerRadius: 7))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7)
+                            .strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .animation(.snappy(duration: 0.18), value: store.statusBanner)
+
+            Rectangle().fill(palette.divider).frame(height: 1)
+
+            // 3. Main Content Area (Type-Anywhere Search OR Active Space)
+            Group {
+                if isShowingSearchOverlay {
+                    HStack(spacing: 0) {
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                LazyVStack(alignment: .leading, spacing: 3) {
+                                    ForEach(groupedCommands, id: \.category) { section in
+                                        Text(section.category.rawValue.uppercased())
+                                            .font(ShiftTypography.mono(10.5, weight: .semibold))
+                                            .tracking(0.8)
+                                            .foregroundStyle(palette.mutedText)
+                                            .padding(.horizontal, 10)
+                                            .padding(.top, 8)
+                                            .padding(.bottom, 3)
+
+                                        ForEach(section.items) { cmd in
+                                            CommandRowView(
+                                                command: cmd,
+                                                palette: palette,
+                                                isSelected: store.selectedCommand?.id == cmd.id,
+                                                onSelect: { store.selectedCommandID = cmd.id },
+                                                onExecute: { store.execute(command: cmd) }
+                                            )
+                                            .id(cmd.id)
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.bottom, 12)
+                            }
+                            .scrollIndicators(.hidden)
+                            .onChange(of: store.selectedCommandID) { _, newID in
+                                // Instant keyboard scroll — never animate high-frequency arrow navigation
+                                if let newID {
+                                    proxy.scrollTo(newID, anchor: .center)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+
+                        Rectangle().fill(palette.divider).frame(width: 1)
+
+                        InspectorDetailView(store: store, command: store.selectedCommand)
+                            .frame(width: 345)
+                    }
+                } else {
+                    switch store.selectedTab {
+                    case .play:
+                        ZStack(alignment: .trailing) {
+                            WorldsPanelView(store: store)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                            // Soft dimming scrim when a floating side panel is open (keeps Play grid un-squished)
+                            if store.selectedGameDetail != nil || store.showLiveOpsDrawer {
+                                Color.black.opacity(palette.isDark ? 0.38 : 0.18)
+                                    .ignoresSafeArea()
+                                    .onTapGesture {
+                                        withAnimation(ShiftMotion.drawer(reduceMotion: reduceMotion)) {
+                                            store.selectedGameDetail = nil
+                                            store.showLiveOpsDrawer = false
+                                        }
+                                    }
+                                    .transition(.opacity)
+                            }
+
+                            if let detail = store.selectedGameDetail {
+                                GameDetailDrawerView(store: store, target: detail) {
+                                    withAnimation(ShiftMotion.drawer(reduceMotion: reduceMotion)) {
+                                        store.selectedGameDetail = nil
+                                    }
+                                }
+                                .frame(width: 404)
+                                .padding(.vertical, 10)
+                                .padding(.trailing, 10)
+                                .transition(
+                                    reduceMotion
+                                        ? .opacity
+                                        : .move(edge: .trailing).combined(with: .opacity)
+                                )
+                                .zIndex(2)
+                            } else if store.showLiveOpsDrawer {
+                                LiveOpsPanelView(store: store) {
+                                    withAnimation(ShiftMotion.drawer(reduceMotion: reduceMotion)) {
+                                        store.showLiveOpsDrawer = false
+                                    }
+                                }
+                                .frame(width: 404)
+                                .padding(.vertical, 10)
+                                .padding(.trailing, 10)
+                                .transition(
+                                    reduceMotion
+                                        ? .opacity
+                                        : .move(edge: .trailing).combined(with: .opacity)
+                                )
+                                .zIndex(2)
+                            }
+                        }
+                        .animation(ShiftMotion.drawer(reduceMotion: reduceMotion), value: store.showLiveOpsDrawer)
+                        .animation(ShiftMotion.drawer(reduceMotion: reduceMotion), value: store.selectedGameDetail?.id)
+
+                    case .squad:
+                        SquadPanelView(store: store)
+
+                    case .command:
+                        EmptyView()
+
+                    case .studio:
+                        StudioPanelView(store: store)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            Rectangle().fill(palette.divider).frame(height: 1)
+
+            // 4. Minimal Calm Footer (1 Smart Auto-HUD Toggle + Live Status + Key Hints)
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(store.isLocalDaemonOnline ? palette.terminalGreen : palette.mutedText)
+                        .frame(width: 7, height: 7)
+                    Text(store.isLocalDaemonOnline ? ":4820 LIVE" : ":4820 OFF")
+                        .font(ShiftTypography.mono(11, weight: .bold))
+                        .foregroundStyle(store.isLocalDaemonOnline ? palette.terminalGreen : palette.mutedText)
+                    if let pad = store.connectedGamepads.first {
+                        Text("· 🎮 \(pad)")
+                            .font(ShiftTypography.mono(11, weight: .semibold))
+                            .foregroundStyle(palette.terminalGreen)
+                            .lineLimit(1)
+                    }
+                    Text("· \(store.partyMembersSummary)")
+                        .font(ShiftTypography.mono(11.5, weight: .medium))
+                        .foregroundStyle(palette.secondaryText)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                // Single Smart Auto-HUD Pill
+                Button {
+                    store.hudPins.autoMode.toggle()
+                    store.onHUDSettingsChanged?()
+                    store.postBanner(store.hudPins.autoMode ? "Smart Auto-HUD active" : "Manual HUD mode (configure in ⋯)")
+                } label: {
+                    Text(store.hudPins.autoMode ? "Auto HUD ●" : "Manual HUD")
+                        .font(ShiftTypography.mono(11, weight: .semibold))
+                        .foregroundStyle(store.hudPins.autoMode ? palette.terminalGreen : palette.secondaryText)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(store.hudPins.autoMode ? palette.terminalGreenFill : palette.subtleFill, in: .rect(cornerRadius: 6))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(store.hudPins.autoMode ? palette.terminalGreenBorder : palette.cardBorder, lineWidth: 1)
+                        }
+                }
+                .buttonStyle(.plain)
+
+                Rectangle().fill(palette.divider).frame(width: 1, height: 14)
+
+                HStack(spacing: 7) {
+                    keyHint("⌘1-4", label: "Spaces")
+                    if store.selectedTab == .play && !isShowingSearchOverlay {
+                        keyHint("Tab", label: "Live-Ops")
+                    } else {
+                        keyHint("↑↓", label: "Move")
+                    }
+                    keyHint("⏎", label: "Run")
+                    keyHint("Esc", label: isShowingSearchOverlay && !store.searchQuery.isEmpty ? "Back" : "HUD")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9.5)
+            .background(palette.footerBackground)
+        }
+        .background(palette.panelBackground)
+        .clipShape(.rect(cornerRadius: 14))
+        .overlay(alignment: .top) {
+            LinearGradient(
+                colors: [Color.white.opacity(palette.isDark ? 0.16 : 0.65), Color.clear],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 1.5)
+            .clipShape(.rect(cornerRadius: 14))
+            .allowsHitTesting(false)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(palette.panelBorder, lineWidth: 1)
+        }
+        .preferredColorScheme(store.appearance.colorScheme)
+        .onAppear {
+            searchFocused = true
+            store.selectedCommandID = store.filteredCommands.first?.id
+        }
+        .onChange(of: store.searchQuery) { _, _ in
+            store.selectedCommandID = store.filteredCommands.first?.id
+        }
+    }
+
+    private func badgeCountFor(_ tab: OverlayTab) -> Int {
+        switch tab {
+        case .play:
+            return store.pendingLiveOpsPatches.count
+        case .squad:
+            return store.relayEvents.filter { $0.status == .awaitingApproval }.count +
+                   store.agents.filter { $0.status == .awaitingApproval }.count
+        default:
+            return 0
+        }
+    }
+
+    private func keyHint(_ key: String, label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(key)
+                .font(ShiftTypography.mono(10.5, weight: .semibold))
+                .foregroundStyle(palette.primaryText)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(palette.keycapFill, in: .rect(cornerRadius: 4))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4)
+                        .strokeBorder(palette.keycapBorder, lineWidth: 0.75)
+                }
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(palette.secondaryText)
+        }
+    }
+}

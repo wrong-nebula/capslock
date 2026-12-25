@@ -1,0 +1,28 @@
+import Foundation
+
+enum StudioSubTab: String, CaseIterable, Identifiable, Sendable {
+    case voiceSkydive
+    case workflows
+    case extensions
+    case timeline
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .voiceSkydive: "Voice & Skydive"
+        case .workflows: "Shifts"
+        case .extensions: "Extensions & :4820"
+        case .timeline: "Timeline"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .voiceSkydive: "mic.fill"
+        case .workflows: "bolt.horizontal.fill"
+        case .extensions: "puzzlepiece.extension.fill"
+        case .timeline: "clock.arrow.circlepath"
+        }
+    }
+}

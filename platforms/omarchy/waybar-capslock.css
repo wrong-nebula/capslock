@@ -1,0 +1,38 @@
+/* CAPSLOCK × Omarchy Waybar Module Styling
+ * Import from ~/.config/waybar/style.css:
+ *   @import "capslock.css";
+ */
+
+#custom-capslock {
+  padding: 0 10px;
+  margin: 0 4px;
+  border-radius: 6px;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-weight: 600;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#custom-capslock.idle {
+  opacity: 0.85;
+}
+
+#custom-capslock.active {
+  color: #22c55e;
+  border: 1px solid alpha(#22c55e, 0.35);
+}
+
+#custom-capslock.warning {
+  color: #0b0d0f;
+  background-color: #f59e0b;
+  animation: capslock-gate-pulse 1.4s ease-in-out infinite;
+}
+
+#custom-capslock.offline {
+  opacity: 0.45;
+}
+
+@keyframes capslock-gate-pulse {
+  0% { opacity: 1.0; }
+  50% { opacity: 0.72; }
+  100% { opacity: 1.0; }
+}

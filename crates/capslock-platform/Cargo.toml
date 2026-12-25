@@ -1,0 +1,13 @@
+[package]
+name = "capslock-platform"
+description = "Deep native OS integrations for Omarchy (Hyprland, Waybar, Walker, theme hooks), Linux (Steam/Proton, GameMode, MangoHud, PipeWire), Windows (Win32 FFI, DWM, Steam/Epic/UE5), and macOS."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+capslock-core = { path = "../capslock-core" }
+
+[lints]
+workspace = true

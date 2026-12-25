@@ -1,0 +1,39 @@
+{
+  "spec": "capslock/0.1",
+  "id": "swingverse",
+  "name": "Swingverse · Sunset City",
+  "summary": "Open-world Three.js web-swinging & Manhattan time-trial checkpoint races.",
+  "genre": "3D Web · Web-Swinging",
+  "launch": {
+    "url": "https://swingverse.app/",
+    "mode": "chrome-app",
+    "targets": {
+      "web": "https://swingverse.app/"
+    }
+  },
+  "portal": "capslock://join/swingverse/{roomId}",
+  "capabilities": [
+    "presence",
+    "ghost-splits",
+    "voice-party",
+    "gamepad",
+    "portal-join",
+    "custom-actions",
+    "receipts"
+  ],
+  "relay": "wss://capslock-party-relay.deadweb.workers.dev",
+  "actions": [
+    {
+      "id": "restart-drop",
+      "label": "Restart The Drop",
+      "voicePhrase": "restart drop",
+      "shortcut": "R"
+    },
+    {
+      "id": "toggle-ghost",
+      "label": "Toggle Rival Ghost",
+      "voicePhrase": "toggle ghost"
+    }
+  ],
+  "tags": ["webgpu", "speedrun", "high-skill", "multiplayer", "arcade"]
+}

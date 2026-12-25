@@ -1,0 +1,26 @@
+# macOS / Xcode / SwiftPM
+.DS_Store
+.build/
+.swiftpm/
+build/
+*.xcuserstate
+*.xcodeproj/xcuserdata/
+
+# Rust
+target/
+
+# Node / Bun / Cloudflare Wrangler
+node_modules/
+.wrangler/
+party-relay/dist/
+
+# Test & local state artifacts
+tear-tests/.tear-failures/
+*.log
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+*.pem
+*.key

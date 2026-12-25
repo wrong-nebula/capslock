@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://capslock.gg/schemas/agent-proposal.schema.json",
+  "title": "CAPSLOCK AI Agent Proposal (capslock/0.1)",
+  "description": "Human-gated cross-vendor AI agent proposal for live world mutations.",
+  "type": "object",
+  "required": ["spec", "proposalId", "from", "to", "worldId", "summary", "requireApproval"],
+  "additionalProperties": false,
+  "properties": {
+    "spec": { "type": "string", "const": "capslock/0.1" },
+    "proposalId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{6,64}$" },
+    "from": {
+      "type": "string",
+      "pattern": "^@[a-z0-9_-]{1,32}/[a-z0-9._-]{1,32}$",
+      "description": "Originating agent address, e.g. @kai/grok or @maya/claude."
+    },
+    "to": {
+      "type": "string",
+      "pattern": "^@[a-z0-9_-]{1,32}/[a-z0-9._-]{1,32}$",
+      "description": "Target agent or local world executor, e.g. @you/savi."
+    },
+    "worldId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "reason": { "type": "string", "maxLength": 240 },
+    "requireApproval": {
+      "type": "boolean",
+      "const": true,
+      "description": "Cross-vendor world mutations MUST require explicit human approval."
+    },
+    "patch": {
+      "type": "object",
+      "additionalProperties": { "type": "number" },
+      "description": "Optional tunable numeric parameter patch."
+    },
+    "assets": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["name", "kind"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "maxLength": 80 },
+          "kind": { "type": "string", "enum": ["prefab", "shader", "audio", "light", "script"] },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+PackageIdentifier: Capslock.Overlay
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: CAPSLOCK Contributors
+PackageName: CAPSLOCK Overlay
+License: Proprietary
+ShortDescription: Open gaming, 3D world, friend & AI agent overlay + capslock/0.1 protocol daemon for Windows 11
+Tags:
+  - gaming
+  - overlay
+  - steam
+  - unreal-engine
+  - open-standard
+  - ai-agents
+Installers:
+  - Architecture: x64
+    InstallerType: portable
+    Commands:
+      - capslock
+    InstallerUrl: https://github.com/capslock-protocol/capslock/releases/download/v0.1.0/capslock-windows-x86_64.exe
+  - Architecture: arm64
+    InstallerType: portable
+    Commands:
+      - capslock
+    InstallerUrl: https://github.com/capslock-protocol/capslock/releases/download/v0.1.0/capslock-windows-arm64.exe
+ManifestType: singleton
+ManifestVersion: 1.6.0

@@ -1,0 +1,196 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class OverlayPanelController: NSObject, NSWindowDelegate {
+    private var panel: OverlayPanel?
+    private let store: ShiftStore
+    private var localKeyMonitor: Any?
+    private var lastEscapeTimestamp: TimeInterval = 0
+    private var idleTrimTask: Task<Void, Never>?
+
+    init(store: ShiftStore) {
+        self.store = store
+        super.init()
+    }
+
+    func toggle() {
+        if store.isOverlayVisible {
+            hide()
+        } else {
+            show()
+        }
+    }
+
+    func syncAppearance() {
+        panel?.appearance = NSAppearance(named: store.appearance.isDark ? .darkAqua : .aqua)
+    }
+
+    func show() {
+        idleTrimTask?.cancel()
+        idleTrimTask = nil
+        store.refreshSystemDiscovery(forceDiskScan: false)
+        store.refreshNowPlayingMusic()
+        let panel = ensurePanel()
+        syncAppearance()
+        positionCenteredOnActiveScreen(panel)
+
+        // Instant zero-latency open (emil-design-eng: 100+/day hotkey toggles never animate)
+        store.isOverlayVisible = true
+        NSApp.activate(ignoringOtherApps: true)
+        panel.alphaValue = 1
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    func hide() {
+        guard let panel else { return }
+        // Instant zero-latency dismiss
+        store.isOverlayVisible = false
+        if store.selectedGameDetail == nil && !store.selectedGameCaptures.isEmpty {
+            store.selectedGameCaptures.removeAll()
+        }
+        panel.orderOut(nil)
+        store.onHUDSettingsChanged?()
+
+        // Trim decoded cover bitmaps after 60s hidden to keep idle RAM lean
+        idleTrimTask?.cancel()
+        idleTrimTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(60))
+            guard !Task.isCancelled, let self, !self.store.isOverlayVisible else { return }
+            WorldImageLoader.shared.trimMemoryForIdle()
+        }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if store.isOverlayVisible {
+            hide()
+        }
+    }
+
+    private func ensurePanel() -> OverlayPanel {
+        if let panel { return panel }
+
+        let size = NSSize(width: 1080, height: 688)
+        let panel = OverlayPanel(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+
+        panel.isFloatingPanel = true
+        panel.level = .statusBar
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.isMovableByWindowBackground = true
+        panel.sharingType = .none // Excluded from ScreenCaptureKit / OBS captures (Glide-style privacy)
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        panel.delegate = self
+
+        let rootView = OverlayRootView(store: store)
+        let hostingView = NSHostingView(rootView: rootView)
+        hostingView.frame = NSRect(origin: .zero, size: size)
+        panel.contentView = hostingView
+
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.store.isOverlayVisible, !self.store.isRecordingShortcut else { return event }
+
+            // ⌘1–⌘9 instant tab jump
+            if event.modifierFlags.contains(.command),
+               let chars = event.charactersIgnoringModifiers,
+               let digit = Int(chars),
+               digit >= 1, digit <= OverlayTab.allCases.count {
+                self.store.selectedTab = OverlayTab.allCases[digit - 1]
+                return nil
+            }
+
+            let isEditingText = (panel.firstResponder is NSTextView)
+            let isPlayBigPicture = (self.store.selectedTab == .play && self.store.searchQuery.isEmpty && !isEditingText)
+
+            switch event.keyCode {
+            case 53: // Escape: clear search → close detail drawer → hide overlay; double-Esc = Emergency Stop
+                let now = ProcessInfo.processInfo.systemUptime
+                if now - self.lastEscapeTimestamp < 0.42 {
+                    self.store.emergencyStop()
+                    self.store.searchQuery = ""
+                    self.store.selectedGameDetail = nil
+                    self.hide()
+                } else if !self.store.searchQuery.isEmpty {
+                    self.store.searchQuery = ""
+                } else if self.store.selectedGameDetail != nil {
+                    self.store.selectedGameDetail = nil
+                } else {
+                    self.hide()
+                }
+                self.lastEscapeTimestamp = now
+                return nil
+            case 48: // Tab: quick-toggle Live-Ops drawer while on Play
+                if isPlayBigPicture {
+                    self.store.showLiveOpsDrawer.toggle()
+                    return nil
+                }
+            case 123: // Left Arrow
+                if isPlayBigPicture {
+                    self.store.movePlayFocus(dx: -1, dy: 0)
+                    return nil
+                }
+            case 124: // Right Arrow
+                if isPlayBigPicture {
+                    self.store.movePlayFocus(dx: 1, dy: 0)
+                    return nil
+                }
+            case 125: // Down Arrow
+                if isPlayBigPicture {
+                    self.store.movePlayFocus(dx: 0, dy: 1)
+                    return nil
+                } else if self.store.selectedTab == .command || !self.store.searchQuery.isEmpty {
+                    self.store.selectNextCommand()
+                    return nil
+                }
+            case 126: // Up Arrow
+                if isPlayBigPicture {
+                    self.store.movePlayFocus(dx: 0, dy: -1)
+                    return nil
+                } else if self.store.selectedTab == .command || !self.store.searchQuery.isEmpty {
+                    self.store.selectPreviousCommand()
+                    return nil
+                }
+            case 36: // Return: launch focused game in Play Big-Picture mode
+                if isPlayBigPicture {
+                    self.store.confirmFocusedPlayItem()
+                    return nil
+                }
+            case 49: // Space: open Game Detail Drawer for focused tile
+                if isPlayBigPicture {
+                    self.store.openDetailForFocusedPlayItem()
+                    return nil
+                }
+            case 3: // 'F' key: toggle Favorite on focused tile
+                if isPlayBigPicture && event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty {
+                    self.store.toggleFavoriteOnFocusedPlayItem()
+                    return nil
+                }
+            default:
+                break
+            }
+            return event
+        }
+
+        self.panel = panel
+        return panel
+    }
+
+    private func positionCenteredOnActiveScreen(_ panel: NSPanel) {
+        let mouseLocation = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(mouseLocation) } ?? NSScreen.main ?? NSScreen.screens.first
+        guard let visibleFrame = screen?.visibleFrame else { return }
+
+        let width = min(1080, visibleFrame.width - 48)
+        let height = min(688, visibleFrame.height - 64)
+        let originX = visibleFrame.midX - width / 2
+        let originY = visibleFrame.midY - height / 2 + 28
+        panel.setFrame(NSRect(x: originX, y: originY, width: width, height: height), display: true)
+    }
+}

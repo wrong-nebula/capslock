@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://capslock.gg/schemas/ghost-receipt.schema.json",
+  "title": "CAPSLOCK Portable Ghost & PB Receipt (capslock/0.1)",
+  "description": "Deterministic, SHA-256 verifiable run receipt portable across launchers and social feeds.",
+  "type": "object",
+  "required": ["spec", "gameId", "seed", "player", "score", "elapsedMs", "issuedAt", "digest"],
+  "additionalProperties": false,
+  "properties": {
+    "spec": { "type": "string", "const": "capslock/0.1" },
+    "gameId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+    "seed": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "player": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "score": { "type": "integer" },
+    "elapsedMs": { "type": "integer", "minimum": 0 },
+    "checkpoints": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 0 },
+      "maxItems": 128
+    },
+    "issuedAt": { "type": "string", "format": "date-time" },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "description": "SHA-256 digest over canonical pipe-delimited receipt fields."
+    }
+  }
+}

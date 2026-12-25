@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://capslock.gg/schemas/telemetry-event.schema.json",
+  "title": "CAPSLOCK Live Telemetry & Session Events (capslock/0.1)",
+  "description": "Wire schema for /v1/live/session, /v1/live/telemetry, and /v1/live/run.",
+  "oneOf": [
+    {
+      "title": "LiveSessionRequest",
+      "type": "object",
+      "required": ["gameId", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "gameId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "platform": { "type": "string", "maxLength": 48 },
+        "url": { "type": "string", "maxLength": 512 },
+        "seed": { "type": "string", "maxLength": 64 },
+        "tunables": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": ["key", "label", "value", "minValue", "maxValue"],
+            "properties": {
+              "key": { "type": "string" },
+              "label": { "type": "string" },
+              "value": { "type": "number" },
+              "minValue": { "type": "number" },
+              "maxValue": { "type": "number" },
+              "step": { "type": "number" },
+              "unit": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "LiveTelemetryRequest",
+      "type": "object",
+      "required": ["gameId", "score", "elapsedMs"],
+      "additionalProperties": false,
+      "properties": {
+        "gameId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+        "score": { "type": "integer" },
+        "elapsedMs": { "type": "integer", "minimum": 0 },
+        "deltaMs": { "type": "integer" },
+        "state": { "type": "string", "enum": ["idle", "playing", "paused", "finished"] },
+        "rivalName": { "type": "string", "maxLength": 64 },
+        "checkpoint": { "type": "string", "maxLength": 32 },
+        "speedKmh": { "type": "number", "minimum": 0 }
+      }
+    },
+    {
+      "title": "LiveRunRequest",
+      "type": "object",
+      "required": ["gameId", "score", "elapsedMs"],
+      "additionalProperties": false,
+      "properties": {
+        "gameId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+        "seed": { "type": "string", "maxLength": 64 },
+        "playerName": { "type": "string", "maxLength": 64 },
+        "score": { "type": "integer" },
+        "elapsedMs": { "type": "integer", "minimum": 0 },
+        "ghostHash": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{4,64}$" },
+        "checkpoints": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "maxItems": 128
+        }
+      }
+    }
+  ]
+}

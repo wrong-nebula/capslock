@@ -1,0 +1,22 @@
+{
+  "spec": "capslock/0.1",
+  "id": "ue5-neonalley",
+  "name": "Neon Alley · BossArena.umap",
+  "summary": "Unreal Engine 5.5 Multi-User Editing session with live Lumen probes and agent gates.",
+  "genre": "Unreal Engine 5.5 · Multi-User",
+  "launch": {
+    "url": "https://capslock.gg/worlds/ue5-neonalley",
+    "mode": "native",
+    "args": ["-MultiUserServer", "-Lumen"]
+  },
+  "portal": "capslock://join/ue5-neonalley/{roomId}",
+  "capabilities": [
+    "presence",
+    "live-sliders",
+    "voice-party",
+    "agent-mesh",
+    "portal-join"
+  ],
+  "relay": "wss://capslock-party-relay.deadweb.workers.dev",
+  "tags": ["unreal", "3d-engine", "multi-user", "creative"]
+}

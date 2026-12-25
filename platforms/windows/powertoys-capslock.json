@@ -1,0 +1,16 @@
+{
+  "ID": "9F1C4B88A3D04E7CB77A01E9CAPSLOCK",
+  "ActionKeyword": "cl",
+  "Name": "CAPSLOCK Overlay & Worlds",
+  "Description": "Search & launch Steam, Epic, UE5, and playable web worlds or approve AI agent proposals via 127.0.0.1:4820",
+  "Version": "0.1.0",
+  "Author": "CAPSLOCK Contributors",
+  "ExecuteFileName": "capslock.exe",
+  "QueryEndpoint": "http://127.0.0.1:4820/v1/walker",
+  "Commands": {
+    "overlay": "capslock.exe overlay",
+    "hud": "capslock.exe hud",
+    "launch": "capslock.exe launch {id}",
+    "approve": "capslock.exe approve {approvalId}"
+  }
+}

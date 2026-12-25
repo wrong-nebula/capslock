@@ -1,0 +1,18 @@
+{
+  "spec": "capslock/0.1",
+  "id": "hexgl",
+  "name": "HexGL · Anti-Gravity WebGL Racer",
+  "summary": "Wipeout-inspired 60fps futuristic WebGL speedrun racer with gamepad support.",
+  "genre": "3D Web · Anti-Grav Racing",
+  "launch": {
+    "url": "https://hexgl.bkcore.com/play/",
+    "mode": "chrome-app"
+  },
+  "portal": "capslock://ghost/hexgl/{ghostHash}",
+  "capabilities": [
+    "presence",
+    "ghost-splits",
+    "gamepad"
+  ],
+  "tags": ["webgl", "speedrun", "racing", "arcade"]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "@capslock/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-dependency reference SDK and manifest validator for the CAPSLOCK Overlay & Presence Protocol (capslock/0.1).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "./capslock-sdk.js",
+  "exports": {
+    ".": {
+      "types": "./capslock-sdk.d.ts",
+      "import": "./capslock-sdk.js"
+    }
+  },
+  "types": "./capslock-sdk.d.ts",
+  "bin": {
+    "capslock-spec": "./bin/capslock-spec.js"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "keywords": [
+    "capslock",
+    "open-standard",
+    "game-overlay",
+    "webgl",
+    "threejs",
+    "webgpu",
+    "multiplayer",
+    "e2ee"
+  ]
+}

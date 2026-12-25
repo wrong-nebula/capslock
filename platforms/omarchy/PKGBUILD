@@ -1,0 +1,38 @@
+# Maintainer: CAPSLOCK Contributors
+pkgname=capslock-overlay
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Open gaming, 3D world, friend & AI agent overlay + capslock/0.1 bridge for Arch Linux and Omarchy"
+arch=('x86_64' 'aarch64')
+url="https://github.com/capslock-protocol/capslock"
+license=('custom:Proprietary')
+depends=('glibc')
+optdepends=(
+  'hyprland: Native Hyprland IPC window tracking and floating overlay rules'
+  'waybar: Live top-bar status pill and approval gate indicator'
+  'walker: Native Super+Space fuzzy launcher provider'
+  'gamemode: Automatic Feral GameMode wrapping for native games'
+  'mangohud: Automatic MangoHud performance overlay'
+  'gamescope: Microcompositor support for fullscreen Vulkan/Proton worlds'
+  'wireplumber: Instant PipeWire party voice mic mute toggle'
+  'chromium: Frameless App Mode for playable web worlds preserving cookies'
+)
+makedepends=('cargo')
+
+build() {
+  cd "$startdir/../.."
+  cargo build --release --locked -p capslock-cli
+}
+
+package() {
+  cd "$startdir/../.."
+  install -Dm755 "target/release/capslock" "$pkgdir/usr/bin/capslock"
+  install -Dm644 "Resources/capslock-icon.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/capslock.svg"
+  install -Dm644 "platforms/linux/capslockd.service" "$pkgdir/usr/lib/systemd/user/capslockd.service"
+  install -Dm644 "platforms/linux/capslock-portal.desktop" "$pkgdir/usr/share/applications/capslock-portal.desktop"
+  install -Dm644 "platforms/omarchy/hypr-capslock.conf" "$pkgdir/usr/share/capslock/omarchy/hypr-capslock.conf"
+  install -Dm644 "platforms/omarchy/waybar-capslock.jsonc" "$pkgdir/usr/share/capslock/omarchy/waybar-capslock.jsonc"
+  install -Dm644 "platforms/omarchy/waybar-capslock.css" "$pkgdir/usr/share/capslock/omarchy/waybar-capslock.css"
+  install -Dm755 "platforms/omarchy/walker-capslock.sh" "$pkgdir/usr/bin/capslock-walker"
+  install -Dm755 "platforms/omarchy/omarchy-theme-hook.sh" "$pkgdir/usr/share/capslock/omarchy/50-capslock"
+}

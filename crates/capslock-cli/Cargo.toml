@@ -1,0 +1,18 @@
+[package]
+name = "capslock-cli"
+description = "CAPSLOCK cross-platform native daemon, overlay launcher, Waybar/Walker/PowerToys bridge, and CLI for Windows, Linux, and Omarchy."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "capslock"
+path = "src/main.rs"
+
+[dependencies]
+capslock-core = { path = "../capslock-core" }
+capslock-platform = { path = "../capslock-platform" }
+
+[lints]
+workspace = true

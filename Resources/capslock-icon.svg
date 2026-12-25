@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="skirtVert" x1="512" y1="99" x2="512" y2="925" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2F333C"/>
+      <stop offset="0.16" stop-color="#191C21"/>
+      <stop offset="0.62" stop-color="#0D0E11"/>
+      <stop offset="0.90" stop-color="#08090B"/>
+      <stop offset="1" stop-color="#07080A"/>
+    </linearGradient>
+    <linearGradient id="skirtSides" x1="99" y1="512" x2="925" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3D4452" stop-opacity="0.11"/>
+      <stop offset="0.12" stop-color="#1E222B" stop-opacity="0.04"/>
+      <stop offset="0.24" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="0.76" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="0.88" stop-color="#1A1E26" stop-opacity="0.035"/>
+      <stop offset="1" stop-color="#333947" stop-opacity="0.09"/>
+    </linearGradient>
+    <linearGradient id="face" x1="512" y1="163" x2="512" y2="807" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2F333A"/>
+      <stop offset="0.28" stop-color="#22252A"/>
+      <stop offset="0.76" stop-color="#1C1F24"/>
+      <stop offset="1" stop-color="#23262C"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="512" y1="99" x2="512" y2="925" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.13"/>
+      <stop offset="0.40" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.015"/>
+    </linearGradient>
+    <linearGradient id="faceRim" x1="512" y1="163" x2="512" y2="807" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F0FCFF" stop-opacity="0.36"/>
+      <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="0.85" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/>
+    </linearGradient>
+    <radialGradient id="ledSpill" cx="280" cy="255" r="285" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1CF585" stop-opacity="0.34"/>
+      <stop offset="0.42" stop-color="#12DB72" stop-opacity="0.11"/>
+      <stop offset="1" stop-color="#0EB860" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ledLens" cx="276" cy="251" r="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F2FFF8"/>
+      <stop offset="0.48" stop-color="#52FC9E"/>
+      <stop offset="1" stop-color="#12C76B"/>
+    </radialGradient>
+    <linearGradient id="legend" x1="512" y1="336" x2="512" y2="570" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#EEF3F9"/>
+      <stop offset="1" stop-color="#D1EDE0"/>
+    </linearGradient>
+    <linearGradient id="lockBar" x1="512" y1="628" x2="512" y2="662" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A3FFD1"/>
+      <stop offset="0.5" stop-color="#2EF085"/>
+      <stop offset="1" stop-color="#12BD64"/>
+    </linearGradient>
+    <filter id="dropShadow" x="30" y="55" width="964" height="964" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="24" stdDeviation="24" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+    <filter id="faceShadow" x="120" y="120" width="784" height="784" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="22" stdDeviation="16" flood-color="#000000" flood-opacity="0.72"/>
+    </filter>
+    <filter id="barGlow" x="350" y="585" width="324" height="120" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="0" stdDeviation="16" flood-color="#24F586" flood-opacity="0.60"/>
+    </filter>
+  </defs>
+  <g filter="url(#dropShadow)">
+    <rect x="99" y="99" width="826" height="826" rx="186" fill="url(#skirtVert)"/>
+    <rect x="99" y="99" width="826" height="826" rx="186" fill="url(#skirtSides)"/>
+    <rect x="102" y="102" width="820" height="820" rx="183" stroke="url(#rim)" stroke-width="6"/>
+  </g>
+  <g filter="url(#faceShadow)">
+    <rect x="188" y="163" width="648" height="644" rx="124" fill="url(#face)"/>
+  </g>
+  <rect x="188" y="163" width="648" height="644" rx="124" fill="url(#ledSpill)"/>
+  <rect x="188" y="163" width="648" height="644" rx="124" stroke="url(#faceRim)" stroke-width="5"/>
+  <circle cx="280" cy="255" r="25" fill="#040B07" fill-opacity="0.60"/>
+  <circle cx="280" cy="255" r="21" fill="url(#ledLens)"/>
+  <path fill-rule="evenodd" d="M512 332L672 486H586V562H438V486H352L512 332ZM512 378L428 458H471V528H553V458H596L512 378Z" fill="url(#legend)"/>
+  <rect x="438" y="638" width="148" height="34" rx="17" fill="url(#lockBar)" filter="url(#barGlow)"/>
+</svg>

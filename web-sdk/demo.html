@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Dash · CAPSLOCK Live-Ops Demo</title>
+  <style>
+    :root {
+      --bg: #0b0c0e;
+      --card: #14161a;
+      --border: rgba(255, 255, 255, 0.12);
+      --fg: #f2f4f7;
+      --muted: #9aa1ac;
+      --accent: #2ee67a;
+      --accent-dim: rgba(46, 230, 122, 0.14);
+      --danger: #f56565;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 14px;
+    }
+    .bar {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12.5px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+    }
+    .pill.live {
+      background: var(--accent-dim);
+      border-color: rgba(46, 230, 122, 0.45);
+      color: var(--accent);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .live .dot { background: var(--accent); }
+    canvas {
+      width: 100%;
+      max-width: 860px;
+      height: 360px;
+      background: #07080a;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: block;
+      cursor: pointer;
+    }
+    .controls {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #1d2026;
+      color: var(--fg);
+    }
+    button.primary {
+      background: var(--accent);
+      color: #06140c;
+      border-color: var(--accent);
+    }
+    button:hover { opacity: 0.9; }
+    .params-strip {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .param-chip {
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .param-chip strong { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <strong style="font-size:14px;">NEON DASH</strong>
+      <span id="conn-pill" class="pill"><span class="dot"></span><span id="conn-label">Connecting to Capslock.app (:4820)...</span></span>
+      <span id="seed-pill" class="pill">Seed #—</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="score-readout" class="pill">Score: 0</span>
+      <span id="delta-readout" class="pill">Delta: 0.00s</span>
+      <button class="primary" id="restart-btn">Start / Restart (Space)</button>
+      <button id="propose-btn">Simulate AI Patch [!]</button>
+    </div>
+  </div>
+
+  <canvas id="game" width="860" height="360"></canvas>
+
+  <div class="params-strip" id="params-strip"></div>
+
+  <div class="controls">
+    <span>Controls: <strong>Space / Click / Up</strong> to jump (double-jump supported). Drag sliders in <strong>Capslock.app → Live-Ops</strong> or say <code>"set gravity to 0.55"</code> mid-run!</span>
+    <span id="status-msg">Ghost rival: Maya Lin</span>
+  </div>
+
+  <script src="./capslock-live.js"></script>
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const SEED = qs.get("seed") || new Date().toISOString().slice(0, 10);
+    const RIVAL = qs.get("rival") || "Maya Lin";
+
+    document.getElementById("seed-pill").textContent = "Seed #" + SEED;
+    document.getElementById("status-msg").textContent = "Racing Ghost: " + RIVAL;
+
+    const TUNABLES = [
+      { key: "gravity", label: "Gravity", value: 0.85, minValue: 0.35, maxValue: 1.60, step: 0.05, unit: "g" },
+      { key: "speed", label: "Run Speed", value: 1.00, minValue: 0.60, maxValue: 1.80, step: 0.05, unit: "×" },
+      { key: "jumpForce", label: "Jump Force", value: 1.00, minValue: 0.70, maxValue: 1.50, step: 0.05, unit: "×" },
+      { key: "hitstopMs", label: "Hitstop Juice", value: 35, minValue: 0, maxValue: 120, step: 5, unit: "ms" },
+      { key: "timeScale", label: "Time Scale", value: 1.00, minValue: 0.50, maxValue: 1.50, step: 0.05, unit: "×" },
+    ];
+
+    const liveParams = { gravity: 0.85, speed: 1.0, jumpForce: 1.0, hitstopMs: 35, timeScale: 1.0 };
+
+    function renderParamStrip() {
+      document.getElementById("params-strip").innerHTML = TUNABLES.map((t) => {
+        const v = liveParams[t.key];
+        const fmt = t.step >= 1 ? Math.round(v) : Number(v).toFixed(2);
+        return `<span class="param-chip">${t.label}: <strong>${fmt}${t.unit || ""}</strong></span>`;
+      }).join("");
+    }
+    renderParamStrip();
+
+    // Deterministic PRNG from Daily Seed so everyone races the exact same obstacles
+    function mulberry32(seedStr) {
+      let h = 1779033703 ^ seedStr.length;
+      for (let i = 0; i < seedStr.length; i++) {
+        h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353);
+        h = (h << 13) | (h >>> 19);
+      }
+      return function () {
+        h = Math.imul(h ^ (h >>> 16), 2246822507);
+        h = Math.imul(h ^ (h >>> 13), 3266489909);
+        return ((h ^= h >>> 16) >>> 0) / 4294967296;
+      };
+    }
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const GROUND_Y = 290;
+
+    let rng = mulberry32(SEED);
+    let running = false;
+    let finished = false;
+    let elapsedMs = 0;
+    let score = 0;
+    let hitstopRemain = 0;
+    let obstacles = [];
+    let particles = [];
+    let spawnDist = 0;
+    let rivalScoreRate = 68; // ~1680 pts at 24.8s
+
+    const player = { x: 130, y: GROUND_Y, vy: 0, w: 26, h: 34, jumpsLeft: 2 };
+
+    function resetRun() {
+      rng = mulberry32(SEED);
+      running = true;
+      finished = false;
+      elapsedMs = 0;
+      score = 0;
+      hitstopRemain = 0;
+      obstacles = [];
+      particles = [];
+      spawnDist = 260;
+      player.y = GROUND_Y;
+      player.vy = 0;
+      player.jumpsLeft = 2;
+      document.getElementById("status-msg").textContent = "LIVE RUN · Racing " + RIVAL;
+    }
+
+    function jump() {
+      if (!running) {
+        resetRun();
+        return;
+      }
+      if (player.jumpsLeft > 0) {
+        player.vy = -12.6 * liveParams.jumpForce;
+        player.jumpsLeft--;
+        for (let i = 0; i < 8; i++) {
+          particles.push({
+            x: player.x + 12,
+            y: player.y,
+            vx: -2 - Math.random() * 3,
+            vy: -1 - Math.random() * 3,
+            life: 1,
+          });
+        }
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        e.preventDefault();
+        jump();
+      }
+    });
+    canvas.addEventListener("pointerdown", jump);
+    document.getElementById("restart-btn").addEventListener("click", resetRun);
+    document.getElementById("propose-btn").addEventListener("click", async () => {
+      await ShiftLive.proposePatch(
+        { gravity: 0.62, jumpForce: 1.18 },
+        { proposedBy: "@demo/telemetry-bot", reason: "Player requested low-gravity moon physics patch", requireApproval: true }
+      );
+      document.getElementById("status-msg").textContent = "Patch sent to Shift.app [!] Menubar Approval Gate!";
+    });
+
+    // Connect to local Shift.app (:4820)
+    ShiftLive.init({
+      gameId: "neon-dash-demo",
+      title: "Neon Dash · Shift Live",
+      platform: "local · shift-live.js",
+      seed: SEED,
+      tunables: TUNABLES,
+      onConnection: (ok) => {
+        const pill = document.getElementById("conn-pill");
+        const label = document.getElementById("conn-label");
+        pill.classList.toggle("live", ok);
+        label.textContent = ok ? "Shift.app :4820 LIVE" : "Standalone (Launch Shift.app for HUD & Sliders)";
+      },
+      onParams: (updated) => {
+        Object.assign(liveParams, updated);
+        renderParamStrip();
+        document.getElementById("status-msg").textContent =
+          `Live-Ops Applied → g=${liveParams.gravity.toFixed(2)} speed=${liveParams.speed.toFixed(2)}× jump=${liveParams.jumpForce.toFixed(2)}×`;
+      },
+    }).then(async () => {
+      const ghosts = await ShiftLive.getGhosts();
+      if (ghosts && ghosts.length) {
+        const top = ghosts[0];
+        rivalScoreRate = top.score / Math.max(top.elapsedMs / 1000, 1);
+      }
+    });
+
+    let lastT = performance.now();
+    function loop(now) {
+      const rawDt = Math.min((now - lastT) / 1000, 0.05);
+      lastT = now;
+
+      if (hitstopRemain > 0) {
+        hitstopRemain -= rawDt * 1000;
+      } else if (running) {
+        const dt = rawDt * liveParams.timeScale;
+        elapsedMs += dt * 1000;
+        const movePx = 370 * liveParams.speed * dt;
+        score += movePx * 0.22;
+
+        // Player physics driven directly by ShiftLive params
+        player.vy += 32.0 * liveParams.gravity * dt;
+        player.y += player.vy * (dt * 60);
+        if (player.y >= GROUND_Y) {
+          player.y = GROUND_Y;
+          player.vy = 0;
+          player.jumpsLeft = 2;
+        }
+
+        // Spawn deterministic obstacles
+        spawnDist -= movePx;
+        if (spawnDist <= 0) {
+          const h = 28 + Math.floor(rng() * 38);
+          const w = 18 + Math.floor(rng() * 20);
+          obstacles.push({ x: canvas.width + 30, w, h });
+          spawnDist = 230 + rng() * 220;
+        }
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const o = obstacles[i];
+          o.x -= movePx;
+          if (o.x + o.w < -20) {
+            obstacles.splice(i, 1);
+            continue;
+          }
+          // Collision check
+          if (
+            player.x + player.w - 4 > o.x &&
+            player.x + 4 < o.x + o.w &&
+            player.y > GROUND_Y - o.h + 4
+          ) {
+            hitstopRemain = liveParams.hitstopMs;
+            running = false;
+            finished = true;
+            document.getElementById("status-msg").textContent =
+              `Run finished! ${Math.round(score)} pts in ${(elapsedMs / 1000).toFixed(2)}s — synced to Shift.app`;
+            ShiftLive.submitRun({ score, elapsedMs, playerName: "You" });
+          }
+        }
+
+        const expectedRivalScore = rivalScoreRate * (elapsedMs / 1000);
+        const deltaMs = Math.round(((expectedRivalScore - score) / Math.max(rivalScoreRate, 1)) * 1000);
+        document.getElementById("score-readout").textContent = `Score: ${Math.round(score)}`;
+        document.getElementById("delta-readout").textContent = `Delta: ${deltaMs <= 0 ? "" : "+"}${(deltaMs / 1000).toFixed(2)}s`;
+
+        ShiftLive.telemetry({
+          score,
+          elapsedMs,
+          deltaMs,
+          state: "playing",
+          rivalName: RIVAL,
+        });
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.04;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // Render monochrome + terminal green runner
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle terminal grid
+      ctx.strokeStyle = "rgba(255,255,255,0.04)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, GROUND_Y); ctx.stroke();
+      }
+
+      // Ground baseline
+      ctx.strokeStyle = "rgba(46,230,122,0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(canvas.width, GROUND_Y);
+      ctx.stroke();
+
+      // Ghost Rival Silhouette racing alongside you
+      if (running || finished) {
+        const expectedRivalScore = rivalScoreRate * (elapsedMs / 1000);
+        const ghostOffsetX = Math.max(-100, Math.min(260, (expectedRivalScore - score) * 1.6));
+        const gx = player.x + ghostOffsetX;
+        const gy = GROUND_Y - Math.abs(Math.sin(elapsedMs * 0.004)) * 34;
+        ctx.strokeStyle = "rgba(46,230,122,0.42)";
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(gx, gy - player.h, player.w, player.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(46,230,122,0.75)";
+        ctx.font = "11px monospace";
+        ctx.fillText(RIVAL + " (Ghost)", gx - 10, gy - player.h - 8);
+      }
+
+      // Obstacles
+      ctx.fillStyle = "#f2f4f7";
+      for (const o of obstacles) {
+        ctx.fillRect(o.x, GROUND_Y - o.h, o.w, o.h);
+      }
+
+      // Particles
+      for (const p of particles) {
+        ctx.fillStyle = `rgba(46,230,122,${p.life})`;
+        ctx.fillRect(p.x, p.y, 4, 4);
+      }
+
+      // Player
+      ctx.fillStyle = "#2ee67a";
+      ctx.fillRect(player.x, player.y - player.h, player.w, player.h);
+
+      if (!running && !finished) {
+        ctx.fillStyle = "#f2f4f7";
+        ctx.font = "bold 18px monospace";
+        ctx.fillText("PRESS SPACE OR CLICK TO RACE DAILY SEED #" + SEED, 165, 165);
+        ctx.fillStyle = "#9aa1ac";
+        ctx.font = "13px monospace";
+        ctx.fillText("Streams live telemetry to Shift.app HUD & receives real-time slider / voice physics", 118, 195);
+      }
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CAPSLOCK Portal Handler
+Comment=Handle capslock:// universal gaming, world, ghost, and AI agent portals
+Icon=capslock
+Exec=capslock portal %u
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/capslock;
+Categories=Game;Utility;

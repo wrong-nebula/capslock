@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "CAPSLOCK Live Bridge",
+  "version": "1.0.0",
+  "description": "Auto-connects playable web worlds (Meshy Land, Clay, Spawn, OpenGame, Astrocade, Remix) to CAPSLOCK on 127.0.0.1:4820 for Live-Ops sliders, Ghost HUD & real playtime tracking while keeping 100% of your Chrome logins.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.meshy.land/*",
+        "https://meshy.land/*",
+        "https://*.itch.io/*",
+        "https://itch.io/*",
+        "https://play.rosebud.ai/*",
+        "https://*.spline.design/*",
+        "https://*.spatial.io/*",
+        "https://*.hf.space/*",
+        "https://www.xbox.com/play*",
+        "https://play.geforcenow.com/*",
+        "https://*.clay.now/*",
+        "https://clay.now/*",
+        "https://*.spawn.co/*",
+        "https://spawn.co/*",
+        "https://*.opengame.io/*",
+        "https://opengame.io/*",
+        "https://*.astrocade.com/*",
+        "https://astrocade.com/*",
+        "https://*.remix.gg/*",
+        "https://remix.gg/*",
+        "http://127.0.0.1:*/*",
+        "http://localhost:*/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
