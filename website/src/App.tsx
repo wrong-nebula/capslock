@@ -3,11 +3,11 @@ import { Check } from 'lucide-react';
 import {
   AUDIENCE_LENSES,
   BUILDER_CAROUSEL,
-  ECOSYSTEM_PARTNERS,
   LOBBY_CAROUSEL,
 } from './data/capslockData';
 import { Navbar } from './components/Navbar';
 import { HeroComposer } from './components/HeroComposer';
+import { EcosystemStrip } from './components/EcosystemStrip';
 import { ScrollRevealManifesto, ScrollRevealQuote } from './components/ScrollRevealText';
 import { RulerCarousel } from './components/RulerCarousel';
 import { ThemeHUDConfigurator } from './components/ThemeHUDConfigurator';
@@ -109,17 +109,7 @@ export function App() {
         <HeroComposer onNotify={notify} />
 
         {/* 2. Ecosystem Strip */}
-        <section className="ecosystem-strip" aria-label="Works with browser games, desktop launchers, and voice tools">
-          <div className="container">
-            <div className="ecosystem-row">
-              {ECOSYSTEM_PARTNERS.map((name) => (
-                <span key={name} className="ecosystem-word">
-                  {name}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
+        <EcosystemStrip />
 
         {/* 3. Scroll-Highlighted Editorial Manifesto */}
         <ScrollRevealManifesto />
