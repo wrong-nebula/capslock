@@ -347,6 +347,7 @@ struct MenuBarPopoverView: View {
                                 Text("\(Int(agent.progress * 100))%")
                                     .font(ShiftTypography.mono(11, weight: .semibold))
                                     .foregroundStyle(palette.terminalGreen)
+                                    .monospacedDigit()
                             }
                             ProgressView(value: agent.progress)
                                 .tint(palette.terminalGreen)

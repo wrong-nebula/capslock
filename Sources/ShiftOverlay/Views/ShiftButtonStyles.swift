@@ -88,3 +88,17 @@ private struct ShiftSecondaryButtonBody: View {
             .onHover { isHovered = $0 }
     }
 }
+
+/// Lightweight pointer-down feedback (`scale 0.96`, `110ms easeOut`, `reduceMotion`-safe)
+/// for compact HUD, popover, and toolbar buttons so no interactive button feels dead.
+struct ShiftMicroButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect((configuration.isPressed && !reduceMotion) ? 0.96 : 1.0)
+            .opacity(configuration.isPressed ? 0.82 : 1.0)
+            .contentShape(.rect)
+            .animation(ShiftMotion.press, value: configuration.isPressed)
+    }
+}

@@ -125,6 +125,69 @@ struct VoiceSkydivePanelView: View {
                 // LEFT: Skydive Screen Numbers + Window Tiling + Permissions Doctor
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
+                        // GlideCore Engine, Coexistence & Opt-In Voice Upgrades (FluidAudio ANE) — surfaced above the fold
+                        VStack(alignment: .leading, spacing: 9) {
+                            HStack {
+                                Text("GLIDECORE VOICE & COEXISTENCE")
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .tracking(0.8)
+                                    .foregroundStyle(palette.mutedText)
+                                Spacer()
+                                Text(store.glideCoexistenceMode.badgeLabel)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(palette.terminalGreen)
+                            }
+
+                            Text(store.glideStatusSummary)
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(palette.secondaryText)
+                                .lineLimit(1)
+
+                            HStack(spacing: 6) {
+                                Button(store.glideVoiceUpgrades.parakeetReady ? "Parakeet Ultra ●" : "Warm Parakeet ANE") {
+                                    store.warmParakeetUltraSTT()
+                                }
+                                .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+
+                                Button("Undo Last Task") {
+                                    store.triggerMultiStepRewind()
+                                }
+                                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                            }
+
+                            HStack(spacing: 6) {
+                                ForEach(GlideVoiceUpgrade.allCases) { upg in
+                                    let isOn = isGlideUpgradeEnabled(upg)
+                                    Button {
+                                        store.toggleGlideVoiceUpgrade(upg)
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Circle()
+                                                .fill(isOn ? palette.terminalGreen : palette.mutedText.opacity(0.4))
+                                                .frame(width: 5.5, height: 5.5)
+                                            Text(upg.label)
+                                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                        }
+                                        .foregroundStyle(isOn ? palette.primaryText : palette.secondaryText)
+                                        .padding(.horizontal, 7.5)
+                                        .padding(.vertical, 4.5)
+                                        .background(isOn ? palette.terminalGreenFill : palette.elevatedControlFill, in: .rect(cornerRadius: 6))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 6)
+                                                .strokeBorder(isOn ? palette.terminalGreenBorder : palette.elevatedControlBorder, lineWidth: 0.75)
+                                        }
+                                    }
+                                    .buttonStyle(ShiftMicroButtonStyle())
+                                    .help(upg.detail)
+                                }
+                            }
+                        }
+                        .padding(13)
+                        .background(palette.cardFill, in: .rect(cornerRadius: 11))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 11).strokeBorder(palette.cardBorder, lineWidth: 1)
+                        }
+
                         // Screen Numbers & Tiling Controls
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
@@ -233,69 +296,6 @@ struct VoiceSkydivePanelView: View {
                             }
                         }
 
-                        // GlideCore Engine, Coexistence & Opt-In Voice Upgrades (FluidAudio ANE)
-                        VStack(alignment: .leading, spacing: 9) {
-                            HStack {
-                                Text("GLIDECORE VOICE & COEXISTENCE")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(palette.mutedText)
-                                Spacer()
-                                Text(store.glideCoexistenceMode.badgeLabel)
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(palette.terminalGreen)
-                            }
-
-                            Text(store.glideStatusSummary)
-                                .font(.system(size: 11.5, design: .monospaced))
-                                .foregroundStyle(palette.secondaryText)
-                                .lineLimit(1)
-
-                            HStack(spacing: 6) {
-                                Button(store.glideVoiceUpgrades.parakeetReady ? "Parakeet Ultra ●" : "Warm Parakeet ANE") {
-                                    store.warmParakeetUltraSTT()
-                                }
-                                .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
-
-                                Button("Undo Last Task") {
-                                    store.triggerMultiStepRewind()
-                                }
-                                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                            }
-
-                            HStack(spacing: 6) {
-                                ForEach(GlideVoiceUpgrade.allCases) { upg in
-                                    let isOn = isGlideUpgradeEnabled(upg)
-                                    Button {
-                                        store.toggleGlideVoiceUpgrade(upg)
-                                    } label: {
-                                        HStack(spacing: 4) {
-                                            Circle()
-                                                .fill(isOn ? palette.terminalGreen : palette.mutedText.opacity(0.4))
-                                                .frame(width: 5.5, height: 5.5)
-                                            Text(upg.label)
-                                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                        }
-                                        .foregroundStyle(isOn ? palette.primaryText : palette.secondaryText)
-                                        .padding(.horizontal, 7.5)
-                                        .padding(.vertical, 4.5)
-                                        .background(isOn ? palette.terminalGreenFill : palette.elevatedControlFill, in: .rect(cornerRadius: 6))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 6)
-                                                .strokeBorder(isOn ? palette.terminalGreenBorder : palette.elevatedControlBorder, lineWidth: 0.75)
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
-                                    .help(upg.detail)
-                                }
-                            }
-                        }
-                        .padding(13)
-                        .background(palette.cardFill, in: .rect(cornerRadius: 11))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 11).strokeBorder(palette.cardBorder, lineWidth: 1)
-                        }
-
                         // Quick Voice Grammar Chips
                         VStack(alignment: .leading, spacing: 8) {
                             Text("INSTANT VOICE GRAMMAR (T0–T5 · WATCHERS · REWIND)")
@@ -383,6 +383,7 @@ struct VoiceSkydivePanelView: View {
                                             Text(String(format: "%.1f ms", trace.latencyMs))
                                                 .font(.system(size: 11, design: .monospaced))
                                                 .foregroundStyle(palette.mutedText)
+                                                .monospacedDigit()
                                         }
                                         Text(trace.outcome)
                                             .font(.system(size: 12))

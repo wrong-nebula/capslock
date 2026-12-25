@@ -262,7 +262,7 @@ struct OverlayRootView: View {
                 // Contextual Live-Ops Drawer Toggle when on Play
                 if store.selectedTab == .play && !isShowingSearchOverlay {
                     Button {
-                        withAnimation(.snappy(duration: 0.2)) {
+                        withAnimation(ShiftMotion.drawer(reduceMotion: reduceMotion)) {
                             store.showLiveOpsDrawer.toggle()
                         }
                     } label: {
@@ -313,7 +313,7 @@ struct OverlayRootView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
-            .animation(.snappy(duration: 0.18), value: store.statusBanner)
+            .animation(ShiftMotion.segment(reduceMotion: reduceMotion), value: store.statusBanner)
 
             Rectangle().fill(palette.divider).frame(height: 1)
 
@@ -519,11 +519,16 @@ struct OverlayRootView: View {
         .overlay(alignment: .bottomTrailing) {
             if store.showCommandActionPanel, isShowingSearchOverlay, let cmd = store.selectedCommand {
                 CommandActionPanelPopover(store: store, command: cmd, palette: palette)
-                    .padding(.trailing, 14)
-                    .padding(.bottom, 48)
-                    .transition(.opacity)
+                    .padding(.trailing, 10)
+                    .padding(.bottom, 50)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .scale(scale: 0.96, anchor: .bottomTrailing).combined(with: .opacity)
+                    )
             }
         }
+        .animation(ShiftMotion.segment(reduceMotion: reduceMotion), value: store.showCommandActionPanel)
         .background(palette.panelBackground)
         .clipShape(.rect(cornerRadius: 14))
         .overlay(alignment: .top) {
@@ -676,10 +681,20 @@ private struct CommandActionPanelPopover: View {
             }
             .padding(6)
         }
-        .frame(width: 310)
-        .background(palette.panelBackground, in: .rect(cornerRadius: 11))
+        .frame(width: 325)
+        .background {
+            let base = palette.isDark
+                ? Color(red: 0.045, green: 0.048, blue: 0.055)
+                : Color(red: 0.965, green: 0.961, blue: 0.941)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(base)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(palette.panelBackground)
+                }
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: 11)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.45), radius: 18, y: 8)

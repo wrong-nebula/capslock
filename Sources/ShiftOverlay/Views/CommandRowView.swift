@@ -86,8 +86,8 @@ struct CommandRowView: View {
                 }
             }
             .contentShape(.rect(cornerRadius: 9))
+            // Instant keyboard selection (zero animation on 100+/day arrow nav); gentle hover only
             .animation(.easeOut(duration: 0.1), value: isHovered)
-            .animation(.easeOut(duration: 0.12), value: isSelected)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
