@@ -1,6 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Check, Copy, KeyRound, LockOpen, Mail, Share2, Sparkles, X } from 'lucide-react';
-import { INSTALL_TARGETS } from '../data/capslockData';
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import {
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  Copy,
+  KeyRound,
+  LockOpen,
+  Mail,
+  Share2,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { CAPSLOCK_THEMES, INSTALL_TARGETS } from '../data/capslockData';
+import { isSfxEnabled, playClayUi, setSfxEnabled } from '../utils/clayUiSound';
 
 export interface EarlyAccessPass {
   method: 'x-post' | 'invite';
@@ -18,8 +32,23 @@ interface EarlyAccessModalProps {
   onNotify: (message: string) => void;
 }
 
-const DEFAULT_TWEET =
-  'Unlocking CAPSLOCK early access: press Caps Lock to launch web & Steam games, hop in squad voice, and race friends ghosts without alt-tabbing. https://capslock.run';
+const POST_VIBES = [
+  {
+    id: 'punchy',
+    label: 'Punchy',
+    text: 'Unlocking CAPSLOCK early access: one key to launch web & Steam games, hop into private squad voice, and race friends ghosts without alt-tabbing. https://capslock.run',
+  },
+  {
+    id: 'squad',
+    label: 'Squad callout',
+    text: 'Moving our Swingverse & Steam nights onto CAPSLOCK. One tap on Caps Lock for frameless web games, encrypted squad voice, and live ghost splits. https://capslock.run',
+  },
+  {
+    id: 'builder',
+    label: 'Builder flex',
+    text: 'Trying CAPSLOCK (0.16ms native Swift overlay + 1-line live sliders for web games + squad playtests). Grab early access at https://capslock.run',
+  },
+] as const;
 
 export function EarlyAccessModal({
   open,
@@ -30,15 +59,26 @@ export function EarlyAccessModal({
   onNotify,
 }: EarlyAccessModalProps) {
   const [mode, setMode] = useState<'share' | 'invite' | 'waitlist'>(initialInviteCode ? 'invite' : 'share');
-  const [tweetText, setTweetText] = useState(DEFAULT_TWEET);
+  const [vibeId, setVibeId] = useState<(typeof POST_VIBES)[number]['id']>('punchy');
+  const [tweetText, setTweetText] = useState<string>(POST_VIBES[0].text);
   const [postUrl, setPostUrl] = useState('');
   const [inviteCode, setInviteCode] = useState(initialInviteCode ?? '');
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [waitlistDone, setWaitlistDone] = useState(false);
+  const [step1Opened, setStep1Opened] = useState(false);
   const [selectedInstall, setSelectedInstall] = useState(INSTALL_TARGETS[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [themeIdx, setThemeIdx] = useState(0);
+  const [keyPressed, setKeyPressed] = useState(false);
+  const [pressCount, setPressCount] = useState(0);
+  const [soundOn, setSoundOn] = useState(() => isSfxEnabled());
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 35 });
+
+  const postInputRef = useRef<HTMLInputElement>(null);
+  const confettiRef = useRef<HTMLCanvasElement>(null);
+  const theme = CAPSLOCK_THEMES[themeIdx] ?? CAPSLOCK_THEMES[0];
 
   useEffect(() => {
     if (initialInviteCode) {
@@ -47,27 +87,142 @@ export function EarlyAccessModal({
     }
   }, [initialInviteCode]);
 
+  // Play Clay open cue & listen for Escape + real physical Caps Lock key presses!
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    playClayUi('open');
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key === 'CapsLock') {
+        setKeyPressed(true);
+        setPressCount((c) => c + 1);
+        setThemeIdx((idx) => (idx + 1) % CAPSLOCK_THEMES.length);
+        playClayUi('press');
+        window.setTimeout(() => {
+          setKeyPressed(false);
+          playClayUi('release');
+        }, 120);
+      }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const fireConfetti = (accentColor: string) => {
+    const canvas = confettiRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+
+    const colors = [accentColor, '#4ade80', '#fbbf24', '#38bdf8', '#f4f6f8'];
+    const particles = Array.from({ length: 42 }, (_, i) => {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.45;
+      const speed = 3.2 + Math.random() * 5.2;
+      return {
+        x: rect.width / 2 + (Math.random() - 0.5) * 60,
+        y: rect.height * 0.34,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.25,
+        w: 6 + (i % 4) * 2,
+        h: 4 + (i % 3) * 2,
+        color: colors[i % colors.length],
+        alpha: 1,
+      };
+    });
+
+    let frame = 0;
+    const tick = () => {
+      frame += 1;
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      let alive = false;
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.16;
+        p.vx *= 0.985;
+        p.rot += p.vrot;
+        p.alpha = Math.max(0, 1 - frame / 68);
+        if (p.alpha > 0.02) {
+          alive = true;
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+      }
+      if (alive && frame < 72) {
+        window.requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0, 0, rect.width, rect.height);
+      }
+    };
+    window.requestAnimationFrame(tick);
+  };
 
   if (!open) return null;
 
   const currentInstall = INSTALL_TARGETS.find((t) => t.id === selectedInstall) ?? INSTALL_TARGETS[0];
 
+  const triggerToyKeycap = () => {
+    setKeyPressed(true);
+    setPressCount((c) => c + 1);
+    setThemeIdx((idx) => (idx + 1) % CAPSLOCK_THEMES.length);
+    playClayUi('press');
+    window.setTimeout(() => {
+      setKeyPressed(false);
+      playClayUi('release');
+    }, 115);
+  };
+
+  const handleCardMove = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+    setTilt({
+      rx: (0.5 - py) * 9,
+      ry: (px - 0.5) * 11,
+      gx: Math.round(px * 100),
+      gy: Math.round(py * 100),
+    });
+  };
+
+  const handleCardLeave = () => setTilt({ rx: 0, ry: 0, gx: 50, gy: 35 });
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSfxEnabled(next);
+    if (next) playClayUi('on');
+  };
+
   const handleOpenXIntent = () => {
+    playClayUi('press');
+    window.setTimeout(() => playClayUi('release'), 100);
     const intentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
     window.open(intentUrl, '_blank', 'noopener,noreferrer');
+    setStep1Opened(true);
     setError('');
+    window.setTimeout(() => postInputRef.current?.focus(), 220);
   };
 
   const handleVerifyX = async (e: FormEvent) => {
     e.preventDefault();
+    playClayUi('press');
     setError('');
     setLoading(true);
     try {
@@ -79,7 +234,6 @@ export function EarlyAccessModal({
       const data = (await res.json()) as {
         ok: boolean;
         error?: string;
-        method?: 'x-post';
         handle?: string;
         passNumber?: string;
         invites?: string[];
@@ -94,6 +248,8 @@ export function EarlyAccessModal({
         passNumber: data.passNumber,
         invites: data.invites ?? [],
       };
+      playClayUi('crystal');
+      fireConfetti(theme.accent);
       onUnlocked(nextPass);
       onNotify(`CAPSLOCK Early Access ${nextPass.passNumber} unlocked`);
     } catch {
@@ -105,6 +261,7 @@ export function EarlyAccessModal({
 
   const handleVerifyInvite = async (e: FormEvent) => {
     e.preventDefault();
+    playClayUi('press');
     setError('');
     setLoading(true);
     try {
@@ -130,6 +287,8 @@ export function EarlyAccessModal({
         passNumber: data.passNumber,
         invites: data.invites ?? [],
       };
+      playClayUi('crystal');
+      fireConfetti(theme.accent);
       onUnlocked(nextPass);
       onNotify(`Squad invite accepted · Pass ${nextPass.passNumber}`);
     } catch {
@@ -141,6 +300,7 @@ export function EarlyAccessModal({
 
   const handleWaitlist = async (e: FormEvent) => {
     e.preventDefault();
+    playClayUi('press');
     setError('');
     setLoading(true);
     try {
@@ -154,6 +314,7 @@ export function EarlyAccessModal({
         setError(data.error ?? 'Enter a valid email.');
         return;
       }
+      playClayUi('crystal');
       setWaitlistDone(true);
       onNotify('Added to CAPSLOCK waitlist');
     } catch {
@@ -164,6 +325,7 @@ export function EarlyAccessModal({
   };
 
   const copyValue = async (key: string, value: string, label: string) => {
+    playClayUi('select');
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
@@ -185,23 +347,138 @@ export function EarlyAccessModal({
       }}
     >
       <div className="ea-modal">
+        <canvas ref={confettiRef} className="ea-confetti" aria-hidden="true" />
+
         <div className="ea-modal-top">
           <div className="ea-badge">
-            <span className="inline-badge-dot" aria-hidden="true" />
-            <span>{pass ? `EARLY ACCESS ${pass.passNumber}` : 'EARLY ACCESS · SHARE TO UNLOCK'}</span>
+            <span className="inline-badge-dot" style={{ background: theme.accent }} aria-hidden="true" />
+            <span>{pass ? `PASS ${pass.passNumber} · UNLOCKED` : 'EARLY ACCESS PASS'}</span>
           </div>
-          <button type="button" className="ea-close-btn" aria-label="Close modal" onClick={onClose}>
-            <X size={16} strokeWidth={2.2} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className="ea-sfx-btn"
+              onClick={toggleSound}
+              aria-label={soundOn ? 'Mute UI sounds' : 'Unmute UI sounds'}
+              title={soundOn ? 'Clay tactile SFX on' : 'SFX muted'}
+            >
+              {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              <span>{soundOn ? 'SFX' : 'Muted'}</span>
+            </button>
+            <button
+              type="button"
+              className="ea-close-btn"
+              aria-label="Close modal"
+              onClick={() => {
+                playClayUi('release');
+                onClose();
+              }}
+            >
+              <X size={15} strokeWidth={2.3} />
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive Clay-style Tactile Pass Toy + Pressable 3D Caps Lock Keycap */}
+        <div
+          className="ea-toy-card"
+          onPointerMove={handleCardMove}
+          onPointerLeave={handleCardLeave}
+          style={{
+            background: theme.panelBg,
+            borderColor: theme.accentBorder,
+            color: theme.primaryText,
+            transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+          }}
+        >
+          <div
+            className="ea-toy-sheen"
+            style={{
+              background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, ${theme.accent}33 0%, transparent 62%)`,
+            }}
+            aria-hidden="true"
+          />
+
+          <div className="ea-toy-row">
+            <button
+              type="button"
+              className="ea-toy-keycap"
+              data-pressed={keyPressed}
+              onPointerDown={() => {
+                setKeyPressed(true);
+                playClayUi('press');
+              }}
+              onPointerUp={() => {
+                setKeyPressed(false);
+                setPressCount((c) => c + 1);
+                setThemeIdx((idx) => (idx + 1) % CAPSLOCK_THEMES.length);
+                playClayUi('release');
+              }}
+              onPointerLeave={() => setKeyPressed(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerToyKeycap();
+                }
+              }}
+              aria-label="Press physical Caps Lock keycap to cycle pass theme"
+              title="Tap me or press Caps Lock on your keyboard"
+            >
+              <span
+                className="ea-toy-led"
+                style={{ background: theme.accent, boxShadow: `0 0 10px ${theme.accent}` }}
+                aria-hidden="true"
+              />
+              <ArrowUp size={20} strokeWidth={2.5} />
+              <span className="ea-toy-keylabel">caps</span>
+            </button>
+
+            <div className="ea-toy-copy">
+              <div className="ea-toy-kicker" style={{ color: theme.accent }}>
+                {pass ? `MEMBER ${pass.passNumber} · ACTIVE` : 'TAP KEYCAP OR HIT CAPS LOCK'}
+              </div>
+              <div className="ea-toy-name">
+                {pass ? pass.handle : `CAPSLOCK · ${theme.name}`}
+              </div>
+              <div className="ea-toy-meta" style={{ color: theme.secondaryText }}>
+                {pressCount > 0
+                  ? `Locked in ×${pressCount} · 0.16ms Swift + 3 squad invites`
+                  : 'macOS · Windows · Linux · +3 squad invites included'}
+              </div>
+            </div>
+          </div>
+
+          <div className="ea-toy-swatches" role="group" aria-label="Customize pass theme">
+            {CAPSLOCK_THEMES.map((t, i) => (
+              <button
+                key={t.id}
+                type="button"
+                className="ea-swatch-dot"
+                data-active={i === themeIdx}
+                onMouseEnter={() => playClayUi('hover')}
+                onClick={() => {
+                  setThemeIdx(i);
+                  playClayUi('select');
+                }}
+                aria-label={`Select ${t.name} pass theme`}
+                style={{
+                  background: t.swatch,
+                  boxShadow: i === themeIdx ? `0 0 0 2px #fff, 0 0 0 4px ${t.accent}` : undefined,
+                }}
+              >
+                <span style={{ background: t.accent }} />
+              </button>
+            ))}
+          </div>
         </div>
 
         {pass ? (
           <div className="ea-unlocked">
             <div className="ea-unlocked-head">
-              <LockOpen size={20} color="#16a34a" strokeWidth={2.2} />
+              <LockOpen size={19} color="#16a34a" strokeWidth={2.3} />
               <div>
                 <h2 id="ea-modal-title">You are in ({pass.passNumber})</h2>
-                <p>{pass.handle} · Early access download unlocked + 3 squad invites ready.</p>
+                <p>Download ready below, plus 3 invite links so your squad skips straight in.</p>
               </div>
             </div>
 
@@ -214,7 +491,11 @@ export function EarlyAccessModal({
                   aria-selected={selectedInstall === t.id}
                   className="segmented-btn"
                   data-active={selectedInstall === t.id}
-                  onClick={() => setSelectedInstall(t.id)}
+                  onMouseEnter={() => playClayUi('hover')}
+                  onClick={() => {
+                    setSelectedInstall(t.id);
+                    playClayUi('select');
+                  }}
                 >
                   {t.label}
                 </button>
@@ -225,7 +506,7 @@ export function EarlyAccessModal({
               <code className="mono">{currentInstall.command}</code>
               <button
                 type="button"
-                className="btn-dark"
+                className="btn-dark ea-tactile-btn"
                 onClick={() => copyValue('install', currentInstall.command, currentInstall.label)}
               >
                 {copiedKey === 'install' ? <Check size={14} /> : <Copy size={14} />}
@@ -237,8 +518,8 @@ export function EarlyAccessModal({
             {pass.invites.length > 0 && (
               <div className="ea-invites">
                 <div className="ea-invites-title">
-                  <Sparkles size={14} />
-                  <span>Your 3 squad invite links (skip the X step for friends)</span>
+                  <Sparkles size={14} color="#16a34a" />
+                  <span>Your 3 squad invite links</span>
                 </div>
                 <div className="ea-invite-list">
                   {pass.invites.map((link, i) => (
@@ -261,11 +542,8 @@ export function EarlyAccessModal({
         ) : (
           <>
             <h2 id="ea-modal-title" className="ea-title">
-              Share on X to unlock CAPSLOCK now.
+              Share on X to unlock your pass.
             </h2>
-            <p className="ea-subtitle">
-              Post once to unlock the native macOS/Windows/Linux download right away plus 3 squad invite links for your friends.
-            </p>
 
             <div className="ea-mode-tabs" role="tablist" aria-label="Unlock method">
               <button
@@ -274,9 +552,11 @@ export function EarlyAccessModal({
                 aria-selected={mode === 'share'}
                 className="segmented-btn"
                 data-active={mode === 'share'}
+                onMouseEnter={() => playClayUi('hover')}
                 onClick={() => {
                   setMode('share');
                   setError('');
+                  playClayUi('select');
                 }}
               >
                 <Share2 size={13} />
@@ -288,9 +568,11 @@ export function EarlyAccessModal({
                 aria-selected={mode === 'invite'}
                 className="segmented-btn"
                 data-active={mode === 'invite'}
+                onMouseEnter={() => playClayUi('hover')}
                 onClick={() => {
                   setMode('invite');
                   setError('');
+                  playClayUi('select');
                 }}
               >
                 <KeyRound size={13} />
@@ -302,9 +584,11 @@ export function EarlyAccessModal({
                 aria-selected={mode === 'waitlist'}
                 className="segmented-btn"
                 data-active={mode === 'waitlist'}
+                onMouseEnter={() => playClayUi('hover')}
                 onClick={() => {
                   setMode('waitlist');
                   setError('');
+                  playClayUi('select');
                 }}
               >
                 <Mail size={13} />
@@ -314,9 +598,31 @@ export function EarlyAccessModal({
 
             {mode === 'share' && (
               <form className="ea-form" onSubmit={handleVerifyX}>
-                <label className="ea-label" htmlFor="ea-tweet">
-                  1. Edit &amp; post on X (no OAuth login required)
-                </label>
+                <div className="ea-step-row">
+                  <span className="ea-step-pill" data-done={step1Opened}>
+                    {step1Opened ? <Check size={12} strokeWidth={2.8} /> : '1'}
+                  </span>
+                  <span className="ea-label">Pick a vibe &amp; post on X</span>
+                  <div className="ea-vibe-chips" role="group" aria-label="Post presets">
+                    {POST_VIBES.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        className="ea-vibe-chip"
+                        data-active={vibeId === v.id}
+                        onMouseEnter={() => playClayUi('hover')}
+                        onClick={() => {
+                          setVibeId(v.id);
+                          setTweetText(v.text);
+                          playClayUi('select');
+                        }}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <textarea
                   id="ea-tweet"
                   className="ea-textarea"
@@ -325,25 +631,34 @@ export function EarlyAccessModal({
                   onChange={(e) => setTweetText(e.target.value)}
                   maxLength={280}
                 />
-                <button type="button" className="btn-dark ea-full-btn" onClick={handleOpenXIntent}>
-                  <span>Post on X</span>
+
+                <button type="button" className="btn-dark ea-full-btn ea-tactile-btn" onClick={handleOpenXIntent}>
+                  <span>{step1Opened ? 'Post opened on X (re-open)' : 'Post on X'}</span>
                   <ArrowUpRight size={15} />
                 </button>
 
-                <label className="ea-label" htmlFor="ea-post-url" style={{ marginTop: 14 }}>
-                  2. Paste your X post URL to verify &amp; unlock
-                </label>
+                <div className="ea-step-row" style={{ marginTop: 10 }}>
+                  <span className="ea-step-pill" data-active={step1Opened}>
+                    2
+                  </span>
+                  <label className="ea-label" htmlFor="ea-post-url">
+                    Paste your X post link to unlock instantly
+                  </label>
+                </div>
+
                 <div className="ea-input-row">
                   <input
+                    ref={postInputRef}
                     id="ea-post-url"
                     type="url"
                     className="ea-input"
+                    data-highlight={step1Opened}
                     placeholder="https://x.com/yourhandle/status/..."
                     value={postUrl}
                     onChange={(e) => setPostUrl(e.target.value)}
                     required
                   />
-                  <button type="submit" className="btn-dark" disabled={loading}>
+                  <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
                     {loading ? 'Checking...' : 'Unlock'}
                   </button>
                 </div>
@@ -353,7 +668,7 @@ export function EarlyAccessModal({
             {mode === 'invite' && (
               <form className="ea-form" onSubmit={handleVerifyInvite}>
                 <label className="ea-label" htmlFor="ea-invite-input">
-                  Paste a friend&apos;s invite link or code
+                  Paste a friend&apos;s invite link or code to skip the X post
                 </label>
                 <div className="ea-input-row">
                   <input
@@ -365,7 +680,7 @@ export function EarlyAccessModal({
                     onChange={(e) => setInviteCode(e.target.value)}
                     required
                   />
-                  <button type="submit" className="btn-dark" disabled={loading}>
+                  <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
                     {loading ? 'Checking...' : 'Unlock'}
                   </button>
                 </div>
@@ -394,7 +709,7 @@ export function EarlyAccessModal({
                         onChange={(e) => setEmail(e.target.value)}
                         required
                       />
-                      <button type="submit" className="btn-dark" disabled={loading}>
+                      <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
                         {loading ? 'Saving...' : 'Join'}
                       </button>
                     </div>
@@ -403,7 +718,11 @@ export function EarlyAccessModal({
               </form>
             )}
 
-            {error && <p className="ea-error" role="alert">{error}</p>}
+            {error && (
+              <p className="ea-error" role="alert">
+                {error}
+              </p>
+            )}
           </>
         )}
       </div>
