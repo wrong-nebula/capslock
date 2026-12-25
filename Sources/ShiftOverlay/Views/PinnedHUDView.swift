@@ -243,8 +243,7 @@ struct PinnedHUDView: View {
                             .monospacedDigit()
                     }
                     if lead.status == .working {
-                        ProgressView(value: lead.progress)
-                            .tint(palette.terminalGreen)
+                        ShiftProgressBar(value: lead.progress, palette: palette)
                     }
                     Text(lead.currentTask)
                         .font(.system(size: 11.5))

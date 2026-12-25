@@ -13,6 +13,16 @@ struct MenuBarPopoverView: View {
 
     private var palette: ShiftPalette { store.palette }
 
+    private var compactPartyLabel: String {
+        let humans = store.friends.filter(\.inParty).map { $0.name.split(separator: " ").first.map(String.init) ?? $0.name }
+        let partyAgents = store.agents.filter(\.inParty).map(\.handle)
+        let total = humans.count + partyAgents.count
+        guard total > 0 else { return "Solo Session" }
+        let lead = Array((humans + partyAgents).prefix(2)).joined(separator: " · ")
+        let extra = total - min(2, total)
+        return extra > 0 ? "\(lead) +\(extra)" : lead
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             // 1. Compact Header (MacBook Caps Lock keycap + phosphor green LED)
@@ -207,7 +217,7 @@ struct MenuBarPopoverView: View {
                     Text("Squad Voice")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(palette.primaryText)
-                    Text(store.partyMembersSummary)
+                    Text(compactPartyLabel)
                         .font(ShiftTypography.mono(11))
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(1)
@@ -219,9 +229,9 @@ struct MenuBarPopoverView: View {
                     .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
             }
             .padding(10)
-            .background(palette.cardFill, in: .rect(cornerRadius: 10))
+            .background(palette.cardFill, in: .rect(cornerRadius: 10, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 10).strokeBorder(palette.cardBorder, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.cardBorder, lineWidth: 1)
             }
 
             // 3b. Live Music Bar (Spotify / Apple Music — auto-appears only when running)
@@ -277,22 +287,24 @@ struct MenuBarPopoverView: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         Image(systemName: "headphones").font(.system(size: 10, weight: .semibold))
                         Text(store.audioDeviceName(forUID: store.activeAudioOutputUID) ?? "Output")
-                            .font(ShiftTypography.mono(10, weight: .medium))
+                            .font(ShiftTypography.mono(10.5, weight: .medium))
                             .lineLimit(1)
+                        Spacer(minLength: 2)
                     }
                     .foregroundStyle(palette.primaryText)
-                    .padding(.horizontal, 7.5)
-                    .padding(.vertical, 5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(palette.elevatedControlFill, in: .rect(cornerRadius: 7))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 7).strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
-                    }
                 }
                 .menuStyle(.borderlessButton)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5.5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.elevatedControlFill, in: .rect(cornerRadius: 7, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
+                }
 
                 Menu {
                     ForEach(store.audioInputDevices) { dev in
@@ -308,22 +320,24 @@ struct MenuBarPopoverView: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         Image(systemName: "mic").font(.system(size: 10, weight: .semibold))
                         Text(store.audioDeviceName(forUID: store.activeAudioInputUID) ?? "Mic")
-                            .font(ShiftTypography.mono(10, weight: .medium))
+                            .font(ShiftTypography.mono(10.5, weight: .medium))
                             .lineLimit(1)
+                        Spacer(minLength: 2)
                     }
                     .foregroundStyle(palette.primaryText)
-                    .padding(.horizontal, 7.5)
-                    .padding(.vertical, 5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(palette.elevatedControlFill, in: .rect(cornerRadius: 7))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 7).strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
-                    }
                 }
                 .menuStyle(.borderlessButton)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5.5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.elevatedControlFill, in: .rect(cornerRadius: 7, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
+                }
 
                 Button("Clip") {
                     store.triggerOBSReplaySave()
@@ -337,7 +351,7 @@ struct MenuBarPopoverView: View {
             if !workingAgents.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(workingAgents.prefix(2)) { agent in
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Circle().fill(palette.terminalGreen).frame(width: 6, height: 6)
                                 Text(agent.handle)
@@ -349,13 +363,13 @@ struct MenuBarPopoverView: View {
                                     .foregroundStyle(palette.terminalGreen)
                                     .monospacedDigit()
                             }
-                            ProgressView(value: agent.progress)
-                                .tint(palette.terminalGreen)
+                            ShiftProgressBar(value: agent.progress, palette: palette)
                         }
-                        .padding(9)
-                        .background(palette.cardFill, in: .rect(cornerRadius: 9))
+                        .padding(10)
+                        .background(palette.cardFill, in: .rect(cornerRadius: 10, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 9).strokeBorder(palette.cardBorder, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(palette.cardBorder, lineWidth: 1)
                         }
                     }
                 }
@@ -373,7 +387,7 @@ struct MenuBarPopoverView: View {
                         store.selectedTab = .squad
                         openOverlay()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ShiftMicroButtonStyle())
                     .font(ShiftTypography.mono(10.5, weight: .semibold))
                     .foregroundStyle(palette.terminalGreen)
                 }
@@ -423,7 +437,7 @@ struct MenuBarPopoverView: View {
                         .font(ShiftTypography.mono(11, weight: .medium))
                         .foregroundStyle(palette.secondaryText)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ShiftMicroButtonStyle())
                 .popover(isPresented: $showingShortcutPopover, arrowEdge: .top) {
                     ShortcutRecorderView(store: store) {
                         showingShortcutPopover = false
@@ -440,7 +454,7 @@ struct MenuBarPopoverView: View {
                     }
                     .foregroundStyle(palette.secondaryText)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ShiftMicroButtonStyle())
                 .popover(isPresented: $showingThemePopover, arrowEdge: .top) {
                     ThemePickerView(store: store) {
                         showingThemePopover = false
@@ -448,7 +462,7 @@ struct MenuBarPopoverView: View {
                 }
 
                 Button("Quit", action: quitApp)
-                    .buttonStyle(.plain)
+                    .buttonStyle(ShiftMicroButtonStyle())
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.secondaryText)
             }
@@ -496,9 +510,9 @@ struct MenuBarPopoverView: View {
             }
         }
         .padding(12)
-        .background(palette.terminalGreenFill, in: .rect(cornerRadius: 11))
+        .background(palette.terminalGreenFill, in: .rect(cornerRadius: 11, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 11).strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
         }
     }
 

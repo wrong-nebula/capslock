@@ -25,6 +25,16 @@ struct SquadPanelView: View {
 
     private var palette: ShiftPalette { store.palette }
 
+    private static func formattedScore(_ score: Int) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.numberStyle = .decimal
+        f.usesGroupingSeparator = true
+        f.groupingSeparator = ","
+        f.groupingSize = 3
+        return f.string(from: NSNumber(value: score)) ?? "\(score)"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // Top Active Party Bar (Humans + Agents + Live clay.now VoiceRoomDO Opus Audio)
@@ -145,9 +155,10 @@ struct SquadPanelView: View {
                     Image(systemName: "flag.checkered")
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(palette.terminalGreen)
-                    Text("\(incoming.fromName) challenged you on \(incoming.gameTitle) · Beat \(incoming.targetScore) pts (Seed #\(incoming.seed))")
+                    Text("\(incoming.fromName) challenged you on \(incoming.gameTitle) · Beat \(Self.formattedScore(incoming.targetScore)) pts (Seed #\(incoming.seed))")
                         .font(ShiftTypography.mono(11.5, weight: .medium))
                         .foregroundStyle(palette.primaryText)
+                        .monospacedDigit()
                         .lineLimit(1)
                     Spacer()
                     Button("Race Ghost ⏎") {
@@ -432,11 +443,11 @@ struct SquadPanelView: View {
 
                 Spacer(minLength: 4)
 
-                // Primary action always clear; secondary actions subtly visible or on hover
+                // Clean secondary hierarchy so Join Voice / Race Ghost stay the unmistakable primary CTAs
                 Button("Join") {
                     store.joinFriend(friend.id)
                 }
-                .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
 
                 Menu {
                     Button("Direct Message (E2EE Room)", systemImage: "lock.bubble.fill") {
@@ -482,12 +493,16 @@ struct SquadPanelView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(palette.secondaryText)
-                        .frame(width: 26, height: 26)
-                        .background(palette.elevatedControlFill, in: .rect(cornerRadius: 6))
                 }
                 .menuStyle(.borderlessButton)
+                .frame(width: 28, height: 26)
+                .background(palette.elevatedControlFill, in: .rect(cornerRadius: 7, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
+                }
                 .fixedSize()
             }
 

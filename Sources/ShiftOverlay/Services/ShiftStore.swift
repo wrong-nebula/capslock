@@ -65,7 +65,7 @@ final class ShiftStore {
 
     // Cross-Platform Live-Ops & Async Multiplayer (#5)
     var activeLiveSession = LiveGameSession(
-        gameId: "neon-dash-demo", title: "Neon Dash · Shift Live", platform: "local",
+        gameId: "neon-dash-demo", title: "Neon Dash · CAPSLOCK Live", platform: "local",
         url: "", seed: "2026-12-23", tunables: [], score: 0, elapsedMs: 0, deltaMs: 0,
         rivalName: "Maya Lin", dailyRank: 1, runState: "idle", isConnectedLive: false
     )

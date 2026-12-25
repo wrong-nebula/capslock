@@ -288,6 +288,7 @@ struct WorldsPanelView: View {
                                     Text("\(store.playableWebEntries.count + store.experiences.count) titles · \(store.favoriteCount) ★")
                                         .font(ShiftTypography.mono(10))
                                         .foregroundStyle(palette.mutedText)
+                                        .monospacedDigit()
                                 }
 
                                 if let hero = activeHeroPick {
@@ -328,8 +329,20 @@ struct WorldsPanelView: View {
                                         }
                                     }
                                     .padding(.vertical, 3)
+                                    .padding(.trailing, 20)
                                 }
                                 .scrollIndicators(.hidden)
+                                .mask {
+                                    HStack(spacing: 0) {
+                                        Color.black
+                                        LinearGradient(
+                                            colors: [.black, .clear],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                        .frame(width: 28)
+                                    }
+                                }
                             }
                         }
 
@@ -771,15 +784,17 @@ private struct PlayHeroBannerCard: View {
                     Text("\(hero.matchPercent)% MATCH")
                         .font(ShiftTypography.mono(10, weight: .bold))
                         .foregroundStyle(palette.terminalGreenInk)
+                        .monospacedDigit()
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3.5)
-                        .background(palette.terminalGreen, in: .rect(cornerRadius: 5))
+                        .background(palette.terminalGreen, in: .rect(cornerRadius: 5, style: .continuous))
 
                     PlayTileChrome.glassPill(hero.primaryReason)
 
                     Spacer()
 
-                    PlayTileChrome.glassPill("\(hero.platformLabel) · ~\(hero.sessionMinutes)m")
+                    let displayHost = hero.platformLabel == "127.0.0.1" ? "LOCAL :4820" : hero.platformLabel
+                    PlayTileChrome.glassPill("\(displayHost) · ~\(hero.sessionMinutes)m")
                 }
 
                 Spacer()
@@ -833,13 +848,13 @@ private struct PlayHeroBannerCard: View {
                                     .font(.system(size: 11.5, weight: .semibold))
                                     .foregroundStyle(st.isFavorite ? palette.terminalGreen : .white)
                                     .frame(width: 28, height: 28)
-                                    .background(.black.opacity(0.50), in: .rect(cornerRadius: 7))
+                                    .background(.black.opacity(0.50), in: .rect(cornerRadius: 7, style: .continuous))
                                     .overlay {
-                                        RoundedRectangle(cornerRadius: 7)
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
                                             .strokeBorder(.white.opacity(0.18), lineWidth: 0.75)
                                     }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(ShiftMicroButtonStyle())
                             .help("Toggle Favorite")
 
                             Button("▲") { store.boostRecommendation(hero) }
@@ -892,9 +907,10 @@ private struct PlayHeroBannerCard: View {
                                     .padding(.horizontal, 6)
                                     .padding(.bottom, 5)
                                 }
-                                .clipShape(.rect(cornerRadius: 8))
+                                .frame(width: 96, height: 58)
+                                .clipShape(.rect(cornerRadius: 8, style: .continuous))
                                 .overlay {
-                                    RoundedRectangle(cornerRadius: 8)
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                                         .strokeBorder(
                                             selected ? palette.terminalGreen : .white.opacity(0.22),
                                             lineWidth: selected ? 1.6 : 0.75
@@ -903,7 +919,7 @@ private struct PlayHeroBannerCard: View {
                                 .shadow(color: .black.opacity(selected ? 0.45 : 0.2), radius: 8, y: 4)
                                 .opacity(selected ? 1.0 : 0.74)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(ShiftMicroButtonStyle())
                         }
                     }
                 }
@@ -911,9 +927,9 @@ private struct PlayHeroBannerCard: View {
             .padding(18)
         }
         .frame(height: 248)
-        .clipShape(.rect(cornerRadius: 15))
+        .clipShape(.rect(cornerRadius: 15, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 15)
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
                 .strokeBorder(
                     isHovered ? palette.terminalGreen.opacity(0.85) : Color.white.opacity(0.11),
                     lineWidth: isHovered ? 1.4 : 1

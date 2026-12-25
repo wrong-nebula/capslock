@@ -195,7 +195,16 @@ struct WorldRecommendationEngine: Sendable {
         if entry.platform == .local,
            let challenge = ctx.challenges.first(where: { $0.status == "incoming" }) {
             socialScore += 28
-            reasons.append((28, "Unbeaten ghost vs \(challenge.fromName) (\(challenge.targetScore) pts)"))
+            let scoreFmt: String = {
+                let f = NumberFormatter()
+                f.locale = Locale(identifier: "en_US")
+                f.numberStyle = .decimal
+                f.usesGroupingSeparator = true
+                f.groupingSeparator = ","
+                f.groupingSize = 3
+                return f.string(from: NSNumber(value: challenge.targetScore)) ?? "\(challenge.targetScore)"
+            }()
+            reasons.append((28, "Unbeaten ghost vs \(challenge.fromName) (\(scoreFmt) pts)"))
         }
         let matchingFriends = ctx.friends.filter {
             ($0.surface == .spawn && (entry.platform == .spawn || entry.platform == .clay))

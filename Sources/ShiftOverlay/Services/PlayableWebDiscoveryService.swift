@@ -215,8 +215,8 @@ struct PlayableWebDiscoveryService: Sendable {
         [
             PlayableWebEntry(
                 id: "disc-shift-demo",
-                title: "Neon Dash · SHIFT Live",
-                subtitle: "Seeded precision runner wired natively to shift-live.js, live sliders & Ghost HUD",
+                title: "Neon Dash · CAPSLOCK Live",
+                subtitle: "Seeded precision runner wired natively to capslock-live.js, live sliders & Ghost HUD",
                 platform: .local,
                 genre: "Arcade · Ghost Race",
                 urlString: localDemoURL.absoluteString,

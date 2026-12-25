@@ -436,7 +436,7 @@ extension ShiftStore {
         let seed = Self.todayDailySeed()
         activeLiveSession = LiveGameSession(
             gameId: "neon-dash-demo",
-            title: "Neon Dash · Shift Live",
+            title: "Neon Dash · CAPSLOCK Live",
             platform: "local · capslock-live.js",
             url: localDemoGameURL.absoluteString,
             seed: seed,
@@ -498,7 +498,7 @@ extension ShiftStore {
                 fromName: "Maya Lin",
                 toFriendID: "you",
                 gameId: "neon-dash-demo",
-                gameTitle: "Neon Dash · Shift Live",
+                gameTitle: "Neon Dash · CAPSLOCK Live",
                 seed: seed,
                 targetScore: 1680,
                 targetElapsedMs: 24_800,

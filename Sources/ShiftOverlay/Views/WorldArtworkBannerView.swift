@@ -153,16 +153,19 @@ struct WorldArtworkBannerView: View {
             }
             return
         }
+        // Show bundled artwork immediately if available so cards never flash blank while offline or fetching remote CDN covers.
+        if let artworkName, !artworkName.isEmpty {
+            WorldImageLoader.shared.loadBundledImageAsync(named: artworkName) { img in
+                if self.loadedImage == nil {
+                    self.loadedImage = img
+                }
+            }
+        }
         if let remoteImageURL, !remoteImageURL.isEmpty {
             WorldImageLoader.shared.fetchRemoteImageIfNeeded(urlString: remoteImageURL) { img in
                 withAnimation(.easeOut(duration: 0.18)) { self.loadedImage = img }
             }
             return
-        }
-        if let artworkName, !artworkName.isEmpty {
-            WorldImageLoader.shared.loadBundledImageAsync(named: artworkName) { img in
-                self.loadedImage = img
-            }
         }
         if let pageURLForOG, pageURLForOG.hasPrefix("http") {
             if let ogURL = await WorldImageLoader.shared.discoverOpenGraphImageURL(for: pageURLForOG) {
