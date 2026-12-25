@@ -166,7 +166,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
       <div className="container">
         <h1 className="hero-title">One key for every game, friends and agents.</h1>
         <p className="hero-subtitle">
-          CAPSLOCK puts your games, E2EE squad voice, live sliders, and AI agents one tap away, without ever leaving your viewport.
+          Launch games, hop into private squad voice, tune live game physics, and steer AI agents without alt-tabbing.
         </p>
 
         <form className="composer-shell" onSubmit={handleSubmit} role="search" aria-label="Try a CAPSLOCK command">
@@ -189,13 +189,13 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
             className="composer-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Describe what you want to launch, tune, or watch..."
+            placeholder='Try "set gravity to 0.72g" or "watch UE5 shaders"...'
             aria-label="CAPSLOCK command input"
             maxLength={140}
           />
 
           <button type="submit" className="composer-run-btn">
-            Run it
+            Run
           </button>
         </form>
 
@@ -236,7 +236,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
                 data-active={stageMode === 'hardware'}
                 onClick={() => selectStageMode('hardware')}
               >
-                Physical Key
+                Keycap
               </button>
               <button
                 type="button"
@@ -246,7 +246,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
                 data-active={stageMode === 'ui'}
                 onClick={() => selectStageMode('ui')}
               >
-                Real macOS UI
+                Overlay
               </button>
             </div>
 
@@ -292,7 +292,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
           </div>
 
           <p className="stage-caption">
-            Native Swift 6 on macOS + Rust core on Windows &amp; Linux. Local-first on <span className="mono">127.0.0.1:1337</span>.
+            Native on macOS, Windows, and Linux. Runs locally on <span className="mono">127.0.0.1:1337</span>.
           </p>
         </div>
       </div>

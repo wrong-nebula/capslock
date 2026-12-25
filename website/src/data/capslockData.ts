@@ -109,44 +109,44 @@ export const AUDIENCE_LENSES: AudienceLens[] = [
     label: 'Gamers',
     headline: 'Every launcher, squad room, and ghost race under one key.',
     description:
-      'Steam, native macOS titles, Unreal builds, Spawn, Clay, and Meshy worlds live in one unified visual shelf with zero-bloat E2EE Opus voice and instant OBS clips.',
+      'Keep Steam, Mac, Unreal, and browser games on one shelf, with private squad voice and instant clips.',
     image: '/images/ui-play.webp',
     imageAlt: 'CAPSLOCK Play space showing Neon Dash hero banner and Steam, UE5, and playable web game tiles',
-    caption: 'Play space: unified library across Steam, UE5, and playable web worlds.',
+    caption: 'Play: unified shelf across Steam, UE5, and browser games.',
     highlights: [
-      { label: 'Auto HUD', detail: 'Fades to 65% ghost vibrancy over fullscreen games and snaps back on hover.' },
-      { label: 'Squad E2EE', detail: 'AES-256-GCM rooms + 1-click Join & Ghost Challenges without alt-tabbing.' },
-      { label: '120ms ANE Voice', detail: 'On-device Parakeet Ultra STT with Neural AEC so speaker audio never triggers commands.' },
+      { label: 'Auto HUD', detail: 'Fades to 65% opacity over fullscreen games and snaps back on hover.' },
+      { label: 'Private squad rooms', detail: 'End-to-end encrypted voice, 1-click Join, and ghost races without alt-tabbing.' },
+      { label: 'Local voice commands', detail: 'Runs on-device in 120ms and ignores game audio coming from your speakers.' },
     ],
   },
   {
     id: 'vibecoders',
     label: 'Vibecoders',
-    headline: 'Tune physics, ship web games, and steer multi-vendor agents live.',
+    headline: 'Tune physics, ship web games, and steer your agents live.',
     description:
-      'Drop one script tag into any HTML5, Three.js, or PlayCanvas build to expose live sliders, daily seeds, and gated AI agent co-pilots right beside your viewport.',
+      'Drop one script tag into any HTML5, Three.js, or PlayCanvas build to expose live sliders, daily seeds, and gated AI agents right beside your game.',
     image: '/images/ui-command.webp',
-    imageAlt: 'CAPSLOCK Command palette with priority frecency ranking and searchable Cmd+K Action Panel',
-    caption: 'Command space: frecency ranking, instant arrow navigation, and searchable ⌘K actions.',
+    imageAlt: 'CAPSLOCK Command palette with priority ranking and searchable Cmd+K Action Panel',
+    caption: 'Command: your most-used actions first, instant arrow keys, and ⌘K.',
     highlights: [
-      { label: '1-Line Web SDK', detail: 'capslock-live.js binds live gravity, speed, and hitstop sliders over 127.0.0.1:1337.' },
-      { label: '⌘K Action Panel', detail: 'Pending [!] approvals pin at #1 above your most frequent commands.' },
-      { label: 'Federated Agents', detail: 'Coordinate @claude, @gemini, @gpt, and @grok in one scoped squad mesh.' },
+      { label: '1-Line Web SDK', detail: 'capslock-live.js binds live gravity, speed, and hitstop sliders over localhost:1337.' },
+      { label: '⌘K Actions', detail: 'Agent requests waiting for your approval stay pinned at the top.' },
+      { label: 'Every agent together', detail: 'Run Claude, Gemini, GPT, and Grok side by side with clear permissions.' },
     ],
   },
   {
     id: 'gamedevs',
     label: 'Game Devs',
-    headline: 'Keep Unreal, Unity, and Godot moving while local watchers guard your build.',
+    headline: 'Watch Unreal, Unity, and Godot builds locally, and approve every agent change.',
     description:
-      'Connect Unreal Remote Control, run $0 local screen watchers for shader bakes or lighting builds, and gate every agent write behind a tactile Menubar approval.',
+      'Connect Unreal Remote Control, run free local screen watchers for shader bakes or lighting builds, and approve every agent edit from the menubar.',
     image: '/images/ui-studio.webp',
-    imageAlt: 'CAPSLOCK Studio panel with GlideCore Parakeet Ultra ANE voice, $0 Local Poll screen watcher, and 6-tier execution ladder',
-    caption: 'Studio space: embedded GlideCore voice, $0 local screen watchers, and 6-tier execution ladder.',
+    imageAlt: 'CAPSLOCK Studio panel with on-device voice, free screen watcher, and 6-tier local ladder',
+    caption: 'Studio: on-device voice, free screen watchers, and local execution trace.',
     highlights: [
-      { label: '$0 Screen Watchers', detail: 'ScreenCaptureKit + Vision OCR watches shader compiles and lobby states locally.' },
-      { label: '[!] Safety Gate', detail: 'Agents propose scene patches and parameter diffs; you approve or deny in one tap.' },
-      { label: 'ActionJournal Undo', detail: 'Say "undo all of that" to roll back accidental voice or agent action chains.' },
+      { label: 'Free screen watchers', detail: 'Get pinged when shaders finish baking or a friend\'s lobby opens, using 0 tokens.' },
+      { label: 'Approval gate', detail: 'Agents propose scene patches and diffs; you approve or deny in one tap.' },
+      { label: 'One-step rewind', detail: 'Say "undo all of that" to roll back accidental voice or agent action chains.' },
     ],
   },
 ];
@@ -180,31 +180,31 @@ export const LOBBY_CAROUSEL: CarouselCardItem[] = [
   },
   {
     id: 'squad-voice',
-    lead: 'Squad voice with zero bloat.',
-    body: 'End-to-end encrypted AES-256-GCM rooms, low-latency Opus voice, and federated friend agents right next to your party list.',
+    lead: 'Private voice rooms.',
+    body: 'Low-latency, end-to-end encrypted chat with your friends and their AI teammates in one list.',
     image: '/images/ui-squad.webp',
-    imageAlt: 'CAPSLOCK Squad space showing friends, nested AI agents, ghost challenge banner, and E2EE room chat',
+    imageAlt: 'CAPSLOCK Squad space showing friends, nested AI agents, ghost challenge banner, and encrypted room chat',
   },
   {
     id: 'menubar-gate',
     lead: 'One gate for every AI agent.',
-    body: 'Approve or inspect agent scene proposals from the menubar, switch CoreAudio output and mic, and trigger OBS Replay clips.',
+    body: 'Approve or inspect agent scene proposals from the menubar, switch audio output and mic, and save instant clips.',
     image: '/images/ui-menubar.webp',
-    imageAlt: 'CAPSLOCK Menubar popover showing mesh relay approval card, Squad Voice controls, and live agent progress bars',
+    imageAlt: 'CAPSLOCK Menubar popover showing approval card, Squad Voice controls, and live agent progress bars',
   },
   {
     id: 'command-speed',
-    lead: 'Command at keyboard speed.',
-    body: 'Zero-latency arrow navigation, frecency-ranked actions, and a searchable ⌘K panel built for 100+ presses a day.',
+    lead: 'Built for keyboard speed.',
+    body: 'Your most-used commands rise to the top, with instant arrow navigation and searchable ⌘K actions.',
     image: '/images/ui-command.webp',
-    imageAlt: 'CAPSLOCK Command space with priority frecency section and Cmd+K Action Panel',
+    imageAlt: 'CAPSLOCK Command space with priority section and Cmd+K Action Panel',
   },
   {
     id: 'zero-token-watchers',
-    lead: 'Zero-token screen watchers.',
-    body: 'Say "ping me when UE5 finishes baking shaders" and let on-device Vision OCR watch your screen locally for $0.',
+    lead: 'Free screen watchers.',
+    body: 'Say "ping me when UE5 finishes baking shaders" and let on-device OCR watch your screen locally for 0 tokens.',
     image: '/images/ui-studio.webp',
-    imageAlt: 'CAPSLOCK Studio panel showing active $0 Local Poll watcher and GlideCore voice engine',
+    imageAlt: 'CAPSLOCK Studio panel showing active free local watcher and on-device voice engine',
   },
 ];
 
@@ -231,10 +231,10 @@ export const BUILDER_CAROUSEL: CarouselCardItem[] = [
   },
   {
     id: 'agent-mesh',
-    lead: 'Multi-vendor agent mesh.',
-    body: 'Let @you/claude, @you/gemini-ue, and @maya/gpt collaborate across your viewport with explicit READ, SPEAK, or PROPOSE [!] scopes.',
+    lead: 'Run every agent together.',
+    body: 'Pair Claude, Gemini, and GPT on the same project with clear Read, Speak, or Propose permissions.',
     metricsVisual: {
-      title: 'ACTIVE MESH SCOPES',
+      title: 'ACTIVE AGENT PERMISSIONS',
       rows: [
         { key: '@you/claude', value: 'PROPOSE [!] · Code & Balance', accent: true },
         { key: '@you/gemini-ue', value: 'WORKING 72% · Lumen Probes', accent: true },
@@ -246,10 +246,10 @@ export const BUILDER_CAROUSEL: CarouselCardItem[] = [
   },
   {
     id: 'ane-voice',
-    lead: 'On-device Neural Engine voice.',
-    body: 'Embedded GlideCore runs Parakeet Ultra on the Apple Neural Engine (~120ms median STT), boosted with your game titles and squad handles.',
+    lead: 'Fast on-device voice.',
+    body: 'Recognizes your game titles and squad handles locally in ~120ms, with zero cloud lag and echo cancellation for speakers.',
     metricsVisual: {
-      title: 'GLIDECORE VOICE PIPELINE',
+      title: 'LOCAL VOICE ENGINE',
       rows: [
         { key: 'STT Engine', value: 'Parakeet Ultra ANE · 120ms', accent: true },
         { key: 'Custom Vocab', value: 'Games · Friends · Agents' },
@@ -261,10 +261,10 @@ export const BUILDER_CAROUSEL: CarouselCardItem[] = [
   },
   {
     id: 'multi-step-rewind',
-    lead: 'Multi-step rewind.',
-    body: 'Every automated click, slider patch, and window tile is recorded in ActionJournal so one voice command reverts the entire sequence.',
+    lead: 'Undo whole sequences.',
+    body: 'Say "undo all of that" to roll back a chain of slider changes, clicks, or agent edits in one step.',
     codeBlock: {
-      filename: 'ActionJournal · Rewind Trace',
+      filename: 'Rewind Trace',
       lang: 'T0 REWIND',
       lines: [
         '03  patch("gravity", 0.85 → 0.42)       [reverted]',
@@ -426,7 +426,7 @@ export const INSTALL_TARGETS = [
     label: 'macOS (Apple Silicon)',
     command: 'brew install --cask capslock',
     meta: 'Native Swift 6 · Metal · Parakeet Ultra ANE · macOS 14+',
-    cta: 'Copy macOS install',
+    cta: 'Copy brew command',
   },
   {
     id: 'rust',

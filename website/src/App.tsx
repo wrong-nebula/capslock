@@ -75,7 +75,7 @@ export function App() {
               />
             </div>
             <p className="stage-caption">
-              Keyboard, gamepad, studio DAC, and fullscreen viewport. One consistent command surface across all of them.
+              Works with your keyboard, gamepad, and audio setup, right over fullscreen games.
             </p>
           </div>
         </section>
@@ -86,7 +86,7 @@ export function App() {
             <div className="audience-card">
               <div className="audience-header">
                 <h2 className="section-heading" style={{ fontSize: 'clamp(1.65rem, 3vw, 2.3rem)', maxWidth: '22ch' }}>
-                  Built for how you play and ship.
+                  Built for players and builders.
                 </h2>
 
                 <div className="audience-tabs" role="tablist" aria-label="Choose your workflow">
@@ -156,7 +156,7 @@ export function App() {
         <RulerCarousel
           id="lobby"
           heading="From lobby to live build."
-          lead="Real native screens. Launch games, talk in encrypted squad rooms, and approve AI proposals without breaking flow."
+          lead="Jump into a match, talk to your squad, and approve agent edits without leaving your game."
           items={LOBBY_CAROUSEL}
         />
 
@@ -164,7 +164,7 @@ export function App() {
         <RulerCarousel
           id="builders"
           heading="Built for vibecoders & game devs."
-          lead="Live physics sliders, federated multi-vendor agents, 120ms local Neural Engine voice, and multi-step undo."
+          lead="Live physics sliders, multiple AI agents side by side, fast on-device voice, and one-step undo."
           ctaLabel="Read capslock/0.1"
           ctaHref="#protocol"
           items={BUILDER_CAROUSEL}
@@ -174,13 +174,13 @@ export function App() {
         <section id="engine" className="editorial-section">
           <div className="container">
             <div className="section-split-header">
-              <h2 className="section-heading">Engineered for 120fps viewports.</h2>
+              <h2 className="section-heading">Built for 120fps games.</h2>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 14 }}>
                 <p className="section-lead">
-                  Try all six CAPSLOCK themes, test Apple-style 65% ghost vibrancy over Unreal Engine 5, and inspect the 6-tier local execution ladder.
+                  Try all six CAPSLOCK themes, test 65% ghost opacity over Unreal Engine 5, and see how local-first commands stay fast.
                 </p>
                 <a href="#download" className="btn-dark">
-                  Install local daemon
+                  Download CAPSLOCK
                 </a>
               </div>
             </div>
@@ -190,9 +190,9 @@ export function App() {
           </div>
         </section>
 
-        {/* 9. Scroll-Highlighted Monospace Pull Quote */}
+        {/* 9. Scroll-Highlighted Editorial Statement */}
         <ScrollRevealQuote
-          text="“We stopped alt-tabbing between Unreal Engine, Steam, Discord, and four AI terminals. One tap on Caps Lock puts the whole squad and studio in one place.”"
+          text="Stop alt-tabbing between Unreal Engine, Steam, Discord, and four AI terminals. One tap on Caps Lock puts your squad and studio in one place."
           attribution="CAPSLOCK · Built for players who mod, and builders who play."
         />
 

@@ -87,7 +87,7 @@ export function Navbar({ onSelectAudience }: NavbarProps) {
               HUD Studio
             </a>
             <a href="#download" className="btn-dark">
-              Get CAPSLOCK
+              Download CAPSLOCK
             </a>
             <button
               type="button"
@@ -143,7 +143,7 @@ export function Navbar({ onSelectAudience }: NavbarProps) {
             capslock/0.1 Protocol
           </a>
           <a href="#download" className="btn-dark" style={{ marginTop: 'auto', height: 44 }} onClick={() => setDrawerOpen(false)}>
-            Get CAPSLOCK
+            Download CAPSLOCK
           </a>
         </div>
       </div>

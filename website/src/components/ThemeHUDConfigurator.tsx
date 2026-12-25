@@ -201,7 +201,7 @@ export function ThemeHUDConfigurator() {
       </div>
 
       <p className="carousel-caption" style={{ marginTop: 18 }}>
-        <strong>Every theme, every opacity ({theme.name}).</strong> Per-game HUD presets fade the card surface cleanly at 65% while keeping scores, squad voice, and agent progress sharp. Hover snaps back to 100%.
+        <strong>Six themes, three opacities ({theme.name}).</strong> Fade the HUD to 65% in-game without losing readability, or hover to bring it back to 100%.
       </p>
     </div>
   );

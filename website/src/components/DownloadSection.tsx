@@ -82,7 +82,7 @@ export function DownloadSection({ onNotify }: DownloadSectionProps) {
               <h3 className="footer-col-title">Spaces</h3>
               <ul className="footer-links">
                 <li><a href="#audiences">Play &amp; Recommendations</a></li>
-                <li><a href="#lobby">Squad E2EE Voice</a></li>
+                <li><a href="#lobby">Squad Voice</a></li>
                 <li><a href="#builders">Command &amp; ⌘K</a></li>
                 <li><a href="#engine">Floating HUD Studio</a></li>
               </ul>
@@ -94,7 +94,7 @@ export function DownloadSection({ onNotify }: DownloadSectionProps) {
                 <li><a href="#builders">capslock-live.js SDK</a></li>
                 <li><a href="#protocol">capslock/0.1 Manifest</a></li>
                 <li><a href="#protocol">6-Tier Execution Ladder</a></li>
-                <li><a href="#builders">GlideCore ANE Voice</a></li>
+                <li><a href="#builders">On-Device Voice</a></li>
               </ul>
             </div>
 

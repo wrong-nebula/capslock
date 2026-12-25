@@ -43,7 +43,7 @@ export function TechnicalBento({ onNotify }: TechnicalBentoProps) {
           <HudComparisonSlider />
         </div>
         <p className="carousel-caption">
-          <strong>Ghost HUD, zero clutter.</strong> Drag across to compare 100% Full against 65% Vibrant Ghost opacity. Card backdrops fade cleanly over dark viewports while scores and progress bars stay sharp.
+          <strong>Ghost HUD, zero clutter.</strong> Drag across to compare 100% Full against 65% Ghost opacity. Card backdrops fade over dark games while scores and progress stay sharp.
         </p>
       </article>
 
@@ -76,7 +76,7 @@ export function TechnicalBento({ onNotify }: TechnicalBentoProps) {
           </div>
         </div>
         <p className="carousel-caption">
-          <strong>Local-first 6-tier ladder.</strong> Commands resolve at T0–T3 on-device for 0 tokens before ever escalating a compact delta to your AI mesh.
+          <strong>Local first, AI only when needed.</strong> Launches, clicks, and watchers run on your machine for 0 tokens before an agent is ever called.
         </p>
       </article>
 
@@ -108,7 +108,7 @@ export function TechnicalBento({ onNotify }: TechnicalBentoProps) {
           </div>
         </div>
         <p className="carousel-caption">
-          <strong>Open protocol, one manifest.</strong> Any engine or web game speaks <span className="mono">capslock/0.1</span> over loopback <span className="mono">127.0.0.1:1337</span> with zero cloud lock-in.
+          <strong>Open protocol, one manifest.</strong> Drop a tiny JSON manifest into any engine or web game to connect over <span className="mono">localhost:1337</span>, with no cloud account required.
         </p>
       </article>
 
