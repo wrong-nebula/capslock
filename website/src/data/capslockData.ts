@@ -110,7 +110,7 @@ export const AUDIENCE_LENSES: AudienceLens[] = [
     headline: 'Every launcher, squad room, and ghost race under one key.',
     description:
       'Keep Steam, Mac, Unreal, and browser games on one shelf, with private squad voice and instant clips.',
-    image: '/images/ui-play.webp',
+    image: '/images/ui-play.webp?v=20e20ce',
     imageAlt: 'CAPSLOCK Play space showing Swingverse hero banner and Steam, UE5, and playable web game tiles',
     caption: 'Play: unified shelf across Steam, UE5, and browser games.',
     highlights: [
@@ -125,7 +125,7 @@ export const AUDIENCE_LENSES: AudienceLens[] = [
     headline: 'Tune physics, ship web games, and steer your agents live.',
     description:
       'Drop one script tag into any HTML5, Three.js, or PlayCanvas build to expose live sliders, daily seeds, and gated AI agents right beside your game.',
-    image: '/images/ui-command.webp',
+    image: '/images/ui-command.webp?v=20e20ce',
     imageAlt: 'CAPSLOCK Command palette with priority ranking and searchable Cmd+K Action Panel',
     caption: 'Command: your most-used actions first, instant arrow keys, and ⌘K.',
     highlights: [
@@ -140,7 +140,7 @@ export const AUDIENCE_LENSES: AudienceLens[] = [
     headline: 'Watch Unreal, Unity, and Godot builds locally, and approve every agent change.',
     description:
       'Connect Unreal Remote Control, run free local screen watchers for shader bakes or lighting builds, and approve every agent edit from the menubar.',
-    image: '/images/ui-studio.webp',
+    image: '/images/ui-studio.webp?v=20e20ce',
     imageAlt: 'CAPSLOCK Studio panel with on-device voice, free screen watcher, and 6-tier local ladder',
     caption: 'Studio: on-device voice, free screen watchers, and local execution trace.',
     highlights: [
@@ -175,14 +175,14 @@ export const LOBBY_CAROUSEL: CarouselCardItem[] = [
     id: 'one-shelf',
     lead: 'Every game, one shelf.',
     body: 'Steam, native Mac builds, Unreal projects, and instant browser worlds ranked by session length, mood, and active friends.',
-    image: '/images/ui-play.webp',
+    image: '/images/ui-play.webp?v=20e20ce',
     imageAlt: 'CAPSLOCK Play mode showing curated games and local Steam and Unreal Engine titles',
   },
   {
     id: 'squad-voice',
     lead: 'Private voice rooms.',
     body: 'Low-latency, end-to-end encrypted chat with your friends and their AI teammates in one list.',
-    image: '/images/ui-squad.webp',
+    image: '/images/ui-squad.webp?v=20e20ce',
     imageAlt: 'CAPSLOCK Squad space showing friends, nested AI agents, ghost challenge banner, and encrypted room chat',
   },
   {
@@ -196,14 +196,14 @@ export const LOBBY_CAROUSEL: CarouselCardItem[] = [
     id: 'command-speed',
     lead: 'Built for keyboard speed.',
     body: 'Your most-used commands rise to the top, with instant arrow navigation and searchable ⌘K actions.',
-    image: '/images/ui-command.webp',
+    image: '/images/ui-command.webp?v=20e20ce',
     imageAlt: 'CAPSLOCK Command space with priority section and Cmd+K Action Panel',
   },
   {
     id: 'zero-token-watchers',
     lead: 'Free screen watchers.',
     body: 'Say "ping me when UE5 finishes baking shaders" and let on-device OCR watch your screen locally for 0 tokens.',
-    image: '/images/ui-studio.webp',
+    image: '/images/ui-studio.webp?v=20e20ce',
     imageAlt: 'CAPSLOCK Studio panel showing active free local watcher and on-device voice engine',
   },
 ];
