@@ -177,7 +177,9 @@ function rowToFeedItem(row: GameRow, origin: string, today: string): FeedGameIte
       ? 'WebGPU · Clay'
       : row.source_kind === 'bundle'
         ? 'Hosted WebGL · CAPSLOCK'
-        : 'Playable Web';
+        : platform === 'itch'
+          ? 'Indie · itch.io'
+          : 'Playable Web';
   return {
     id: `${row.source_kind}-${row.slug}`,
     slug: row.slug,
@@ -521,8 +523,8 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   // 2. Unified Live Play Feed (D1 Path 1 + Path 2 + live Clay public experiences)
   if (path === '/api/v1/feed' && request.method === 'GET') {
     const includeClay = url.searchParams.get('includeClay') !== '0';
-    const limitRaw = Number(url.searchParams.get('limit') ?? 32);
-    const limit = Math.max(1, Math.min(60, Number.isFinite(limitRaw) ? limitRaw : 32));
+    const limitRaw = Number(url.searchParams.get('limit') ?? 120);
+    const limit = Math.max(1, Math.min(200, Number.isFinite(limitRaw) ? limitRaw : 120));
     const feed = await fetchMergedFeed(env, url.origin, today, limit, includeClay);
 
     return jsonResponse(
@@ -544,7 +546,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
 
   // 2b. Live Playable Games Directory (/games and /play)
   if ((path === '/games' || path === '/games/' || path === '/play' || path === '/play/') && request.method === 'GET') {
-    const feed = await fetchMergedFeed(env, url.origin, today, 36, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 120, true);
     return new Response(renderGamesDirectoryHtml(feed.games, today), {
       status: 200,
       headers: {

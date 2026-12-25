@@ -67,6 +67,7 @@ function formatReadableDate(isoDay: string): string {
 function sourceLabel(game: FeedGameItem): string {
   if (game.sourceKind === 'clay') return 'Clay';
   if (game.sourceKind === 'bundle') return 'Hosted';
+  if (game.platform === 'itch') return 'itch.io';
   if (game.platform === 'swingverse') return 'WebGL';
   return 'Web';
 }
@@ -542,12 +543,14 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
   const restGames = featured ? games.filter((g) => g.slug !== featured.slug) : games;
 
   const clayCount = games.filter((g) => g.sourceKind === 'clay').length;
+  const itchCount = games.filter((g) => g.platform === 'itch').length;
+  const webCount = games.filter((g) => g.sourceKind === 'url' && g.platform !== 'itch').length;
   const liveCount = games.filter((g) => g.hasLiveControls).length;
   const hostedCount = games.filter((g) => g.sourceKind === 'bundle').length;
 
   const featuredHtml = featured
     ? `
-    <section class="spotlight" data-source="${escapeHtml(featured.sourceKind)}" data-live="${featured.hasLiveControls ? '1' : '0'}">
+    <section class="spotlight" data-source="${escapeHtml(featured.sourceKind)}" data-platform="${escapeHtml(featured.platform)}" data-live="${featured.hasLiveControls ? '1' : '0'}" data-search="${escapeHtml(`${featured.title} ${featured.tagline} ${featured.authorHandle} ${featured.tags.join(' ')}`.toLowerCase())}">
       <a href="${escapeHtml(featured.playPageUrl)}" class="spotlight-media" aria-label="Open ${escapeHtml(featured.title)}">
         ${renderGamePreviewStack(featured, true)}
         <div class="spotlight-scrim" aria-hidden="true"></div>
@@ -576,8 +579,9 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
 
   const cardsHtml = restGames
     .map((g) => {
+      const searchBlob = `${g.title} ${g.tagline} ${g.authorHandle} ${g.platform} ${g.tags.join(' ')}`.toLowerCase();
       return `
-      <article class="card" data-source="${escapeHtml(g.sourceKind)}" data-live="${g.hasLiveControls ? '1' : '0'}">
+      <article class="card" data-source="${escapeHtml(g.sourceKind)}" data-platform="${escapeHtml(g.platform)}" data-live="${g.hasLiveControls ? '1' : '0'}" data-search="${escapeHtml(searchBlob)}">
         <a href="${escapeHtml(g.playPageUrl)}" class="card-hit">
           <div class="card-media">
             ${renderGamePreviewStack(g, false)}
@@ -715,6 +719,25 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       margin-bottom: 20px;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     }
+    .controls-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .search-box {
+      position: relative; display: inline-flex; align-items: center;
+    }
+    .search-input {
+      width: 220px; height: 34px; padding: 0 12px 0 32px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      font-family: var(--font-sans); font-size: 0.84rem;
+      transition: border-color 140ms ease, width 180ms var(--ease-out);
+    }
+    .search-input::placeholder { color: var(--ink-muted); }
+    .search-input:focus { outline: none; border-color: var(--accent-border); width: 260px; }
+    .search-icon {
+      position: absolute; left: 11px; color: var(--ink-muted); pointer-events: none;
+    }
+    @media (max-width: 640px) {
+      .search-input, .search-input:focus { width: 100%; font-size: 16px; height: 38px; }
+      .search-box, .controls-right { width: 100%; }
+    }
     .filters { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
       height: 34px; padding: 0 13px; border-radius: 999px; cursor: pointer;
@@ -762,10 +785,12 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     .submit-status { margin: 10px 0 0; font-size: 0.82rem; font-weight: 600; }
     .submit-status:empty { display: none; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(276px, 1fr)); gap: 16px; }
     .card {
       border-radius: 14px; overflow: hidden; background: var(--surface);
       border: 1px solid var(--border); display: flex; flex-direction: column;
+      content-visibility: auto;
+      contain-intrinsic-size: 276px 290px;
       transition: border-color 160ms ease, transform 180ms var(--ease-out);
     }
     .card-hit { text-decoration: none; color: inherit; display: flex; flex-direction: column; flex: 1; }
@@ -850,13 +875,21 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     <div class="controls-row">
       <div class="filters" role="group" aria-label="Filter games">
         <button type="button" class="chip" data-filter="all" data-active="1">All (${games.length})</button>
+        <button type="button" class="chip" data-filter="itch" data-active="0">itch.io (${itchCount})</button>
+        <button type="button" class="chip" data-filter="web" data-active="0">Web (${webCount})</button>
         <button type="button" class="chip" data-filter="clay" data-active="0">Clay (${clayCount})</button>
         <button type="button" class="chip" data-filter="live" data-active="0">Live sliders (${liveCount})</button>
-        <button type="button" class="chip" data-filter="bundle" data-active="0">Hosted (${hostedCount})</button>
+        ${hostedCount > 0 ? `<button type="button" class="chip" data-filter="bundle" data-active="0">Hosted (${hostedCount})</button>` : ''}
       </div>
-      <button type="button" class="submit-toggle" id="toggle-submit" aria-expanded="false" aria-controls="submit-panel">
-        <span>+ Add a game</span>
-      </button>
+      <div class="controls-right">
+        <label class="search-box" aria-label="Search games">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="game-search" class="search-input" type="search" placeholder="Search ${games.length} games..." autocomplete="off" />
+        </label>
+        <button type="button" class="submit-toggle" id="toggle-submit" aria-expanded="false" aria-controls="submit-panel">
+          <span>+ Add a game</span>
+        </button>
+      </div>
     </div>
 
     <form class="submit-panel" id="submit-panel" hidden>
@@ -892,17 +925,26 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     const cards = Array.from(document.querySelectorAll('.card'));
     const spotlight = document.querySelector('.spotlight');
     const emptyState = document.getElementById('empty-state');
+    const searchInput = document.getElementById('game-search');
+    let activeFilter = 'all';
 
     function applyFilter(filter) {
+      activeFilter = filter;
+      const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
       chips.forEach((c) => c.setAttribute('data-active', c.getAttribute('data-filter') === filter ? '1' : '0'));
       let visibleCount = 0;
 
       const matches = (el) => {
         if (!el) return false;
-        const src = el.getAttribute('data-source');
+        const src = el.getAttribute('data-source') || '';
+        const plat = el.getAttribute('data-platform') || '';
         const live = el.getAttribute('data-live') === '1';
+        const hay = el.getAttribute('data-search') || '';
+        if (q && !hay.includes(q)) return false;
         if (filter === 'all') return true;
         if (filter === 'live') return live;
+        if (filter === 'itch') return plat === 'itch';
+        if (filter === 'web') return src === 'url' && plat !== 'itch';
         return src === filter;
       };
 
@@ -925,8 +967,17 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       btn.addEventListener('click', () => applyFilter(btn.getAttribute('data-filter') || 'all'));
     });
 
+    if (searchInput) {
+      searchInput.addEventListener('input', () => applyFilter(activeFilter));
+    }
+
     const resetBtn = document.getElementById('reset-filter');
-    if (resetBtn) resetBtn.addEventListener('click', () => applyFilter('all'));
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        applyFilter('all');
+      });
+    }
 
     const toggleBtn = document.getElementById('toggle-submit');
     const panel = document.getElementById('submit-panel');
