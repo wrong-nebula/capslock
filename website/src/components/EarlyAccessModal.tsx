@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   Check,
   Copy,
-  Download,
   KeyRound,
   LockOpen,
   Mail,
@@ -178,82 +177,6 @@ export function EarlyAccessModal({
   };
 
   const handleCardLeave = () => setTilt({ rx: 0, ry: 0, gx: 50, gy: 35 });
-
-  const handleDownloadPassCard = () => {
-    playClayUi('select');
-    const c = document.createElement('canvas');
-    c.width = 1200;
-    c.height = 675;
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
-
-    // Studio background
-    ctx.fillStyle = theme.isLight ? '#f4f2ea' : '#0b0d10';
-    ctx.fillRect(0, 0, c.width, c.height);
-
-    // Subtle accent radial glow
-    const grad = ctx.createRadialGradient(900, 180, 20, 900, 180, 520);
-    grad.addColorStop(0, `${theme.accent}38`);
-    grad.addColorStop(1, 'transparent');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, c.width, c.height);
-
-    // Outer card frame
-    ctx.strokeStyle = theme.accentBorder;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(48, 48, 1104, 579, 32);
-    ctx.stroke();
-
-    // Accent dot + kicker
-    ctx.fillStyle = theme.accent;
-    ctx.beginPath();
-    ctx.arc(108, 128, 9, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.font = '600 22px "JetBrains Mono", monospace';
-    ctx.fillStyle = theme.accent;
-    ctx.fillText(
-      pass ? `CAPSLOCK EARLY ACCESS · ${pass.passNumber}` : 'CAPSLOCK EARLY ACCESS PASS',
-      132,
-      136
-    );
-
-    // Main title
-    ctx.font = '700 66px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillStyle = theme.primaryText;
-    ctx.fillText('CAPSLOCK', 98, 252);
-
-    // Tagline
-    ctx.font = '500 32px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillStyle = theme.secondaryText;
-    ctx.fillText('One key for web games, desktop games, and your squad.', 98, 314);
-
-    // Theme + specs strip
-    ctx.font = '600 22px "JetBrains Mono", monospace';
-    ctx.fillStyle = theme.primaryText;
-    ctx.fillText(`THEME: ${theme.name.toUpperCase()}`, 98, 458);
-    ctx.fillStyle = theme.secondaryText;
-    ctx.fillText('0.16 ms p50 search · Encrypted squad voice · capslock.run', 98, 504);
-
-    // Bottom pill
-    ctx.fillStyle = theme.accentFill;
-    ctx.beginPath();
-    ctx.roundRect(98, 536, 260, 48, 24);
-    ctx.fill();
-    ctx.strokeStyle = theme.accentBorder;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.font = '700 22px "JetBrains Mono", monospace';
-    ctx.fillStyle = theme.accent;
-    ctx.fillText('capslock.run', 142, 568);
-
-    const a = document.createElement('a');
-    a.href = c.toDataURL('image/png');
-    a.download = `capslock-pass-${theme.id}.png`;
-    a.click();
-    onNotify(`Saved ${theme.name} pass card PNG for X`);
-  };
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -495,20 +418,6 @@ export function EarlyAccessModal({
                 <span style={{ background: t.accent }} />
               </button>
             ))}
-
-            <button
-              type="button"
-              className="ea-save-card-btn"
-              onMouseEnter={() => playClayUi('hover')}
-              onClick={handleDownloadPassCard}
-              style={{
-                color: theme.primaryText,
-                borderColor: theme.border,
-              }}
-            >
-              <Download size={12} />
-              <span>Save card PNG</span>
-            </button>
           </div>
         </div>
 
