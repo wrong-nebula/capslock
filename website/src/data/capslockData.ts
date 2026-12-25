@@ -1,7 +1,7 @@
 export interface StarterCommand {
   id: string;
   label: string;
-  audience: 'Gamers' | 'Vibecoders' | 'Game Devs';
+  mode: 'Play' | 'Squad' | 'Ship';
   tier: string;
   latency: string;
   tokens: string;
@@ -13,87 +13,87 @@ export const STARTER_COMMANDS: StarterCommand[] = [
   {
     id: 'play-swingverse',
     label: 'Play Swingverse',
-    audience: 'Gamers',
+    mode: 'Play',
     tier: 'T0 GRAMMAR',
-    latency: '0.4 ms',
+    latency: '0.16 ms',
     tokens: '0 tok',
-    target: 'swingverse.app · :1337',
-    outcome: 'Launches Swingverse in Chrome App Mode with Daily Seed ghost & HUD pinned.',
+    target: 'swingverse.app · Chrome App',
+    outcome: 'Launches Swingverse in a frameless native window with gamepad support and Ghost HUD pinned.',
   },
   {
     id: 'race-maya',
     label: "Race Maya's ghost",
-    audience: 'Gamers',
+    mode: 'Squad',
     tier: 'T0 GRAMMAR',
-    latency: '1.1 ms',
+    latency: '0.24 ms',
     tokens: '0 tok',
     target: 'Ghost HUD · Seed #2026',
-    outcome: 'Loads Maya Lin’s 1,680 pts verified GhostReceipt and starts live split delta.',
-  },
-  {
-    id: 'tune-gravity',
-    label: 'Set gravity to 0.72g',
-    audience: 'Vibecoders',
-    tier: 'T2 LIVE SDK',
-    latency: '4.8 ms',
-    tokens: '0 tok',
-    target: 'capslock-live.js · :1337',
-    outcome: 'Hot-patches gravity=0.72 inside the running canvas without reloading the game.',
+    outcome: 'Loads Maya Lin’s 9,420 pts verified GhostReceipt and starts a live split timer.',
   },
   {
     id: 'join-voice',
     label: 'Join Squad voice',
-    audience: 'Gamers',
+    mode: 'Squad',
     tier: 'T0 GRAMMAR',
-    latency: '12 ms',
+    latency: '11 ms',
     tokens: '0 tok',
     target: 'E2EE Opus · #capslock-squad',
-    outcome: 'Connects to encrypted Squad Voice (Maya · Kai +5) with Neural Echo Cancellation.',
+    outcome: 'Joins private encrypted voice (Maya · Kai +5) with speaker echo cancellation, no Discord server needed.',
   },
   {
-    id: 'ask-agents',
-    label: 'Ask @claude + @gemini-ue',
-    audience: 'Vibecoders',
-    tier: 'T4 MESH [!]',
-    latency: '140 ms',
-    tokens: '~180 tok',
-    target: 'Menubar Approval Gate',
-    outcome: 'Stages a lighting + balance proposal behind [!] approval before touching your scene.',
-  },
-  {
-    id: 'watch-ue5',
-    label: 'Watch UE5 shader bake',
-    audience: 'Game Devs',
-    tier: 'T3 WATCHER',
-    latency: '38 ms',
+    id: 'open-spawn',
+    label: 'Open Spawn · Tokyo Loft',
+    mode: 'Play',
+    tier: 'T0 GRAMMAR',
+    latency: '0.18 ms',
     tokens: '0 tok',
-    target: 'LocalWatcherManager · $0',
-    outcome: 'Polls Unreal Engine 5 locally at $0/hr and pings your HUD the second shaders finish.',
+    target: 'spawn.co · Co-op World',
+    outcome: 'Drops you straight into Sora’s co-op Spawn room with your Chrome session and squad voice live.',
+  },
+  {
+    id: 'launch-helldivers',
+    label: 'Launch Helldivers 2',
+    mode: 'Play',
+    tier: 'T0 GRAMMAR',
+    latency: '0.19 ms',
+    tokens: '0 tok',
+    target: 'Steam · Native Shelf',
+    outcome: 'Starts Helldivers 2 from your Steam library with your 65% ghost HUD floating cleanly over fullscreen.',
+  },
+  {
+    id: 'tune-gravity',
+    label: 'Set gravity to 0.72g',
+    mode: 'Ship',
+    tier: 'T2 LIVE SDK',
+    latency: '4.6 ms',
+    tokens: '0 tok',
+    target: 'capslock-live.js · :1337',
+    outcome: 'Hot-patches gravity=0.72 inside your running web game canvas without reloading.',
   },
   {
     id: 'obs-clip',
     label: 'Save OBS clip',
-    audience: 'Gamers',
+    mode: 'Squad',
     tier: 'T2 BRIDGE',
     latency: '6.2 ms',
     tokens: '0 tok',
     target: 'OBS WebSocket · :4455',
-    outcome: 'Triggers OBS Replay Buffer save and posts the clip timestamp to Squad chat.',
+    outcome: 'Saves the last 30s replay clip and drops it straight into Squad chat.',
   },
   {
-    id: 'undo-step',
-    label: 'Undo last agent step',
-    audience: 'Game Devs',
-    tier: 'T0 REWIND',
-    latency: '2.9 ms',
-    tokens: '0 tok',
-    target: 'ActionJournal Rewind',
-    outcome: 'Cleanly reverts the previous multi-step voice or AI agent mutation in one command.',
+    id: 'ship-squad',
+    label: 'Ask @claude to tune physics',
+    mode: 'Ship',
+    tier: 'T4 MESH [!]',
+    latency: '140 ms',
+    tokens: '~180 tok',
+    target: 'Menubar [!] Approval Gate',
+    outcome: 'Stages a live physics patch behind a 1-tap [!] approval gate while your squad keeps playing.',
   },
 ];
 
-export interface AudienceLens {
-  id: 'gamers' | 'vibecoders' | 'gamedevs';
+export interface ProductModeLens {
+  id: 'play' | 'squad' | 'ship';
   label: string;
   headline: string;
   description: string;
@@ -103,50 +103,50 @@ export interface AudienceLens {
   highlights: { label: string; detail: string }[];
 }
 
-export const AUDIENCE_LENSES: AudienceLens[] = [
+export const AUDIENCE_LENSES: ProductModeLens[] = [
   {
-    id: 'gamers',
-    label: 'Gamers',
-    headline: 'Every launcher, squad room, and ghost race under one key.',
+    id: 'play',
+    label: 'Play',
+    headline: 'A real launcher for web games, right next to your Steam library.',
     description:
-      'Keep Steam, Mac, Unreal, and browser games on one shelf, with private squad voice and instant clips.',
+      'Browser and AI-built games like Swingverse, Spawn, Clay, Meshy, and itch.io usually live in messy browser tabs. CAPSLOCK launches them in frameless app windows with gamepad support, playtime tracking, and a 65% ghost HUD.',
     image: '/images/ui-play.webp?v=20e20ce',
     imageAlt: 'CAPSLOCK Play space showing Swingverse hero banner and Steam, UE5, and playable web game tiles',
-    caption: 'Play: unified shelf across Steam, UE5, and browser games.',
+    caption: 'Play: web worlds, Steam, and local builds ranked in one 0.16ms native shelf.',
     highlights: [
-      { label: 'Auto HUD', detail: 'Fades to 65% opacity over fullscreen games and snaps back on hover.' },
-      { label: 'Private squad rooms', detail: 'End-to-end encrypted voice, 1-click Join, and ghost races without alt-tabbing.' },
-      { label: 'Local voice commands', detail: 'Runs on-device in 120ms and ignores game audio coming from your speakers.' },
+      { label: 'Frameless Chrome App Mode', detail: 'Keeps your logged-in browser sessions and cookies without tab clutter.' },
+      { label: 'Auto 65% Ghost HUD', detail: 'Stays translucent over fullscreen games and snaps to 100% on hover.' },
+      { label: 'Ultra-light native Swift', detail: '0.16ms bitmask search and pre-mapped overlay panel, no Electron bloat.' },
     ],
   },
   {
-    id: 'vibecoders',
-    label: 'Vibecoders',
-    headline: 'Tune physics, ship web games, and steer your agents live.',
+    id: 'squad',
+    label: 'Squad',
+    headline: 'Drop into voice and race friends’ ghosts in one click.',
     description:
-      'Drop one script tag into any HTML5, Three.js, or PlayCanvas build to expose live sliders, daily seeds, and gated AI agents right beside your game.',
+      'Skip setting up Discord servers just to play a 10-minute web game together. Send a capslock:// room link for end-to-end encrypted voice, live presence across browser and Steam games, and verified daily ghost races.',
+    image: '/images/ui-squad.webp?v=20e20ce',
+    imageAlt: 'CAPSLOCK Squad space showing friends, nested AI agents, ghost challenge banner, and encrypted squad chat',
+    caption: 'Squad: 1-click encrypted voice rooms, friend presence, and Ghost Challenges.',
+    highlights: [
+      { label: 'Private E2EE rooms', detail: 'AES-256-GCM encrypted squad voice and chat with keys stored in your Keychain.' },
+      { label: 'Verified Ghost Races', detail: 'Challenge friends on daily seeds with live split deltas right in your HUD.' },
+      { label: 'Local voice commands', detail: 'On-device Parakeet Ultra STT (120ms) with Neural AEC so speakers never trip commands.' },
+    ],
+  },
+  {
+    id: 'ship',
+    label: 'Ship & Mod',
+    headline: 'Turn any web or engine prototype into a live squad playtest.',
+    description:
+      'Building a game with Three.js, PlayCanvas, Unreal, or AI coding tools? Drop one script tag for live physics sliders, invite friends straight into your build, and optionally gate AI agents like Claude or Gemini behind 1-tap approval.',
     image: '/images/ui-command.webp?v=20e20ce',
-    imageAlt: 'CAPSLOCK Command palette with priority ranking and searchable Cmd+K Action Panel',
-    caption: 'Command: your most-used actions first, instant arrow keys, and ⌘K.',
+    imageAlt: 'CAPSLOCK Command palette with live sliders and searchable Cmd+K Action Panel',
+    caption: 'Ship: 1-line SDK for live sliders, ghost leaderboards, and gated AI helpers.',
     highlights: [
       { label: '1-Line Web SDK', detail: 'capslock-live.js binds live gravity, speed, and hitstop sliders over localhost:1337.' },
-      { label: '⌘K Actions', detail: 'Agent requests waiting for your approval stay pinned at the top.' },
-      { label: 'Every agent together', detail: 'Run Claude, Gemini, GPT, and Grok side by side with clear permissions.' },
-    ],
-  },
-  {
-    id: 'gamedevs',
-    label: 'Game Devs',
-    headline: 'Watch Unreal, Unity, and Godot builds locally, and approve every agent change.',
-    description:
-      'Connect Unreal Remote Control, run free local screen watchers for shader bakes or lighting builds, and approve every agent edit from the menubar.',
-    image: '/images/ui-studio.webp?v=20e20ce',
-    imageAlt: 'CAPSLOCK Studio panel with on-device voice, free screen watcher, and 6-tier local ladder',
-    caption: 'Studio: on-device voice, free screen watchers, and local execution trace.',
-    highlights: [
-      { label: 'Free screen watchers', detail: 'Get pinged when shaders finish baking or a friend\'s lobby opens, using 0 tokens.' },
-      { label: 'Approval gate', detail: 'Agents propose scene patches and diffs; you approve or deny in one tap.' },
-      { label: 'One-step rewind', detail: 'Say "undo all of that" to roll back accidental voice or agent action chains.' },
+      { label: 'Instant squad playtests', detail: 'Share a playable link and watch friends race your new build with live telemetry.' },
+      { label: 'Optional AI power tools', detail: 'Free local screen watchers and [!] approval gates stay out of your way until you need them.' },
     ],
   },
 ];
@@ -399,23 +399,23 @@ export interface ExecutionTier {
 }
 
 export const EXECUTION_TIERS: ExecutionTier[] = [
-  { tier: 'T0', name: 'Deterministic Grammar', tokens: '0 tok', latency: '0.4 ms', intensity: 0.95, detail: 'Instant local command, launch, rewind & watcher parser.' },
-  { tier: 'T1', name: 'AXLiveCache Tree', tokens: '0 tok', latency: '5.2 ms', intensity: 0.85, detail: 'Push-based macOS Accessibility target index (#1..N).' },
-  { tier: 'T2', name: 'OS & Engine Bridge', tokens: '0 tok', latency: '9.0 ms', intensity: 0.72, detail: 'UE5 Remote Control, OBS :4455, VRChat OSC, capslock-live.js.' },
+  { tier: 'T0', name: 'Bitmask Search & Grammar', tokens: '0 tok', latency: '0.16 ms', intensity: 0.95, detail: '64-bit ASCII probableMatch index (0.16 ms p50 / 0.27 ms p95) + instant launch & rewind.' },
+  { tier: 'T1', name: 'AXLiveCache Tree', tokens: '0 tok', latency: '5.2 ms', intensity: 0.85, detail: 'Push-based macOS Accessibility target index (#1..N) with mapped warm NSPanel.' },
+  { tier: 'T2', name: 'Web SDK & Engine Bridge', tokens: '0 tok', latency: '9.0 ms', intensity: 0.72, detail: 'capslock-live.js sliders, OBS :4455 clips, UE5 Remote Control, VRChat OSC.' },
   { tier: 'T3', name: 'ScreenCapture + Vision OCR', tokens: '0 tok', latency: '38 ms', intensity: 0.56, detail: 'Persistent idle ScreenCaptureKit + PixelRedactor secret masking.' },
-  { tier: 'T4', name: 'Delta Escalation → Mesh AI', tokens: '~200 tok', latency: '210 ms', intensity: 0.42, detail: 'Compact structured diffs gated behind Menubar [!] approval.' },
-  { tier: 'T5', name: 'Tile-Diff ROI Crop', tokens: 'ROI crop', latency: '340 ms', intensity: 0.3, detail: '8×6 Accelerate tile-diff fallback for fullscreen engines without APIs.' },
+  { tier: 'T4', name: 'Delta Escalation → Mesh AI', tokens: '~200 tok', latency: '210 ms', intensity: 0.42, detail: 'Optional AI helpers gated behind Menubar [!] approval.' },
+  { tier: 'T5', name: 'Tile-Diff ROI Crop', tokens: 'ROI crop', latency: '340 ms', intensity: 0.3, detail: '8×6 Accelerate tile-diff fallback for fullscreen games without APIs.' },
 ];
 
 export const ECOSYSTEM_PARTNERS = [
-  'Steam',
-  'Unreal Engine 5',
-  'Unity',
-  'Godot',
+  'Swingverse',
   'Spawn',
   'Clay',
-  'Claude',
-  'Gemini',
+  'Meshy Land',
+  'itch.io',
+  'Steam',
+  'GeForce NOW',
+  'Unreal Engine',
   'Discord',
   'OBS Studio',
 ];
@@ -425,7 +425,7 @@ export const INSTALL_TARGETS = [
     id: 'macos',
     label: 'macOS (Apple Silicon)',
     command: 'brew install --cask capslock',
-    meta: 'Native Swift 6 · Metal · Parakeet Ultra ANE · macOS 14+',
+    meta: 'Native Swift 6 · 0.16 ms p50 search · Pre-mapped NSPanel · macOS 14+',
     cta: 'Copy brew command',
   },
   {
@@ -439,7 +439,7 @@ export const INSTALL_TARGETS = [
     id: 'sdk',
     label: '1-Line Web Game SDK',
     command: '<script src="http://127.0.0.1:1337/v1/sdk/capslock-live.js"></script>',
-    meta: 'capslock/0.1 open protocol · Live sliders + Ghost HUD',
+    meta: 'capslock/0.1 open protocol · Live sliders + Ghost HUD for any web game',
     cta: 'Copy SDK tag',
   },
 ];

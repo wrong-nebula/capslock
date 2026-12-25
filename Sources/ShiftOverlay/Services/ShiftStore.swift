@@ -80,6 +80,9 @@ final class ShiftStore {
     var tasteProfile: TasteProfile = .initial
     var recommendedWorlds: [WorldRecommendation] = []
 
+    // Foundry-inspired generation-stamped bitmask search coordinator & home snapshot cache
+    let searchCoordinator = CommandSearchCoordinator()
+
     // Launcher Power State (Favorites, Playtime, Sort, Density, Detail Drawer, Game Mode)
     var libraryStats: [String: GameLibraryStats] = [:]
     var cachedContinuePlayingTargets: [GameDetailTarget] = []
@@ -332,6 +335,7 @@ final class ShiftStore {
         entry.count += 1
         entry.lastUsedAt = now
         commandFrecency[id] = entry
+        searchCoordinator.invalidateHomeSnapshot()
         if let data = try? JSONEncoder().encode(commandFrecency) {
             UserDefaults.standard.set(data, forKey: Self.frecencyDefaultsKey)
         }
@@ -339,6 +343,7 @@ final class ShiftStore {
 
     func resetCommandFrecency(id: String) {
         commandFrecency.removeValue(forKey: id)
+        searchCoordinator.invalidateHomeSnapshot()
         if let data = try? JSONEncoder().encode(commandFrecency) {
             UserDefaults.standard.set(data, forKey: Self.frecencyDefaultsKey)
         }
@@ -358,48 +363,23 @@ final class ShiftStore {
 
     var filteredCommands: [ShiftCommand] {
         let all = cachedOrBuiltUnifiedCommands()
-        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let now = Date().timeIntervalSince1970
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if trimmed.isEmpty {
-            // Before typing: pending [!] approvals + frecency-ranked items first, then context & rest.
-            let top = frecentTopCommands
-            let topIDs = Set(top.map(\.id))
-            let rest = all.filter { !topIDs.contains($0.id) }
-            return top + rest
+            return searchCoordinator.homeSnapshot(
+                revisionKey: cachedUnifiedCommandsKey,
+                commands: all,
+                topProvider: { frecentTopCommands }
+            )
         }
 
-        // While searching: flatten into one scored list (exact/prefix title > substring > subtitle + frecency boost).
-        let scored: [(cmd: ShiftCommand, score: Double)] = all.compactMap { cmd in
-            let title = cmd.title.lowercased()
-            let sub = cmd.subtitle.lowercased()
-            let surf = cmd.surface.displayName.lowercased()
-            let cat = cmd.category.rawValue.lowercased()
-            let badge = cmd.badge.lowercased()
-
-            var matchScore: Double = 0
-            if title == trimmed {
-                matchScore = 100
-            } else if title.hasPrefix(trimmed) {
-                matchScore = 75
-            } else if title.contains(trimmed) {
-                matchScore = 50
-            } else if badge.contains(trimmed) || surf.contains(trimmed) {
-                matchScore = 30
-            } else if sub.contains(trimmed) || cat.contains(trimmed) {
-                matchScore = 20
-            } else {
-                return nil
-            }
-            if cmd.surface == effectiveSurface { matchScore += 6 }
-            if cmd.badge.contains("[!]") { matchScore += 12 }
-            matchScore += min(18, frecencyScore(for: cmd.id, now: now) * 3.0)
-            return (cmd, matchScore)
-        }
-        return scored.sorted { lhs, rhs in
-            if lhs.score != rhs.score { return lhs.score > rhs.score }
-            return lhs.cmd.title < rhs.cmd.title
-        }.map(\.cmd)
+        return searchCoordinator.search(
+            query: trimmed,
+            revisionKey: cachedUnifiedCommandsKey,
+            commands: all,
+            effectiveSurface: effectiveSurface,
+            frecencyScore: { id, now in frecencyScore(for: id, now: now) }
+        )
     }
 
     private func cachedOrBuiltUnifiedCommands() -> [ShiftCommand] {

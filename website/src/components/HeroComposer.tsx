@@ -17,72 +17,48 @@ function resolveFreeformCommand(raw: string): StarterCommand {
     return {
       id: 'custom-slider',
       label: q,
-      audience: 'Vibecoders',
+      mode: 'Ship',
       tier: 'T2 LIVE SDK',
       latency: '4.6 ms',
       tokens: '0 tok',
       target: 'capslock-live.js · :1337',
-      outcome: `Hot-patched "${q}" directly into the live viewport without restarting.`,
-    };
-  }
-  if (lower.includes('watch') || lower.includes('ping me') || lower.includes('shader') || lower.includes('bake')) {
-    return {
-      id: 'custom-watch',
-      label: q,
-      audience: 'Game Devs',
-      tier: 'T3 WATCHER',
-      latency: '36 ms',
-      tokens: '0 tok',
-      target: 'LocalWatcherManager · $0',
-      outcome: `Armed local Vision OCR watcher for "${q}" at $0/hr.`,
-    };
-  }
-  if (lower.includes('undo') || lower.includes('rewind') || lower.includes('revert')) {
-    return {
-      id: 'custom-rewind',
-      label: q,
-      audience: 'Game Devs',
-      tier: 'T0 REWIND',
-      latency: '2.8 ms',
-      tokens: '0 tok',
-      target: 'ActionJournal',
-      outcome: 'Rewound previous multi-step voice and agent mutations cleanly.',
+      outcome: `Hot-patched "${q}" directly into the live canvas without reloading.`,
     };
   }
   if (lower.includes('@') || lower.includes('claude') || lower.includes('gemini') || lower.includes('gpt') || lower.includes('ask ')) {
     return {
       id: 'custom-mesh',
       label: q,
-      audience: 'Vibecoders',
+      mode: 'Ship',
       tier: 'T4 MESH [!]',
       latency: '135 ms',
       tokens: '~190 tok',
-      target: 'Menubar Approval Gate',
-      outcome: `Routed "${q}" through SafetyGate. Awaiting 1-tap [!] approval.`,
+      target: 'Menubar [!] Approval Gate',
+      outcome: `Staged "${q}" behind a 1-tap [!] approval gate.`,
     };
   }
   if (lower.includes('voice') || lower.includes('squad') || lower.includes('maya') || lower.includes('kai')) {
     return {
       id: 'custom-squad',
       label: q,
-      audience: 'Gamers',
+      mode: 'Squad',
       tier: 'T0 GRAMMAR',
       latency: '11 ms',
       tokens: '0 tok',
       target: 'E2EE Squad Room',
-      outcome: `Executed "${q}" over AES-256-GCM Squad Room with Neural AEC.`,
+      outcome: `Executed "${q}" over AES-256-GCM Squad Voice with Neural Echo Cancellation.`,
     };
   }
 
   return {
     id: 'custom-run',
     label: q,
-    audience: 'Gamers',
-    tier: 'T1 AX LIVE',
-    latency: '5.2 ms',
+    mode: 'Play',
+    tier: 'T0 BITMASK',
+    latency: '0.16 ms',
     tokens: '0 tok',
-    target: 'AXLiveCache · Local',
-    outcome: `Matched "${q}" locally via Parakeet Ultra ANE + AXLiveCache (0 tokens).`,
+    target: 'CommandSearchCoordinator · Local',
+    outcome: `Matched "${q}" locally in 0.16 ms via 64-bit bitmask search (0 tokens).`,
   };
 }
 
@@ -252,9 +228,9 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
   return (
     <section id="top" className="hero">
       <div className="container">
-        <h1 className="hero-title">One key for every game, friends and agents.</h1>
+        <h1 className="hero-title">One key for web games, desktop games, and your squad.</h1>
         <p className="hero-subtitle">
-          Launch games, hop into private squad voice, tune live game physics, and steer AI agents without alt-tabbing.
+          Browser and AI-built games have no launcher, no voice party, no ghost races, and no HUD. Press Caps Lock to wrap Swingverse, Spawn, Clay, itch.io, and your Steam library in one ultra-light native overlay.
         </p>
 
         <form className="composer-shell" onSubmit={handleSubmit} role="search" aria-label="Try a CAPSLOCK command">
@@ -277,7 +253,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
             className="composer-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder='Try "set gravity to 0.72g" or "watch UE5 shaders"...'
+            placeholder='Try "Play Swingverse", "Join Squad voice", or "Set gravity to 0.72g"...'
             aria-label="CAPSLOCK command input"
             maxLength={140}
           />

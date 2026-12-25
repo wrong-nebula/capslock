@@ -13,10 +13,30 @@ import { RulerCarousel } from './components/RulerCarousel';
 import { ThemeHUDConfigurator } from './components/ThemeHUDConfigurator';
 import { TechnicalBento } from './components/TechnicalBento';
 import { DownloadSection } from './components/DownloadSection';
+import { EarlyAccessModal, type EarlyAccessPass } from './components/EarlyAccessModal';
+
+const PASS_STORAGE_KEY = 'capslock.earlyAccessPass.v1';
+
+function readStoredPass(): EarlyAccessPass | null {
+  try {
+    const raw = window.localStorage.getItem(PASS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as EarlyAccessPass;
+    if (parsed && typeof parsed.passNumber === 'string' && Array.isArray(parsed.invites)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export function App() {
-  const [audienceId, setAudienceId] = useState<'gamers' | 'vibecoders' | 'gamedevs'>('gamers');
+  const [modeId, setModeId] = useState<'play' | 'squad' | 'ship'>('play');
   const [toast, setToast] = useState<{ message: string; open: boolean }>({ message: '', open: false });
+  const [earlyAccessOpen, setEarlyAccessOpen] = useState(false);
+  const [earlyAccessPass, setEarlyAccessPass] = useState<EarlyAccessPass | null>(() => readStoredPass());
+  const [incomingInvite, setIncomingInvite] = useState<string | undefined>(undefined);
   const toastTimer = useRef<number | null>(null);
 
   const notify = useCallback((message: string) => {
@@ -26,8 +46,46 @@ export function App() {
     }
     toastTimer.current = window.setTimeout(() => {
       setToast((prev) => ({ ...prev, open: false }));
-    }, 2400);
+    }, 2600);
   }, []);
+
+  const handleUnlocked = useCallback((pass: EarlyAccessPass) => {
+    setEarlyAccessPass(pass);
+    try {
+      window.localStorage.setItem(PASS_STORAGE_KEY, JSON.stringify(pass));
+    } catch {
+      // storage optional
+    }
+  }, []);
+
+  // Automatically honor friend invite links (`https://capslock.run/i/<code>` -> `/?invite=<code>`)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('invite');
+    if (!code) return;
+    setIncomingInvite(code);
+    setEarlyAccessOpen(true);
+
+    fetch('/api/unlock/verify-invite', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    })
+      .then((r) => r.json())
+      .then((data: { ok?: boolean; handle?: string; passNumber?: string; invites?: string[] }) => {
+        if (data.ok && data.passNumber) {
+          const next: EarlyAccessPass = {
+            method: 'invite',
+            handle: data.handle ?? 'Squad Invite',
+            passNumber: data.passNumber,
+            invites: data.invites ?? [],
+          };
+          handleUnlocked(next);
+          notify(`Squad invite verified · Pass ${next.passNumber} unlocked`);
+        }
+      })
+      .catch(() => undefined);
+  }, [handleUnlocked, notify]);
 
   useEffect(() => {
     return () => {
@@ -35,18 +93,22 @@ export function App() {
     };
   }, []);
 
-  const activeAudience = AUDIENCE_LENSES.find((a) => a.id === audienceId) ?? AUDIENCE_LENSES[0];
+  const activeMode = AUDIENCE_LENSES.find((a) => a.id === modeId) ?? AUDIENCE_LENSES[0];
 
   return (
     <>
-      <Navbar onSelectAudience={setAudienceId} />
+      <Navbar
+        onSelectMode={setModeId}
+        onOpenEarlyAccess={() => setEarlyAccessOpen(true)}
+        earlyAccessPass={earlyAccessPass}
+      />
 
       <main>
         {/* 1. Hero Prompt Composer + Physical Keycap / Real UI Stage */}
         <HeroComposer onNotify={notify} />
 
         {/* 2. Ecosystem Strip */}
-        <section className="ecosystem-strip" aria-label="Works alongside your games, engines, and AI agents">
+        <section className="ecosystem-strip" aria-label="Works with browser games, desktop launchers, and voice tools">
           <div className="container">
             <div className="ecosystem-row">
               {ECOSYSTEM_PARTNERS.map((name) => (
@@ -61,7 +123,7 @@ export function App() {
         {/* 3. Scroll-Highlighted Editorial Manifesto */}
         <ScrollRevealManifesto />
 
-        {/* 4. Wide Hardware Lineup Card (Womp physical desk lineup) */}
+        {/* 4. Wide Hardware Lineup Card */}
         <section className="lineup-section">
           <div className="container">
             <div className="lineup-card">
@@ -80,25 +142,25 @@ export function App() {
           </div>
         </section>
 
-        {/* 5. Interactive 3-Audience Lens (Gamers · Vibecoders · Game Devs) */}
-        <section id="audiences" className="audience-section">
+        {/* 5. Three Core Modes (Play · Squad · Ship) */}
+        <section id="modes" className="audience-section">
           <div className="container">
             <div className="audience-card">
               <div className="audience-header">
-                <h2 className="section-heading" style={{ fontSize: 'clamp(1.65rem, 3vw, 2.3rem)', maxWidth: '22ch' }}>
-                  Built for players and builders.
+                <h2 className="section-heading" style={{ fontSize: 'clamp(1.65rem, 3vw, 2.3rem)', maxWidth: '24ch' }}>
+                  One overlay. Three core moves.
                 </h2>
 
-                <div className="audience-tabs" role="tablist" aria-label="Choose your workflow">
+                <div className="audience-tabs" role="tablist" aria-label="Choose a CAPSLOCK mode">
                   {AUDIENCE_LENSES.map((lens) => (
                     <button
                       key={lens.id}
                       type="button"
                       role="tab"
-                      aria-selected={lens.id === audienceId}
+                      aria-selected={lens.id === modeId}
                       className="audience-tab"
-                      data-active={lens.id === audienceId}
-                      onClick={() => setAudienceId(lens.id)}
+                      data-active={lens.id === modeId}
+                      onClick={() => setModeId(lens.id)}
                     >
                       {lens.label}
                     </button>
@@ -120,8 +182,8 @@ export function App() {
                     />
                     <div className="macos-window-shell audience-window-shell">
                       <img
-                        src={activeAudience.image}
-                        alt={activeAudience.imageAlt}
+                        src={activeMode.image}
+                        alt={activeMode.imageAlt}
                         width={1600}
                         height={1018}
                         loading="lazy"
@@ -130,16 +192,16 @@ export function App() {
                     </div>
                   </div>
                   <p className="stage-caption" style={{ textAlign: 'left', marginTop: 10 }}>
-                    {activeAudience.caption}
+                    {activeMode.caption}
                   </p>
                 </div>
 
                 <div className="audience-copy">
-                  <h3>{activeAudience.headline}</h3>
-                  <p>{activeAudience.description}</p>
+                  <h3>{activeMode.headline}</h3>
+                  <p>{activeMode.description}</p>
 
                   <ul className="audience-points">
-                    {activeAudience.highlights.map((item) => (
+                    {activeMode.highlights.map((item) => (
                       <li key={item.label} className="audience-point">
                         <strong>{item.label}.</strong>
                         {item.detail}
@@ -152,19 +214,19 @@ export function App() {
           </div>
         </section>
 
-        {/* 6. Carousel #1: From lobby to live build. */}
+        {/* 6. Carousel #1: Play & Squad */}
         <RulerCarousel
           id="lobby"
-          heading="From lobby to live build."
-          lead="Jump into a match, talk to your squad, and approve agent edits without leaving your game."
+          heading="From browser tab to full-screen lobby."
+          lead="Wrap web worlds in native app windows, hop into encrypted squad voice, and race verified ghosts without leaving your game."
           items={LOBBY_CAROUSEL}
         />
 
-        {/* 7. Carousel #2: Built for vibecoders & game devs. */}
+        {/* 7. Carousel #2: Optional Builder & Modding Tools */}
         <RulerCarousel
           id="builders"
-          heading="Built for vibecoders & game devs."
-          lead="Live physics sliders, multiple AI agents side by side, fast on-device voice, and one-step undo."
+          heading="Ship & mod games live with your squad."
+          lead="Drop one script tag for live physics sliders, fast on-device voice, and gated AI helpers whenever you are building."
           ctaLabel="Read capslock/0.1"
           ctaHref="#protocol"
           items={BUILDER_CAROUSEL}
@@ -177,11 +239,11 @@ export function App() {
               <h2 className="section-heading">Built for 120fps games.</h2>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 14 }}>
                 <p className="section-lead">
-                  Try all six CAPSLOCK themes, test 65% ghost opacity over Unreal Engine 5, and see how local-first commands stay fast.
+                  0.16 ms p50 bitmask search, pre-mapped native Swift panel, six HUD themes, and 65% ghost opacity that stays out of your way.
                 </p>
-                <a href="#download" className="btn-dark">
-                  Download CAPSLOCK
-                </a>
+                <button type="button" className="btn-dark" onClick={() => setEarlyAccessOpen(true)}>
+                  {earlyAccessPass ? `Download (${earlyAccessPass.passNumber})` : 'Get Early Access'}
+                </button>
               </div>
             </div>
 
@@ -192,13 +254,26 @@ export function App() {
 
         {/* 9. Scroll-Highlighted Editorial Statement */}
         <ScrollRevealQuote
-          text="Stop alt-tabbing between Unreal Engine, Steam, Discord, and four AI terminals. One tap on Caps Lock puts your squad and studio in one place."
-          attribution="CAPSLOCK · Built for players who mod, and builders who play."
+          text="Stop hunting for browser tabs, Discord servers, and game links. One tap on Caps Lock puts every web game, Steam title, and your squad in one place."
+          attribution="CAPSLOCK · Native Swift & Rust · 0.16 ms p50 search."
         />
 
-        {/* 10. Bottom Conversion CTA + Footer */}
-        <DownloadSection onNotify={notify} />
+        {/* 10. Share-to-X Early Access CTA + Footer */}
+        <DownloadSection
+          onNotify={notify}
+          earlyAccessPass={earlyAccessPass}
+          onOpenEarlyAccess={() => setEarlyAccessOpen(true)}
+        />
       </main>
+
+      <EarlyAccessModal
+        open={earlyAccessOpen}
+        pass={earlyAccessPass}
+        initialInviteCode={incomingInvite}
+        onClose={() => setEarlyAccessOpen(false)}
+        onUnlocked={handleUnlocked}
+        onNotify={notify}
+      />
 
       {/* Sonner-inspired status toast */}
       <div className="toast-container" aria-live="polite" aria-atomic="true">

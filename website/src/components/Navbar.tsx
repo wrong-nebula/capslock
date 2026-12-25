@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { LockOpen, Menu, X } from 'lucide-react';
+import type { EarlyAccessPass } from './EarlyAccessModal';
 
 interface NavbarProps {
-  onSelectAudience: (id: 'gamers' | 'vibecoders' | 'gamedevs') => void;
+  onSelectMode: (id: 'play' | 'squad' | 'ship') => void;
+  onOpenEarlyAccess: () => void;
+  earlyAccessPass: EarlyAccessPass | null;
 }
 
-export function Navbar({ onSelectAudience }: NavbarProps) {
+export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -25,10 +28,10 @@ export function Navbar({ onSelectAudience }: NavbarProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [drawerOpen]);
 
-  const jumpAudience = (id: 'gamers' | 'vibecoders' | 'gamedevs') => {
-    onSelectAudience(id);
+  const jumpMode = (id: 'play' | 'squad' | 'ship') => {
+    onSelectMode(id);
     setDrawerOpen(false);
-    const target = document.getElementById('audiences');
+    const target = document.getElementById('modes');
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -53,42 +56,45 @@ export function Navbar({ onSelectAudience }: NavbarProps) {
               type="button"
               className="btn-ghost"
               style={{ height: 34, padding: '0 10px' }}
-              onClick={() => jumpAudience('gamers')}
+              onClick={() => jumpMode('play')}
             >
-              Gamers
+              Play
             </button>
             <button
               type="button"
               className="btn-ghost"
               style={{ height: 34, padding: '0 10px' }}
-              onClick={() => jumpAudience('vibecoders')}
+              onClick={() => jumpMode('squad')}
             >
-              Vibecoders
+              Squad
             </button>
             <button
               type="button"
               className="btn-ghost"
               style={{ height: 34, padding: '0 10px' }}
-              onClick={() => jumpAudience('gamedevs')}
+              onClick={() => jumpMode('ship')}
             >
-              Game Devs
+              Ship
             </button>
-            <a
-              href="#protocol"
-              className="btn-ghost"
-              style={{ height: 34, padding: '0 10px' }}
-            >
+            <a href="#engine" className="btn-ghost" style={{ height: 34, padding: '0 10px' }}>
+              HUD
+            </a>
+            <a href="#protocol" className="btn-ghost" style={{ height: 34, padding: '0 10px' }}>
               Protocol
             </a>
           </nav>
 
           <div className="nav-actions">
-            <a href="#engine" className="btn-ghost">
-              HUD Studio
-            </a>
-            <a href="#download" className="btn-dark">
-              Download CAPSLOCK
-            </a>
+            <button type="button" className="btn-dark" onClick={onOpenEarlyAccess}>
+              {earlyAccessPass ? (
+                <>
+                  <LockOpen size={14} />
+                  <span>Unlocked {earlyAccessPass.passNumber}</span>
+                </>
+              ) : (
+                'Get Early Access'
+              )}
+            </button>
             <button
               type="button"
               className="mobile-menu-btn"
@@ -118,33 +124,41 @@ export function Navbar({ onSelectAudience }: NavbarProps) {
             </span>
             <button
               type="button"
-              className="mobile-menu-btn"
-              style={{ display: 'inline-flex' }}
+              className="btn-ghost"
+              style={{ padding: 6 }}
               aria-label="Close menu"
               onClick={() => setDrawerOpen(false)}
             >
-              <X size={18} strokeWidth={2} />
+              <X size={18} />
             </button>
           </div>
 
-          <button type="button" className="btn-surface" style={{ justifyContent: 'flex-start' }} onClick={() => jumpAudience('gamers')}>
-            For Gamers
+          <button type="button" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => jumpMode('play')}>
+            Play
           </button>
-          <button type="button" className="btn-surface" style={{ justifyContent: 'flex-start' }} onClick={() => jumpAudience('vibecoders')}>
-            For Vibecoders
+          <button type="button" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => jumpMode('squad')}>
+            Squad
           </button>
-          <button type="button" className="btn-surface" style={{ justifyContent: 'flex-start' }} onClick={() => jumpAudience('gamedevs')}>
-            For Game Devs
+          <button type="button" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => jumpMode('ship')}>
+            Ship &amp; Mod
           </button>
-          <a href="#engine" className="btn-surface" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
-            Interactive HUD Studio
+          <a href="#engine" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
+            HUD Studio
           </a>
-          <a href="#protocol" className="btn-surface" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
+          <a href="#protocol" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
             capslock/0.1 Protocol
           </a>
-          <a href="#download" className="btn-dark" style={{ marginTop: 'auto', height: 44 }} onClick={() => setDrawerOpen(false)}>
-            Download CAPSLOCK
-          </a>
+          <button
+            type="button"
+            className="btn-dark"
+            style={{ marginTop: 12, width: '100%' }}
+            onClick={() => {
+              setDrawerOpen(false);
+              onOpenEarlyAccess();
+            }}
+          >
+            {earlyAccessPass ? `Download (${earlyAccessPass.passNumber})` : 'Get Early Access'}
+          </button>
         </div>
       </div>
     </>
