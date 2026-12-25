@@ -4,6 +4,7 @@ struct OverlayRootView: View {
     @Bindable var store: ShiftStore
     @FocusState private var searchFocused: Bool
     @State private var showingSettingsPopover = false
+    @State private var showingSurfacePopover = false
     @State private var hoveredTab: OverlayTab?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -66,15 +67,15 @@ struct OverlayRootView: View {
     var body: some View {
         VStack(spacing: 0) {
             // 1. Decluttered 4-Element Header: Capslock LED Keycap + Search | Surface | Voice | ⋯ Settings
-            HStack(spacing: 11) {
+            HStack(alignment: .center, spacing: 10) {
                 ZStack(alignment: .topLeading) {
                     Image(systemName: "capslock.fill")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: 12.5, weight: .bold))
                         .foregroundStyle(palette.primaryText)
-                        .frame(width: 28, height: 26)
-                        .background(palette.elevatedControlFill, in: .rect(cornerRadius: 7))
+                        .frame(width: 30, height: 30)
+                        .background(palette.elevatedControlFill, in: .rect(cornerRadius: 8, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 7)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
                         }
 
@@ -82,17 +83,19 @@ struct OverlayRootView: View {
                         .fill(palette.terminalGreen)
                         .frame(width: 4.5, height: 4.5)
                         .shadow(color: palette.terminalGreen.opacity(0.85), radius: 2.5)
-                        .padding(3.5)
+                        .padding(4)
                 }
-                .help("CAPSLOCK — Locked In")
+                .help("CAPSLOCK · Locked In")
 
                 TextField(
                     "Type anywhere to search games, friends, agents, live sliders, or workflows...",
                     text: $store.searchQuery
                 )
                 .textFieldStyle(.plain)
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 15.5, weight: .medium))
                 .foregroundStyle(palette.primaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 30)
                 .focused($searchFocused)
                 .onSubmit(store.executeSelectedCommand)
 
@@ -108,51 +111,104 @@ struct OverlayRootView: View {
                                 .font(ShiftTypography.mono(10.5, weight: .semibold))
                         }
                         .foregroundStyle(palette.secondaryText)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3.5)
+                        .padding(.horizontal, 8)
+                        .frame(height: 26)
                         .background(palette.subtleFill, in: .capsule)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ShiftMicroButtonStyle())
                     .help("Clear search and return to \(store.selectedTab.title)")
                 }
 
-                // Active Surface Context Pill
-                Menu {
-                    Button("Auto-Track (\(store.frontmostAppName))") {
-                        store.setSurfaceFocus(nil)
-                    }
-                    Divider()
-                    ForEach([SurfaceKind.unreal, .steam, .spawn, .vr, .discord, .obs, .desktop]) { surface in
-                        Button(surface.displayName, systemImage: surface.systemImage) {
-                            store.setSurfaceFocus(surface)
-                        }
-                    }
+                // Active Surface Context Pill (pure SwiftUI Button + Popover so macOS NSPopUpButton never distorts height/border)
+                Button {
+                    showingSurfacePopover.toggle()
                 } label: {
                     HStack(spacing: 6) {
                         Circle()
                             .fill(palette.terminalGreen)
-                            .frame(width: 7, height: 7)
+                            .frame(width: 6.5, height: 6.5)
                         Text(store.effectiveSurface.shortName)
-                            .font(ShiftTypography.mono(12, weight: .semibold))
+                            .font(ShiftTypography.mono(11.5, weight: .semibold))
                             .foregroundStyle(palette.primaryText)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(.system(size: 8.5, weight: .bold))
                             .foregroundStyle(palette.secondaryText)
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(palette.elevatedControlFill, in: .rect(cornerRadius: 8))
+                    .frame(height: 30)
+                    .background(palette.elevatedControlFill, in: .rect(cornerRadius: 8, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 8)
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
                     }
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .buttonStyle(ShiftMicroButtonStyle())
+                .help("Active Surface Context (\(store.effectiveSurface.displayName))")
+                .popover(isPresented: $showingSurfacePopover, arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button {
+                            store.setSurfaceFocus(nil)
+                            showingSurfacePopover = false
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(palette.terminalGreen)
+                                    .frame(width: 14)
+                                Text("Auto-Track (\(store.frontmostAppName))")
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundStyle(palette.primaryText)
+                                Spacer(minLength: 12)
+                                if store.manualSurfaceOverride == nil {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(palette.terminalGreen)
+                                }
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(height: 28)
+                            .background(store.manualSurfaceOverride == nil ? palette.terminalGreenFill : Color.clear, in: .rect(cornerRadius: 6, style: .continuous))
+                        }
+                        .buttonStyle(ShiftMicroButtonStyle())
+
+                        Rectangle().fill(palette.divider).frame(height: 1).padding(.vertical, 3)
+
+                        ForEach([SurfaceKind.unreal, .steam, .spawn, .vr, .discord, .obs, .desktop]) { surface in
+                            let selected = store.manualSurfaceOverride == surface
+                            Button {
+                                store.setSurfaceFocus(surface)
+                                showingSurfacePopover = false
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: surface.systemImage)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(selected ? palette.terminalGreen : palette.secondaryText)
+                                        .frame(width: 14)
+                                    Text(surface.displayName)
+                                        .font(.system(size: 12.5, weight: selected ? .semibold : .medium))
+                                        .foregroundStyle(palette.primaryText)
+                                    Spacer(minLength: 12)
+                                    if selected {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundStyle(palette.terminalGreen)
+                                    }
+                                }
+                                .padding(.horizontal, 10)
+                                .frame(height: 28)
+                                .background(selected ? palette.terminalGreenFill : Color.clear, in: .rect(cornerRadius: 6, style: .continuous))
+                            }
+                            .buttonStyle(ShiftMicroButtonStyle())
+                        }
+                    }
+                    .padding(8)
+                    .frame(minWidth: 210)
+                    .background(palette.panelBackground)
+                }
 
                 // Global Push-to-Talk Voice Pill
                 Button(action: store.toggleVoiceListening) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 5.5) {
                         Image(systemName: store.isVoiceListening ? "waveform" : "mic.fill")
                             .font(.system(size: 11.5, weight: .bold))
                             .foregroundStyle(store.isVoiceListening ? palette.terminalGreenInk : palette.terminalGreen)
@@ -160,18 +216,18 @@ struct OverlayRootView: View {
                             .font(ShiftTypography.mono(11.5, weight: .semibold))
                             .foregroundStyle(store.isVoiceListening ? palette.terminalGreenInk : palette.primaryText)
                     }
-                    .padding(.horizontal, 9.5)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
                     .background(
                         store.isVoiceListening ? palette.terminalGreen : palette.elevatedControlFill,
-                        in: .rect(cornerRadius: 8)
+                        in: .rect(cornerRadius: 8, style: .continuous)
                     )
                     .overlay {
-                        RoundedRectangle(cornerRadius: 8)
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .strokeBorder(store.isVoiceListening ? palette.terminalGreen : palette.elevatedControlBorder, lineWidth: 1)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ShiftMicroButtonStyle())
                 .help("Push-to-Talk Voice Control (\(store.activeVoiceShortcut?.displayString ?? "⌃⌥V"))")
 
                 // Unified Settings Popover (Themes, Shortcuts, Auto-HUD, :4820)
@@ -181,14 +237,14 @@ struct OverlayRootView: View {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(palette.primaryText)
-                        .frame(width: 32, height: 28)
-                        .background(palette.elevatedControlFill, in: .rect(cornerRadius: 8))
+                        .frame(width: 32, height: 30)
+                        .background(palette.elevatedControlFill, in: .rect(cornerRadius: 8, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 8)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .strokeBorder(palette.elevatedControlBorder, lineWidth: 1)
                         }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ShiftMicroButtonStyle())
                 .help("Settings: Themes, Shortcuts, Auto-HUD, Daemon")
                 .accessibilityLabel("CAPSLOCK Settings")
                 .popover(isPresented: $showingSettingsPopover, arrowEdge: .bottom) {
@@ -198,7 +254,7 @@ struct OverlayRootView: View {
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 13)
+            .frame(height: 54)
 
             Rectangle().fill(palette.divider).frame(height: 1)
 
@@ -236,22 +292,22 @@ struct OverlayRootView: View {
                             }
                         }
                         .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
+                        .frame(height: 30)
                         .background(
                             isSelected
                                 ? palette.terminalGreenFill
                                 : (isHovered ? palette.subtleFill : Color.clear),
-                            in: .rect(cornerRadius: 8)
+                            in: .rect(cornerRadius: 8, style: .continuous)
                         )
                         .overlay {
                             if isSelected {
-                                RoundedRectangle(cornerRadius: 8)
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
                             }
                         }
                         .animation(.easeOut(duration: 0.1), value: isHovered)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ShiftMicroButtonStyle())
                     .onHover { hovering in
                         hoveredTab = hovering ? tab : (hoveredTab == tab ? nil : hoveredTab)
                     }
@@ -282,14 +338,14 @@ struct OverlayRootView: View {
                         }
                         .foregroundStyle(store.showLiveOpsDrawer ? palette.terminalGreen : palette.primaryText)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(store.showLiveOpsDrawer ? palette.terminalGreenFill : palette.elevatedControlFill, in: .rect(cornerRadius: 7))
+                        .frame(height: 28)
+                        .background(store.showLiveOpsDrawer ? palette.terminalGreenFill : palette.elevatedControlFill, in: .rect(cornerRadius: 7, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 7)
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 .strokeBorder(store.showLiveOpsDrawer ? palette.terminalGreenBorder : palette.elevatedControlBorder, lineWidth: 1)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ShiftMicroButtonStyle())
                     .help("Toggle Live-Ops parameter sliders & Daily Seed ghosts (Tab)")
                 }
 
@@ -297,22 +353,23 @@ struct OverlayRootView: View {
                     HStack(spacing: 6) {
                         Circle().fill(palette.terminalGreen).frame(width: 6, height: 6)
                         Text(banner)
-                            .font(ShiftTypography.mono(11.5, weight: .medium))
+                            .font(ShiftTypography.mono(11, weight: .medium))
                             .foregroundStyle(palette.primaryText)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 4.5)
-                    .background(palette.terminalGreenFill, in: .rect(cornerRadius: 7))
+                    .frame(height: 28)
+                    .background(palette.terminalGreenFill, in: .rect(cornerRadius: 7, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 7)
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
                             .strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
                     }
                     .transition(.opacity)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 9)
+            .padding(.horizontal, 18)
+            .frame(height: 46)
             .animation(ShiftMotion.segment(reduceMotion: reduceMotion), value: store.statusBanner)
 
             Rectangle().fill(palette.divider).frame(height: 1)

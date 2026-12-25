@@ -11,14 +11,14 @@ export interface StarterCommand {
 
 export const STARTER_COMMANDS: StarterCommand[] = [
   {
-    id: 'play-neon-dash',
-    label: 'Play Neon Dash',
+    id: 'play-swingverse',
+    label: 'Play Swingverse',
     audience: 'Gamers',
     tier: 'T0 GRAMMAR',
     latency: '0.4 ms',
     tokens: '0 tok',
-    target: 'Playable Web · :1337',
-    outcome: 'Launches Neon Dash · CAPSLOCK Live with Daily Seed ghost & HUD pinned.',
+    target: 'swingverse.app · :1337',
+    outcome: 'Launches Swingverse in Chrome App Mode with Daily Seed ghost & HUD pinned.',
   },
   {
     id: 'race-maya',
@@ -111,7 +111,7 @@ export const AUDIENCE_LENSES: AudienceLens[] = [
     description:
       'Keep Steam, Mac, Unreal, and browser games on one shelf, with private squad voice and instant clips.',
     image: '/images/ui-play.webp',
-    imageAlt: 'CAPSLOCK Play space showing Neon Dash hero banner and Steam, UE5, and playable web game tiles',
+    imageAlt: 'CAPSLOCK Play space showing Swingverse hero banner and Steam, UE5, and playable web game tiles',
     caption: 'Play: unified shelf across Steam, UE5, and browser games.',
     highlights: [
       { label: 'Auto HUD', detail: 'Fades to 65% opacity over fullscreen games and snaps back on hover.' },

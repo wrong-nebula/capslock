@@ -192,9 +192,9 @@ struct WorldRecommendationEngine: Sendable {
             socialScore += 24
             reasons.append((24, "Built by your GitHub/X mutual · instant playable"))
         }
-        if entry.platform == .local,
-           let challenge = ctx.challenges.first(where: { $0.status == "incoming" }) {
-            socialScore += 28
+        if let challenge = ctx.challenges.first(where: { $0.status == "incoming" }),
+           (entry.id == "disc-\(challenge.gameId)" || (challenge.gameId == "neon-dash-demo" && entry.platform == .local)) {
+            socialScore += 34
             let scoreFmt: String = {
                 let f = NumberFormatter()
                 f.locale = Locale(identifier: "en_US")
@@ -204,7 +204,7 @@ struct WorldRecommendationEngine: Sendable {
                 f.groupingSize = 3
                 return f.string(from: NSNumber(value: challenge.targetScore)) ?? "\(challenge.targetScore)"
             }()
-            reasons.append((28, "Unbeaten ghost vs \(challenge.fromName) (\(scoreFmt) pts)"))
+            reasons.append((34, "Unbeaten ghost vs \(challenge.fromName) (\(scoreFmt) pts)"))
         }
         let matchingFriends = ctx.friends.filter {
             ($0.surface == .spawn && (entry.platform == .spawn || entry.platform == .clay))
@@ -218,7 +218,7 @@ struct WorldRecommendationEngine: Sendable {
             socialScore += 6
             reasons.append((6, "Active Daily Seed #\(ShiftStore.todayDailySeed())"))
         }
-        socialScore = min(30, socialScore)
+        socialScore = min(36, socialScore)
 
         // 2. Mood & Session-Length Fit (0–22)
         let moodScore = computeMoodFit(

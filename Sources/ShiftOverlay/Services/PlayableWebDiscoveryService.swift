@@ -215,20 +215,20 @@ struct PlayableWebDiscoveryService: Sendable {
         [
             PlayableWebEntry(
                 id: "disc-shift-demo",
-                title: "Neon Dash · CAPSLOCK Live",
-                subtitle: "Seeded precision runner wired natively to capslock-live.js, live sliders & Ghost HUD",
+                title: "SDK Sandbox · Local Test",
+                subtitle: "Local loopback test scene for capslock-live.js slider and ghost hooks",
                 platform: .local,
-                genre: "Arcade · Ghost Race",
+                genre: "Dev · SDK Sandbox",
                 urlString: localDemoURL.absoluteString,
-                hasDailySeed: true,
-                activePlayers: 4,
+                hasDailySeed: false,
+                activePlayers: 1,
                 isUserPinned: false,
-                tags: ["arcade", "daily-seed", "high-skill", "multiplayer"],
+                tags: ["creative"],
                 sessionMinutes: 3,
-                juiceScore: 94,
-                isMultiplayer: true,
-                isCreative: false,
-                thumbnailURL: "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2144740/header.jpg"
+                juiceScore: 72,
+                isMultiplayer: false,
+                isCreative: true,
+                thumbnailURL: nil
             ),
             PlayableWebEntry(
                 id: "disc-clay-toybox",
@@ -245,6 +245,7 @@ struct PlayableWebDiscoveryService: Sendable {
                 juiceScore: 91,
                 isMultiplayer: true,
                 isCreative: true,
+                artworkName: "clay_shader",
                 thumbnailURL: nil
             ),
             PlayableWebEntry(
@@ -262,6 +263,7 @@ struct PlayableWebDiscoveryService: Sendable {
                 juiceScore: 93,
                 isMultiplayer: true,
                 isCreative: true,
+                artworkName: "spawn_tokyo_loft",
                 thumbnailURL: nil
             ),
             PlayableWebEntry(
@@ -352,20 +354,20 @@ struct PlayableWebDiscoveryService: Sendable {
             ),
             PlayableWebEntry(
                 id: "disc-swingverse",
-                title: "Swingverse · Sunset City",
-                subtitle: "Open-world Three.js web-swinging & Manhattan time-trial checkpoint races right in Chrome App Mode",
+                title: "Swingverse",
+                subtitle: "Open-world 3D web-swinging across Manhattan with live multiplayer, checkpoint races, and gamepad support",
                 platform: .opengame,
                 genre: "3D Web · Web-Swinging",
                 urlString: "https://swingverse.app/",
                 hasDailySeed: true,
                 activePlayers: 255,
                 isUserPinned: false,
-                tags: ["webgpu", "high-skill", "speedrun", "arcade", "multiplayer"],
-                sessionMinutes: 10,
-                juiceScore: 95,
+                tags: ["webgpu", "high-skill", "speedrun", "arcade", "multiplayer", "daily-seed"],
+                sessionMinutes: 5,
+                juiceScore: 98,
                 isMultiplayer: true,
                 isCreative: false,
-                artworkName: nil,
+                artworkName: "swingverse",
                 thumbnailURL: nil
             ),
             PlayableWebEntry(
@@ -383,7 +385,7 @@ struct PlayableWebDiscoveryService: Sendable {
                 juiceScore: 93,
                 isMultiplayer: false,
                 isCreative: false,
-                artworkName: nil,
+                artworkName: "hexgl",
                 thumbnailURL: nil
             ),
             PlayableWebEntry(
@@ -401,7 +403,7 @@ struct PlayableWebDiscoveryService: Sendable {
                 juiceScore: 92,
                 isMultiplayer: true,
                 isCreative: true,
-                artworkName: nil,
+                artworkName: "meshy_land",
                 thumbnailURL: nil
             ),
             PlayableWebEntry(

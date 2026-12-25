@@ -52,7 +52,7 @@ export function ThemeHUDConfigurator() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                 <span style={{ width: 7, height: 7, borderRadius: 999, background: theme.accent, flexShrink: 0 }} />
                 <span style={{ fontSize: '0.82rem', fontWeight: 700, color: theme.primaryText, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  Neon Dash · CAPSLOCK Live
+                  Swingverse · Manhattan Run
                 </span>
               </div>
               <span className="mono tabular" style={{ fontSize: '0.78rem', fontWeight: 700, color: theme.accent }}>

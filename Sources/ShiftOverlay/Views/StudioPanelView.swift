@@ -25,14 +25,14 @@ struct StudioPanelView: View {
                                 .foregroundStyle(isSelected ? palette.primaryText : palette.secondaryText)
                         }
                         .padding(.horizontal, 11)
-                        .padding(.vertical, 5.5)
-                        .background(isSelected ? palette.terminalGreenFill : palette.subtleFill, in: .rect(cornerRadius: 7))
+                        .frame(height: 28)
+                        .background(isSelected ? palette.terminalGreenFill : palette.subtleFill, in: .rect(cornerRadius: 7, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 7)
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 .strokeBorder(isSelected ? palette.terminalGreenBorder : palette.cardBorder, lineWidth: 1)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ShiftMicroButtonStyle())
                 }
 
                 Spacer()
@@ -44,7 +44,7 @@ struct StudioPanelView: View {
                     statusDot(label: "OCR", active: store.hasScreenRecordingPermission)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 18)
             .padding(.vertical, 9)
             .background(palette.footerBackground)
 

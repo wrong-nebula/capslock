@@ -86,7 +86,7 @@ struct SquadPanelView: View {
                         .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 18)
             .padding(.vertical, 10)
             .background(palette.footerBackground)
 
@@ -143,7 +143,7 @@ struct SquadPanelView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 18)
             .padding(.vertical, 8)
             .background(palette.panelBackground)
 
@@ -166,7 +166,7 @@ struct SquadPanelView: View {
                     }
                     .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 18)
                 .padding(.vertical, 8)
                 .background(palette.terminalGreenFill)
                 Rectangle().fill(palette.terminalGreenBorder).frame(height: 1)
@@ -828,21 +828,23 @@ struct SquadPanelView: View {
             Rectangle().fill(palette.divider).frame(height: 1)
 
             // Chat Composer
-            HStack(spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 TextField("Message #\(store.partyRoomCode) (AES-256-GCM E2EE)...", text: $chatInput)
                     .textFieldStyle(.plain)
                     .font(ShiftTypography.mono(12.5))
                     .foregroundStyle(palette.primaryText)
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 6.5)
-                    .background(palette.cardFill, in: .rect(cornerRadius: 7))
+                    .frame(height: 32)
+                    .background(palette.cardFill, in: .rect(cornerRadius: 8, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 7).strokeBorder(palette.cardBorder, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(palette.cardBorder, lineWidth: 1)
                     }
                     .onSubmit(sendSquadChat)
 
                 Button("Send ⏎", action: sendSquadChat)
                     .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+                    .frame(height: 32)
                     .disabled(chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(12)

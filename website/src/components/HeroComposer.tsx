@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { STARTER_COMMANDS, type StarterCommand } from '../data/capslockData';
 
 interface HeroComposerProps {
@@ -92,7 +92,7 @@ const OVERLAY_SPACES = [
     key: '⌘1',
     label: 'Play',
     src: '/images/ui-play.webp',
-    alt: 'CAPSLOCK Play space showing Neon Dash hero banner and Steam, Unreal Engine 5, and browser game tiles',
+    alt: 'CAPSLOCK Play space showing Swingverse hero banner and Steam, Unreal Engine 5, and browser game tiles',
   },
   {
     id: 'squad',
@@ -127,7 +127,6 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
   const [stageHovered, setStageHovered] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const stageRef = useRef<HTMLDivElement>(null);
-  const manualOverride = useRef<'hardware' | 'ui' | null>(null);
   const lastZone = useRef<'top' | 'scrolled'>('top');
   const preloadedSpaces = useRef(false);
 
@@ -215,11 +214,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
 
       if (nextZone !== lastZone.current) {
         lastZone.current = nextZone;
-        manualOverride.current = null;
         setStageMode(nextZone === 'scrolled' ? 'ui' : 'hardware');
-      } else if (manualOverride.current === null) {
-        const desired = nextZone === 'scrolled' ? 'ui' : 'hardware';
-        setStageMode((prev) => (prev === desired ? prev : desired));
       }
     };
 
@@ -236,11 +231,6 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
       window.removeEventListener('resize', onScroll);
     };
   }, []);
-
-  const selectStageMode = (mode: 'hardware' | 'ui') => {
-    manualOverride.current = mode;
-    setStageMode(mode);
-  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -325,59 +315,6 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
 
         <div className="hero-stage-wrap">
           <div ref={stageRef} className="hero-stage-card">
-            <div className="hero-stage-switcher" role="tablist" aria-label="Hero showcase view">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={stageMode === 'hardware'}
-                className="segmented-btn"
-                data-active={stageMode === 'hardware'}
-                onClick={() => selectStageMode('hardware')}
-              >
-                Keycap
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={stageMode === 'ui'}
-                className="segmented-btn"
-                data-active={stageMode === 'ui'}
-                onClick={() => selectStageMode('ui')}
-              >
-                Overlay
-              </button>
-            </div>
-
-            <div
-              className="hero-space-switcher"
-              data-visible={stageMode === 'ui'}
-              role="tablist"
-              aria-label="CAPSLOCK spaces"
-            >
-              {OVERLAY_SPACES.map((space, idx) => (
-                <button
-                  key={space.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={spaceIdx === idx}
-                  className="hero-space-btn"
-                  data-active={spaceIdx === idx}
-                  onClick={() => {
-                    setCycleReady(true);
-                    setSpaceIdx(idx);
-                  }}
-                >
-                  <span className="mono">{space.key}</span>
-                  <span>{space.label}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="hero-scroll-hint" data-visible={stageMode === 'hardware'} aria-hidden="true">
-              <ArrowDown size={12} strokeWidth={2.5} />
-              <span>Scroll to open UI</span>
-            </div>
-
             <div className="hero-stage-media" data-visible={stageMode === 'hardware'}>
               <img
                 src="/images/hero-keycap.webp"

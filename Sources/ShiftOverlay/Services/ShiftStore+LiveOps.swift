@@ -435,20 +435,20 @@ extension ShiftStore {
     private func seedLiveOpsDefaults() {
         let seed = Self.todayDailySeed()
         activeLiveSession = LiveGameSession(
-            gameId: "neon-dash-demo",
-            title: "Neon Dash · CAPSLOCK Live",
-            platform: "local · capslock-live.js",
-            url: localDemoGameURL.absoluteString,
+            gameId: "swingverse",
+            title: "Swingverse",
+            platform: "swingverse.app",
+            url: "https://swingverse.app/",
             seed: seed,
             tunables: [
                 TunableParam(key: "gravity", label: "Gravity", value: 0.85, minValue: 0.35, maxValue: 1.60, step: 0.05, unit: "g"),
-                TunableParam(key: "speed", label: "Run Speed", value: 1.00, minValue: 0.60, maxValue: 1.80, step: 0.05, unit: "×"),
-                TunableParam(key: "jumpForce", label: "Jump Force", value: 1.00, minValue: 0.70, maxValue: 1.50, step: 0.05, unit: "×"),
-                TunableParam(key: "hitstopMs", label: "Hitstop Juice", value: 35, minValue: 0, maxValue: 120, step: 5, unit: "ms"),
+                TunableParam(key: "speed", label: "Swing Speed", value: 1.00, minValue: 0.60, maxValue: 1.80, step: 0.05, unit: "×"),
+                TunableParam(key: "jumpForce", label: "Web Launch", value: 1.00, minValue: 0.70, maxValue: 1.50, step: 0.05, unit: "×"),
+                TunableParam(key: "hitstopMs", label: "Impact Freeze", value: 35, minValue: 0, maxValue: 120, step: 5, unit: "ms"),
                 TunableParam(key: "timeScale", label: "Time Scale", value: 1.00, minValue: 0.50, maxValue: 1.50, step: 0.05, unit: "×")
             ],
-            score: 1420,
-            elapsedMs: 24_380,
+            score: 8940,
+            elapsedMs: 28_830,
             deltaMs: -420,
             rivalName: "Maya Lin",
             dailyRank: 2,
@@ -459,36 +459,36 @@ extension ShiftStore {
         ghostRuns = [
             GhostRun(
                 id: "ghost-maya",
-                gameId: "neon-dash-demo",
+                gameId: "swingverse",
                 seed: seed,
                 playerName: "Maya Lin",
                 isAIAgent: false,
-                score: 1680,
-                elapsedMs: 24_800,
+                score: 9420,
+                elapsedMs: 28_410,
                 ghostHash: "gh_maya_01",
-                checkpoints: [4800, 9700, 14900, 19800, 24800]
+                checkpoints: [5600, 11200, 16900, 22600, 28410]
             ),
             GhostRun(
                 id: "ghost-grok-ai",
-                gameId: "neon-dash-demo",
+                gameId: "swingverse",
                 seed: seed,
                 playerName: "@kai/grok-ghost",
                 isAIAgent: true,
-                score: 1510,
-                elapsedMs: 25_420,
+                score: 8810,
+                elapsedMs: 29_120,
                 ghostHash: "gh_grok_ai",
-                checkpoints: [5100, 10200, 15400, 20300, 25420]
+                checkpoints: [5800, 11500, 17400, 23200, 29120]
             ),
             GhostRun(
                 id: "ghost-sora",
-                gameId: "neon-dash-demo",
+                gameId: "swingverse",
                 seed: seed,
                 playerName: "Sora Vega",
                 isAIAgent: false,
-                score: 1290,
-                elapsedMs: 26_150,
+                score: 8190,
+                elapsedMs: 30_050,
                 ghostHash: "gh_sora_07",
-                checkpoints: [5200, 10600, 15900, 21100, 26150]
+                checkpoints: [6000, 12100, 18200, 24100, 30050]
             )
         ]
 
@@ -497,13 +497,13 @@ extension ShiftStore {
                 id: "chal-maya-1",
                 fromName: "Maya Lin",
                 toFriendID: "you",
-                gameId: "neon-dash-demo",
-                gameTitle: "Neon Dash · CAPSLOCK Live",
+                gameId: "swingverse",
+                gameTitle: "Swingverse",
                 seed: seed,
-                targetScore: 1680,
-                targetElapsedMs: 24_800,
+                targetScore: 9420,
+                targetElapsedMs: 28_410,
                 ghostHash: "gh_maya_01",
-                deepLink: "\(localDemoGameURL.absoluteString)?seed=\(seed)&rival=Maya%20Lin",
+                deepLink: "https://swingverse.app/?seed=\(seed)&rival=Maya%20Lin",
                 status: "incoming"
             )
         ]

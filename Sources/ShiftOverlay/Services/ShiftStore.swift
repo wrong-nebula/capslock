@@ -65,8 +65,8 @@ final class ShiftStore {
 
     // Cross-Platform Live-Ops & Async Multiplayer (#5)
     var activeLiveSession = LiveGameSession(
-        gameId: "neon-dash-demo", title: "Neon Dash · CAPSLOCK Live", platform: "local",
-        url: "", seed: "2026-12-23", tunables: [], score: 0, elapsedMs: 0, deltaMs: 0,
+        gameId: "swingverse", title: "Swingverse", platform: "swingverse.app",
+        url: "https://swingverse.app/", seed: "2026-12-25", tunables: [], score: 0, elapsedMs: 0, deltaMs: 0,
         rivalName: "Maya Lin", dailyRank: 1, runState: "idle", isConnectedLive: false
     )
     var liveParamsVersion: Int = 1
@@ -1062,8 +1062,8 @@ final class ShiftStore {
         // Live-Ops & Async Multiplayer Quick Commands
         commands.append(ShiftCommand(
             id: "cmd-live-demo",
-            title: "Launch Neon Dash Playable Demo (capslock-live.js → :4820)",
-            subtitle: "Play in browser · Live Ghost Delta in HUD + real-time Gravity/Speed sliders",
+            title: "Launch Swingverse (Manhattan Multiplayer · Chrome App)",
+            subtitle: "Play swingverse.app · Live Ghost Delta in HUD + real-time physics sliders",
             category: .contextAction,
             surface: .spawn,
             badge: "LIVE-OPS",
@@ -1624,6 +1624,7 @@ final class ShiftStore {
                 filePath: nil,
                 isLocalDiscovery: false,
                 friendCount: 1,
+                artworkName: "steam_helldivers",
                 remoteImageURL: "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/553850/header.jpg"
             ),
             ExperienceItem(

@@ -47,7 +47,7 @@ struct VoiceSkydivePanelView: View {
                 Button("Stop (Esc×2)", action: store.emergencyStop)
                     .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .background(palette.footerBackground)
 
@@ -201,22 +201,25 @@ struct VoiceSkydivePanelView: View {
                                     .foregroundStyle(store.isAccessibilityTrusted ? palette.terminalGreen : palette.secondaryText)
                             }
 
-                            HStack(spacing: 8) {
+                            HStack(spacing: 7) {
                                 Button(store.showSkydiveHints ? "Hide Numbers ●" : "T1 AX Numbers") {
                                     store.toggleSkydiveHints()
                                 }
                                 .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+                                .lineLimit(1)
 
-                                Button("T3 Vision OCR (Games)") {
+                                Button("T3 Vision OCR") {
                                     store.runTier3VisionOCRScan(forceRefresh: true)
                                 }
                                 .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                                .lineLimit(1)
 
                                 if !store.isAccessibilityTrusted {
                                     Button("Grant AX") {
                                         store.requestAccessibilityPermission()
                                     }
                                     .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                                    .lineLimit(1)
                                 }
 
                                 if !store.hasScreenRecordingPermission {
@@ -224,6 +227,7 @@ struct VoiceSkydivePanelView: View {
                                         store.requestScreenRecordingPermission()
                                     }
                                     .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                                    .lineLimit(1)
                                 }
                             }
 
@@ -405,21 +409,23 @@ struct VoiceSkydivePanelView: View {
                     Rectangle().fill(palette.divider).frame(height: 1)
 
                     // Type-or-Speak Voice Command Bar
-                    HStack(spacing: 8) {
-                        TextField("Run voice/skydive command (e.g. click 2, tile left, ask claude...)", text: $manualUtterance)
+                    HStack(alignment: .center, spacing: 8) {
+                        TextField("Type a voice command (click 2, tile left, undo)...", text: $manualUtterance)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 13, design: .monospaced))
+                            .font(.system(size: 12.5, design: .monospaced))
                             .foregroundStyle(palette.primaryText)
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(palette.cardFill, in: .rect(cornerRadius: 7))
+                            .frame(height: 32)
+                            .background(palette.cardFill, in: .rect(cornerRadius: 8, style: .continuous))
                             .overlay {
-                                RoundedRectangle(cornerRadius: 7).strokeBorder(palette.cardBorder, lineWidth: 1)
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(palette.cardBorder, lineWidth: 1)
                             }
                             .onSubmit(runTypedUtterance)
 
                         Button("Run ⏎", action: runTypedUtterance)
-                            .buttonStyle(ShiftPrimaryButtonStyle(palette: palette))
+                            .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+                            .frame(height: 32)
                             .disabled(manualUtterance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                     .padding(12)
