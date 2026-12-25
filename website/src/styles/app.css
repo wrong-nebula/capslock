@@ -2548,9 +2548,12 @@ img {
 }
 
 .ea-cmd-box code {
-  font-size: 0.82rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.74rem;
   overflow-x: auto;
   white-space: nowrap;
+  scrollbar-width: none;
 }
 
 .ea-meta {
