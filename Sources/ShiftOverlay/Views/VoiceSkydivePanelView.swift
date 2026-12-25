@@ -75,6 +75,51 @@ struct VoiceSkydivePanelView: View {
                 Rectangle().fill(palette.terminalGreenBorder).frame(height: 1)
             }
 
+            // Glide SafetyGate Pending Approval Banner (for T4–T5 visual actions)
+            if let pendingGlide = store.pendingGlideDSLCommand {
+                HStack(spacing: 10) {
+                    Text("[GLIDE GATE]")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(palette.terminalGreen)
+                    Text("\(pendingGlide.dsl) — \(pendingGlide.reason)")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(palette.primaryText)
+                        .lineLimit(1)
+                    Spacer()
+                    Button("Deny", action: store.denyPendingGlideAction)
+                        .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                    Button("Allow Once", action: store.approvePendingGlideActionOnce)
+                        .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(palette.terminalGreenFill)
+                Rectangle().fill(palette.terminalGreenBorder).frame(height: 1)
+            }
+
+            // Active Zero-Token Screen Watcher Banner
+            if let watcher = store.activeWatcherSummary {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(palette.terminalGreen)
+                        .frame(width: 7, height: 7)
+                    Text(watcher)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(palette.primaryText)
+                        .lineLimit(1)
+                    Spacer()
+                    Text("$0 LOCAL POLL")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(palette.terminalGreen)
+                    Button("Stop Watching", action: store.cancelActiveScreenWatchers)
+                        .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(palette.cardFill)
+                Rectangle().fill(palette.divider).frame(height: 1)
+            }
+
             // Main Split: Left = Skydive Controls & Screen Targets | Right = 6-Tier Ladder & Voice Trace
             HStack(spacing: 0) {
                 // LEFT: Skydive Screen Numbers + Window Tiling + Permissions Doctor
@@ -188,9 +233,72 @@ struct VoiceSkydivePanelView: View {
                             }
                         }
 
+                        // GlideCore Engine, Coexistence & Opt-In Voice Upgrades (FluidAudio ANE)
+                        VStack(alignment: .leading, spacing: 9) {
+                            HStack {
+                                Text("GLIDECORE VOICE & COEXISTENCE")
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .tracking(0.8)
+                                    .foregroundStyle(palette.mutedText)
+                                Spacer()
+                                Text(store.glideCoexistenceMode.badgeLabel)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(palette.terminalGreen)
+                            }
+
+                            Text(store.glideStatusSummary)
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(palette.secondaryText)
+                                .lineLimit(1)
+
+                            HStack(spacing: 6) {
+                                Button(store.glideVoiceUpgrades.parakeetReady ? "Parakeet Ultra ●" : "Warm Parakeet ANE") {
+                                    store.warmParakeetUltraSTT()
+                                }
+                                .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+
+                                Button("Undo Last Task") {
+                                    store.triggerMultiStepRewind()
+                                }
+                                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                            }
+
+                            HStack(spacing: 6) {
+                                ForEach(GlideVoiceUpgrade.allCases) { upg in
+                                    let isOn = isGlideUpgradeEnabled(upg)
+                                    Button {
+                                        store.toggleGlideVoiceUpgrade(upg)
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Circle()
+                                                .fill(isOn ? palette.terminalGreen : palette.mutedText.opacity(0.4))
+                                                .frame(width: 5.5, height: 5.5)
+                                            Text(upg.label)
+                                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                        }
+                                        .foregroundStyle(isOn ? palette.primaryText : palette.secondaryText)
+                                        .padding(.horizontal, 7.5)
+                                        .padding(.vertical, 4.5)
+                                        .background(isOn ? palette.terminalGreenFill : palette.elevatedControlFill, in: .rect(cornerRadius: 6))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 6)
+                                                .strokeBorder(isOn ? palette.terminalGreenBorder : palette.elevatedControlBorder, lineWidth: 0.75)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(upg.detail)
+                                }
+                            }
+                        }
+                        .padding(13)
+                        .background(palette.cardFill, in: .rect(cornerRadius: 11))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 11).strokeBorder(palette.cardBorder, lineWidth: 1)
+                        }
+
                         // Quick Voice Grammar Chips
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("INSTANT VOICE GRAMMAR (T0–T4)")
+                            Text("INSTANT VOICE GRAMMAR (T0–T5 · WATCHERS · REWIND)")
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                 .tracking(0.8)
                                 .foregroundStyle(palette.mutedText)
@@ -199,11 +307,11 @@ struct VoiceSkydivePanelView: View {
                                 items: [
                                     "show numbers",
                                     "click 1",
-                                    "open mesh",
-                                    "switch to unreal",
+                                    "tell me when UE5 finishes baking",
+                                    "click Join when lobby opens",
+                                    "undo all of that",
+                                    "stop watching",
                                     "relay grok to claude",
-                                    "ask savi add grapple arena",
-                                    "publish world",
                                     "again"
                                 ],
                                 palette: palette
@@ -334,6 +442,15 @@ struct VoiceSkydivePanelView: View {
             store.processVoiceUtterance(command)
         }
         .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+    }
+
+    private func isGlideUpgradeEnabled(_ upgrade: GlideVoiceUpgrade) -> Bool {
+        switch upgrade {
+        case .neuralAEC: store.glideVoiceUpgrades.neuralAECEnabled
+        case .sileroVAD: store.glideVoiceUpgrades.sileroVADEnabled
+        case .smartTurn: store.glideVoiceUpgrades.smartTurnEnabled
+        case .voiceID: store.glideVoiceUpgrades.voiceIDEnabled
+        }
     }
 
     private func runTypedUtterance() {

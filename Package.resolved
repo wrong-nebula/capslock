@@ -1,0 +1,24 @@
+{
+  "originHash" : "fced345659c2e7c2e9ac2e238ce122c3f0950b14e6c213be2e76d97ecda03e0a",
+  "pins" : [
+    {
+      "identity" : "fluidaudio",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/FluidInference/FluidAudio.git",
+      "state" : {
+        "revision" : "7e73ea3099706a21cf06e478c4440d1e9cdd0830",
+        "version" : "0.18.8"
+      }
+    },
+    {
+      "identity" : "glide",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/wrong-nebula/glide.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "53437b00f8de7bacaf67e091d242926083ee28ca"
+      }
+    }
+  ],
+  "version" : 3
+}

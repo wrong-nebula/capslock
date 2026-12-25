@@ -33,17 +33,23 @@ final class ShiftStore {
     var experiences: [ExperienceItem] = []
     var integrations: [IntegrationSpec] = []
 
-    // Voice & Skydive (Glide-inspired local-first OS control)
+    // Voice & Skydive (GlideCore embedded + conflict-free Glide.app coexistence)
     var isVoiceListening: Bool = false
     var voiceAudioLevel: Float = 0
     var liveTranscript: String = ""
-    var sttEngineLabel: String = "Apple ANE (On-Device) · FluidAudio Ready"
+    var sttEngineLabel: String = "Parakeet Ultra ANE + Apple Fallback"
     var showSkydiveHints: Bool = false
     var skydiveTargets: [SkydiveTarget] = []
     var lastExecutedTier: ExecutionTier = .t0Grammar
     var lastUtterance: String?
     var voiceTraces: [VoiceCommandTrace] = []
     var pendingSafetyUtterance: (utterance: String, reason: String)?
+    var pendingGlideDSLCommand: (dsl: String, reason: String)?
+    var glideCoexistenceMode: GlideCoexistenceMode = .embeddedGlideCore
+    var glideStatusSummary: String = "GlideCore embedded · Parakeet Ultra ANE"
+    var activeWatcherSummary: String? = nil
+    var glideVoiceUpgrades = GlideVoiceUpgradeStatus()
+    var canUndoLastTask: Bool = false
 
     // Power Features: Daemon, MCP Auto-Import, Vision OCR, Gamepad, Workflows, Extensions, Timeline
     var isLocalDaemonOnline: Bool = false
@@ -137,6 +143,7 @@ final class ShiftStore {
     let externalService = ExternalIntegrationsService()
     private let meshRelayService = AgentMeshRelayService()
     let voiceService = VoiceControlService()
+    let glideBridge = GlideBridgeService()
     let skydiveEngine = SkydiveEngineService()
     let safetyGate = SafetyGate()
     let localDaemon = LocalMeshDaemonService()

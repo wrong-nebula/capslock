@@ -15,6 +15,39 @@ extension ShiftStore {
     }
 
     func setupVoiceAndSkydive() {
+        // Wire GlideCore VoiceEngine (FluidAudio Parakeet Ultra ANE + AEC/VAD/SmartTurn/VoiceID)
+        glideBridge.onPartialTranscript = { [weak self] partial in
+            self?.liveTranscript = partial
+        }
+        glideBridge.onFinalTranscript = { [weak self] finalText in
+            self?.liveTranscript = finalText
+            self?.processVoiceUtterance(finalText)
+        }
+        glideBridge.onAudioLevel = { [weak self] level in
+            self?.voiceAudioLevel = level
+        }
+        glideBridge.onVoiceStateChanged = { [weak self] listening, errorMessage in
+            self?.isVoiceListening = listening
+            if let errorMessage {
+                self?.postBanner(errorMessage)
+            }
+        }
+        glideBridge.onSpeakerRejected = { [weak self] score in
+            self?.postBanner(String(format: "Voice ID rejected non-owner audio (score %.2f)", score))
+        }
+        glideBridge.onWatcherStatusChanged = { [weak self] summary in
+            self?.activeWatcherSummary = summary
+        }
+        glideBridge.onWatcherAlert = { [weak self] alert in
+            self?.postBanner("[WATCHER] \(alert)")
+            self?.logTimeline(kind: .skydive, title: "Screen Watcher Fired", detail: alert)
+        }
+        glideBridge.onWatcherTriggeredCommand = { [weak self] followUp in
+            // Always route watcher follow-up actions back through SafetyGate!
+            self?.processVoiceUtterance(followUp)
+        }
+
+        // Keep legacy Apple VoiceControlService callbacks wired as a fallback
         voiceService.onPartialTranscript = { [weak self] partial in
             self?.liveTranscript = partial
         }
@@ -32,14 +65,23 @@ extension ShiftStore {
             }
         }
 
-        skydiveTargets = skydiveEngine.scanActiveWindowTargets()
+        // Detect standalone Glide.app for conflict-free coexistence & warm custom vocabulary
+        glideBridge.refreshCoexistence()
+        refreshGlideCustomVocabulary()
+        syncGlideUIState()
+
+        if let fast = glideBridge.scanAXTargetsFast(), !fast.targets.isEmpty {
+            skydiveTargets = fast.targets
+        } else {
+            skydiveTargets = skydiveEngine.scanActiveWindowTargets()
+        }
         voiceTraces = [
             VoiceCommandTrace(
                 id: "seed-trace-1",
                 utterance: "show numbers",
                 tier: .t1Accessibility,
-                latencyMs: 6.4,
-                outcome: "Indexed \(skydiveTargets.count) clickable screen targets (0 tokens)",
+                latencyMs: 5.2,
+                outcome: "AXLiveCache indexed \(skydiveTargets.count) clickable targets (0 tokens)",
                 requiresApproval: false,
                 timestampLabel: "19:29"
             ),
@@ -55,29 +97,145 @@ extension ShiftStore {
         ]
     }
 
+    func syncGlideUIState() {
+        glideCoexistenceMode = glideBridge.coexistenceMode
+        glideStatusSummary = glideBridge.statusSummary
+        activeWatcherSummary = glideBridge.activeWatcherSummary
+        glideVoiceUpgrades = glideBridge.upgradeStatus
+        sttEngineLabel = glideBridge.sttSummaryLabel
+    }
+
+    /// Boosts FluidAudio Parakeet Ultra decode-time vocabulary with all CAPSLOCK games, worlds, friends & agents.
+    func refreshGlideCustomVocabulary() {
+        var terms: [String] = ["CAPSLOCK", "Spawn", "Swingverse", "Meshy Land", "Unreal", "Steam", "Skydive", "Live Ops"]
+        terms.append(contentsOf: experiences.map(\.title))
+        terms.append(contentsOf: playableWebEntries.map(\.title))
+        terms.append(contentsOf: friends.map(\.name))
+        terms.append(contentsOf: agents.map(\.name))
+        terms.append(contentsOf: agents.map(\.handle))
+        glideBridge.updateCustomVocabulary(terms)
+        syncGlideUIState()
+    }
+
+    func warmParakeetUltraSTT() {
+        refreshGlideCustomVocabulary()
+        glideBridge.warmParakeetUltraModel { [weak self] msg in
+            self?.postBanner(msg)
+            self?.syncGlideUIState()
+        }
+    }
+
+    func toggleGlideVoiceUpgrade(_ upgrade: GlideVoiceUpgrade) {
+        let isCurrentlyEnabled: Bool
+        let isInstalled: Bool
+        switch upgrade {
+        case .neuralAEC:
+            isCurrentlyEnabled = glideVoiceUpgrades.neuralAECEnabled
+            isInstalled = glideVoiceUpgrades.neuralAECInstalled
+        case .sileroVAD:
+            isCurrentlyEnabled = glideVoiceUpgrades.sileroVADEnabled
+            isInstalled = glideVoiceUpgrades.sileroVADInstalled
+        case .smartTurn:
+            isCurrentlyEnabled = glideVoiceUpgrades.smartTurnEnabled
+            isInstalled = glideVoiceUpgrades.smartTurnInstalled
+        case .voiceID:
+            isCurrentlyEnabled = glideVoiceUpgrades.voiceIDEnabled
+            isInstalled = glideVoiceUpgrades.voiceIDInstalled
+        }
+
+        if isCurrentlyEnabled {
+            glideBridge.setVoiceUpgrade(upgrade, enabled: false)
+            postBanner("Disabled \(upgrade.label)")
+            Task {
+                try? await Task.sleep(for: .milliseconds(80))
+                self.syncGlideUIState()
+            }
+        } else if isInstalled {
+            glideBridge.setVoiceUpgrade(upgrade, enabled: true)
+            postBanner("Enabled \(upgrade.label) (local CoreML)")
+            Task {
+                try? await Task.sleep(for: .milliseconds(80))
+                self.syncGlideUIState()
+            }
+        } else {
+            glideBridge.setupVoiceUpgrade(upgrade) { [weak self] msg in
+                self?.postBanner(msg)
+                self?.syncGlideUIState()
+            }
+        }
+    }
+
+    func cancelActiveScreenWatchers() {
+        let msg = glideBridge.cancelWatchers()
+        activeWatcherSummary = glideBridge.activeWatcherSummary
+        postBanner(msg)
+    }
+
+    func triggerMultiStepRewind() {
+        let start = CFAbsoluteTimeGetCurrent()
+        Task {
+            let msg = await glideBridge.rewindLastTask()
+            self.canUndoLastTask = await glideBridge.canUndoLastTask()
+            self.postBanner(msg)
+            self.finishTrace("undo all of that", tier: .t0Grammar, start: start, outcome: msg)
+        }
+    }
+
+    func approvePendingGlideActionOnce() {
+        guard let pending = pendingGlideDSLCommand else { return }
+        pendingGlideDSLCommand = nil
+        let start = CFAbsoluteTimeGetCurrent()
+        Task {
+            let res = await glideBridge.approvePendingGlideCommand(pending.dsl)
+            self.postBanner(res.message)
+            self.finishTrace(pending.dsl, tier: .t4AgentDelta, start: start, outcome: res.message)
+        }
+    }
+
+    func denyPendingGlideAction() {
+        guard let pending = pendingGlideDSLCommand else { return }
+        pendingGlideDSLCommand = nil
+        recordVoiceTrace(
+            utterance: pending.dsl,
+            tier: .t4AgentDelta,
+            latencyMs: 0.2,
+            outcome: "Denied Glide action by user",
+            requiresApproval: true
+        )
+        postBanner("Denied Glide action")
+    }
+
     func toggleVoiceListening() {
-        voiceService.toggleListening()
+        refreshGlideCustomVocabulary()
+        glideBridge.toggleVoicePTT()
     }
 
     func emergencyStop() {
+        glideBridge.emergencyStopAll()
         voiceService.cancelListening()
         liveTranscript = ""
         showSkydiveHints = false
         pendingSafetyUtterance = nil
+        pendingGlideDSLCommand = nil
+        activeWatcherSummary = nil
         onSkydiveHintsChanged?()
-        postBanner("EMERGENCY STOP · Voice, Skydive hints & pending gates halted")
+        postBanner("EMERGENCY STOP · Voice, Watchers, Skydive & pending gates halted")
     }
 
     func requestAccessibilityPermission() {
         skydiveEngine.requestAccessibilityPrompt()
         skydiveEngine.openAccessibilitySettings()
-        postBanner("Enable CAPSLOCK under Privacy & Security → Accessibility for live AXPress")
+        postBanner("Enable CAPSLOCK under Privacy & Security → Accessibility for live AXLiveCache")
     }
 
     func toggleSkydiveHints() {
         showSkydiveHints.toggle()
         if showSkydiveHints {
-            skydiveTargets = skydiveEngine.scanActiveWindowTargets()
+            if let fast = glideBridge.scanAXTargetsFast(), !fast.targets.isEmpty {
+                skydiveTargets = fast.targets
+            } else {
+                skydiveTargets = skydiveEngine.scanActiveWindowTargets()
+            }
         }
         onSkydiveHintsChanged?()
         postBanner(showSkydiveHints
@@ -86,10 +244,17 @@ extension ShiftStore {
     }
 
     func scanSkydiveTargets(showOverlay: Bool) {
-        skydiveTargets = skydiveEngine.scanActiveWindowTargets()
+        let appName: String
+        if let fast = glideBridge.scanAXTargetsFast(), !fast.targets.isEmpty {
+            skydiveTargets = fast.targets
+            appName = fast.appName
+        } else {
+            skydiveTargets = skydiveEngine.scanActiveWindowTargets()
+            appName = skydiveEngine.lastScannedAppName
+        }
         showSkydiveHints = showOverlay
         onSkydiveHintsChanged?()
-        postBanner("Scanned \(skydiveTargets.count) targets in \(skydiveEngine.lastScannedAppName)")
+        postBanner("AXLiveCache indexed \(skydiveTargets.count) targets in \(appName)")
     }
 
     func allowPendingSafetyActionOnce() {
@@ -147,6 +312,26 @@ extension ShiftStore {
             return
         }
         lastUtterance = cleaned
+
+        // --- TIER 0: Glide Multi-Step Rewind (`ActionJournal`) & Zero-Token Watchers (`LocalWatcherManager`) ---
+        if GlideBridgeService.isRewindCommand(cleaned) {
+            triggerMultiStepRewind()
+            return
+        }
+        if GlideBridgeService.isCancelWatchersCommand(cleaned) {
+            let msg = glideBridge.cancelWatchers()
+            activeWatcherSummary = glideBridge.activeWatcherSummary
+            postBanner(msg)
+            finishTrace(cleaned, tier: .t0Grammar, start: start, outcome: msg)
+            return
+        }
+        if let watchSpec = GlideBridgeService.parseWatchCommand(cleaned) {
+            let msg = glideBridge.startWatcher(rawCommand: cleaned, spec: watchSpec)
+            activeWatcherSummary = glideBridge.activeWatcherSummary
+            postBanner(msg)
+            finishTrace(cleaned, tier: .t0Grammar, start: start, outcome: msg)
+            return
+        }
 
         // --- TIER 0: Deterministic Local Grammar (~0.1–3 ms, 0 tokens) ---
         if lower.contains("what should i play") || lower.contains("recommend") || lower == "for you" {
@@ -450,15 +635,44 @@ extension ShiftStore {
             if let web = findPlayableWebEntry(matchingVoiceQuery: query) {
                 launchPlayableWeb(web)
                 recordGameLaunch(gameID: web.id, title: web.title, filePath: nil, isWeb: true)
+                glideBridge.recordReversibleLaunch(command: cleaned, openedURL: web.urlString)
+                canUndoLastTask = true
                 finishTrace(cleaned, tier: .t2SemanticBridge, start: start, outcome: "Launched \(web.title) (\(web.platform.displayName))")
                 return
             }
             if let exp = experiences.first(where: { $0.title.lowercased().contains(query) }) {
                 launchExperience(exp)
                 recordGameLaunch(gameID: exp.id, title: exp.title, filePath: exp.filePath, isWeb: false)
+                glideBridge.recordReversibleLaunch(command: cleaned, openedURL: exp.launchURL?.absoluteString)
+                canUndoLastTask = true
                 finishTrace(cleaned, tier: .t2SemanticBridge, start: start, outcome: "Launched \(exp.title) (\(exp.surface.shortName))")
                 return
             }
+        }
+
+        // --- TIER 3–5: GlideCore Visual Automation (Fullscreen Games / No-API Engines via PerceptionEngine + PixelRedactor) ---
+        let visualActionPrefixes = ["click ", "double click ", "right click ", "scroll ", "type ", "press ", "focus ", "find ", "open "]
+        if visualActionPrefixes.contains(where: { lower.hasPrefix($0) }) {
+            Task {
+                let outcome = await self.glideBridge.executeEscalatedCommand(cleaned, autoApprove: bypassSafetyGate)
+                if outcome.requiresConfirmation, let dsl = outcome.pendingCommand {
+                    self.pendingGlideDSLCommand = (dsl, outcome.pendingReason ?? "Glide SafetyGate approval required")
+                    self.postBanner("[GLIDE GATE] Allow Once: \(dsl)")
+                } else {
+                    self.postBanner(outcome.summary)
+                }
+                self.canUndoLastTask = await self.glideBridge.canUndoLastTask()
+                let tokenNote = outcome.inputTokens > 0 ? " (\(outcome.inputTokens) tok)" : " (0 tokens)"
+                self.lastExecutedTier = outcome.tier
+                self.recordVoiceTrace(
+                    utterance: cleaned,
+                    tier: outcome.tier,
+                    latencyMs: outcome.latencyMs,
+                    outcome: outcome.summary + tokenNote,
+                    requiresApproval: outcome.requiresConfirmation
+                )
+            }
+            return
         }
 
         // --- TIER 4: Delta Escalation → Connected Mesh Agent (@you/claude) ---

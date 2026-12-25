@@ -13,6 +13,10 @@ EXTRA_FLAGS=("${@:2}")
 echo "Building CAPSLOCK ($CONFIG)..."
 cd "$ROOT_DIR"
 BUILD_ARGS=(-c "$CONFIG")
+CLT_CXX="/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1"
+if [ -d "$CLT_CXX" ]; then
+    BUILD_ARGS+=(-Xcxx -isystem -Xcxx "$CLT_CXX")
+fi
 if [ "$CONFIG" = "release" ]; then
     BUILD_ARGS+=(-Xswiftc -Osize -Xlinker -dead_strip)
 fi

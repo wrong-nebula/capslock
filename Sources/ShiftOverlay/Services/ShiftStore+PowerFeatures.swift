@@ -197,25 +197,25 @@ extension ShiftStore {
 
     func runTier3VisionOCRScan(forceRefresh: Bool = true) {
         Task {
-            let report = await visionOCR.captureAndRecognizeText(forceRefresh: forceRefresh)
-            self.lastVisionDiffSummary = "\(report.changedTileCount)/\(report.totalTileCount) tiles · \(String(format: "%.0f", report.durationMs))ms" + (report.skippedUnchanged ? " (cached)" : "")
+            let outcome = await glideBridge.scanTier3VisionOCR(forceRefresh: forceRefresh)
+            self.lastVisionDiffSummary = outcome.diffSummary
 
-            if let error = report.errorMessage {
+            if let error = outcome.errorMessage {
                 self.postBanner(error)
                 return
             }
 
-            if !report.targets.isEmpty {
-                self.skydiveTargets = report.targets
+            if !outcome.targets.isEmpty {
+                self.skydiveTargets = outcome.targets
                 self.showSkydiveHints = true
                 self.lastExecutedTier = .t3VisionOCR
                 self.onSkydiveHintsChanged?()
                 self.logTimeline(
                     kind: .skydive,
-                    title: "Tier-3 Vision OCR Scan",
-                    detail: "Indexed \(report.targets.count) on-screen text targets (\(self.lastVisionDiffSummary))"
+                    title: "Tier-3 Glide Vision OCR + PixelRedactor",
+                    detail: "Indexed \(outcome.targets.count) targets in \(outcome.appName) (\(self.lastVisionDiffSummary))"
                 )
-                self.postBanner("Tier-3 OCR: \(report.targets.count) targets (\(self.lastVisionDiffSummary))")
+                self.postBanner("Tier-3 OCR: \(outcome.targets.count) targets (\(self.lastVisionDiffSummary))")
             } else {
                 self.postBanner("Tier-3 OCR found 0 text targets on active display")
             }
