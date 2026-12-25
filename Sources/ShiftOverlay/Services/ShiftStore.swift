@@ -18,6 +18,8 @@ final class ShiftStore {
     var isRecordingShortcut: Bool = false
     var searchQuery: String = ""
     var selectedCommandID: String?
+    var showCommandActionPanel: Bool = false
+    var commandFrecency: [String: CommandFrecencyEntry] = [:]
 
     var isOverlayVisible: Bool = false
     var isMicMuted: Bool = false
@@ -198,12 +200,35 @@ final class ShiftStore {
     private static let themeDefaultsKey = "dev.shift.overlay.theme"
     private static let hideDemoDefaultsKey = "gg.capslock.overlay.hideDemoData"
     private static let capsLockTriggerDefaultsKey = "gg.capslock.overlay.capsLockTrigger"
+    private static let frecencyDefaultsKey = "gg.capslock.overlay.commandFrecency"
+    private static let hudPinsDefaultsKey = "gg.capslock.overlay.hudPins"
     private static let seededDemoFriendIDs: Set<String> = ["maya", "kai", "sora", "devon"]
+
+    struct CommandFrecencyEntry: Codable, Sendable, Equatable {
+        var count: Int
+        var lastUsedAt: TimeInterval
+
+        /// Exponential half-life frecency score (~7-day half-life, matching Raycast/browser frecency).
+        func score(now: TimeInterval = Date().timeIntervalSince1970) -> Double {
+            let ageSeconds = max(0, now - lastUsedAt)
+            let halfLifeSeconds: Double = 7 * 24 * 3600
+            let decay = pow(0.5, ageSeconds / halfLifeSeconds)
+            return Double(max(1, count)) * (0.25 + 0.75 * decay)
+        }
+    }
 
     init() {
         if let raw = UserDefaults.standard.string(forKey: Self.themeDefaultsKey),
            let savedTheme = OverlayAppearance(rawValue: raw) {
             appearance = savedTheme
+        }
+        if let fData = UserDefaults.standard.data(forKey: Self.frecencyDefaultsKey),
+           let savedFrecency = try? JSONDecoder().decode([String: CommandFrecencyEntry].self, from: fData) {
+            commandFrecency = savedFrecency
+        }
+        if let hData = UserDefaults.standard.data(forKey: Self.hudPinsDefaultsKey),
+           let savedHUD = try? JSONDecoder().decode(HUDPinSettings.self, from: hData) {
+            hudPins = savedHUD
         }
         hideDemoData = UserDefaults.standard.bool(forKey: Self.hideDemoDefaultsKey)
         launchAtLoginEnabled = launchAtLoginService.isEnabled
@@ -272,18 +297,109 @@ final class ShiftStore {
         return all.isEmpty ? "Solo Session" : all.joined(separator: " · ")
     }
 
+    /// Context key used to persist per-game/per-surface HUD opacity (Steam Overlay pattern).
+    var activeHUDContextKey: String {
+        if activeLiveSession.isConnectedLive, !activeLiveSession.gameId.isEmpty {
+            return "game:\(activeLiveSession.gameId)"
+        }
+        return "surface:\(effectiveSurface.rawValue)"
+    }
+
+    var activeHUDOpacity: Double {
+        hudPins.opacity(for: activeHUDContextKey)
+    }
+
+    func cycleActiveHUDOpacity() {
+        let next = hudPins.cycleOpacity(for: activeHUDContextKey)
+        persistHUDPinSettings()
+        onHUDSettingsChanged?()
+        postBanner("HUD opacity for \(effectiveSurface.shortName) → \(Int(round(next * 100)))%")
+    }
+
+    func persistHUDPinSettings() {
+        if let data = try? JSONEncoder().encode(hudPins) {
+            UserDefaults.standard.set(data, forKey: Self.hudPinsDefaultsKey)
+        }
+    }
+
+    func frecencyScore(for commandID: String, now: TimeInterval = Date().timeIntervalSince1970) -> Double {
+        commandFrecency[commandID]?.score(now: now) ?? 0
+    }
+
+    func recordCommandFrecency(id: String) {
+        let now = Date().timeIntervalSince1970
+        var entry = commandFrecency[id] ?? CommandFrecencyEntry(count: 0, lastUsedAt: now)
+        entry.count += 1
+        entry.lastUsedAt = now
+        commandFrecency[id] = entry
+        if let data = try? JSONEncoder().encode(commandFrecency) {
+            UserDefaults.standard.set(data, forKey: Self.frecencyDefaultsKey)
+        }
+    }
+
+    func resetCommandFrecency(id: String) {
+        commandFrecency.removeValue(forKey: id)
+        if let data = try? JSONEncoder().encode(commandFrecency) {
+            UserDefaults.standard.set(data, forKey: Self.frecencyDefaultsKey)
+        }
+        postBanner("Reset ranking for command")
+    }
+
+    /// Top up to 5 frecency-ranked + pending-approval items surfaced before the user types.
+    var frecentTopCommands: [ShiftCommand] {
+        let all = cachedOrBuiltUnifiedCommands()
+        let now = Date().timeIntervalSince1970
+        let approvals = all.filter { $0.badge.contains("[!]") || $0.actionTag.hasPrefix("approve_") }
+        let frecent = all
+            .filter { cmd in !approvals.contains(where: { $0.id == cmd.id }) && (commandFrecency[cmd.id]?.count ?? 0) > 0 }
+            .sorted { frecencyScore(for: $0.id, now: now) > frecencyScore(for: $1.id, now: now) }
+        return Array((approvals + frecent).prefix(5))
+    }
+
     var filteredCommands: [ShiftCommand] {
         let all = cachedOrBuiltUnifiedCommands()
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !trimmed.isEmpty else { return all }
+        let now = Date().timeIntervalSince1970
 
-        return all.filter { cmd in
-            cmd.title.lowercased().contains(trimmed) ||
-            cmd.subtitle.lowercased().contains(trimmed) ||
-            cmd.surface.displayName.lowercased().contains(trimmed) ||
-            cmd.category.rawValue.lowercased().contains(trimmed) ||
-            cmd.badge.lowercased().contains(trimmed)
+        if trimmed.isEmpty {
+            // Before typing: pending [!] approvals + frecency-ranked items first, then context & rest.
+            let top = frecentTopCommands
+            let topIDs = Set(top.map(\.id))
+            let rest = all.filter { !topIDs.contains($0.id) }
+            return top + rest
         }
+
+        // While searching: flatten into one scored list (exact/prefix title > substring > subtitle + frecency boost).
+        let scored: [(cmd: ShiftCommand, score: Double)] = all.compactMap { cmd in
+            let title = cmd.title.lowercased()
+            let sub = cmd.subtitle.lowercased()
+            let surf = cmd.surface.displayName.lowercased()
+            let cat = cmd.category.rawValue.lowercased()
+            let badge = cmd.badge.lowercased()
+
+            var matchScore: Double = 0
+            if title == trimmed {
+                matchScore = 100
+            } else if title.hasPrefix(trimmed) {
+                matchScore = 75
+            } else if title.contains(trimmed) {
+                matchScore = 50
+            } else if badge.contains(trimmed) || surf.contains(trimmed) {
+                matchScore = 30
+            } else if sub.contains(trimmed) || cat.contains(trimmed) {
+                matchScore = 20
+            } else {
+                return nil
+            }
+            if cmd.surface == effectiveSurface { matchScore += 6 }
+            if cmd.badge.contains("[!]") { matchScore += 12 }
+            matchScore += min(18, frecencyScore(for: cmd.id, now: now) * 3.0)
+            return (cmd, matchScore)
+        }
+        return scored.sorted { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            return lhs.cmd.title < rhs.cmd.title
+        }.map(\.cmd)
     }
 
     private func cachedOrBuiltUnifiedCommands() -> [ShiftCommand] {
@@ -351,6 +467,14 @@ final class ShiftStore {
         return true
     }
 
+    func selectFirstCommand() {
+        selectedCommandID = filteredCommands.first?.id
+    }
+
+    func selectLastCommand() {
+        selectedCommandID = filteredCommands.last?.id
+    }
+
     func selectNextCommand() {
         let list = filteredCommands
         guard !list.isEmpty else { return }
@@ -359,7 +483,8 @@ final class ShiftStore {
             selectedCommandID = list.first?.id
             return
         }
-        selectedCommandID = list[(idx + 1) % list.count].id
+        // Hard stop at bottom (cmdk/Raycast convention prevents overshoot when holding arrow keys)
+        selectedCommandID = list[min(list.count - 1, idx + 1)].id
     }
 
     func selectPreviousCommand() {
@@ -367,10 +492,11 @@ final class ShiftStore {
         guard !list.isEmpty else { return }
         guard let current = selectedCommandID,
               let idx = list.firstIndex(where: { $0.id == current }) else {
-            selectedCommandID = list.last?.id
+            selectedCommandID = list.first?.id
             return
         }
-        selectedCommandID = list[(idx - 1 + list.count) % list.count].id
+        // Hard stop at top
+        selectedCommandID = list[max(0, idx - 1)].id
     }
 
     func executeSelectedCommand() {
@@ -841,6 +967,8 @@ final class ShiftStore {
     }
 
     func execute(command: ShiftCommand) {
+        recordCommandFrecency(id: command.id)
+        showCommandActionPanel = false
         switch command.actionTag {
         case "ctx_skydive_numbers":
             selectedTab = .studio

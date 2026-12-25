@@ -228,6 +228,11 @@ struct PinnedHUDView: View {
                         .buttonStyle(.plain)
                         .font(ShiftTypography.mono(11, weight: .bold))
                         .foregroundStyle(palette.terminalGreen)
+                    Button("\(Int(round(store.activeHUDOpacity * 100)))%", action: store.cycleActiveHUDOpacity)
+                        .buttonStyle(.plain)
+                        .font(ShiftTypography.mono(10.5, weight: .semibold))
+                        .foregroundStyle(palette.mutedText)
+                        .help("Cycle per-game HUD opacity (100% / 85% / 65%)")
                     Button(store.activeShortcut.displayString, action: openOverlay)
                         .buttonStyle(.plain)
                         .font(ShiftTypography.mono(11, weight: .bold))
@@ -243,6 +248,8 @@ struct PinnedHUDView: View {
             }
         }
         .padding(8)
+        .opacity(store.activeHUDOpacity)
+        .animation(.easeOut(duration: 0.14), value: store.activeHUDOpacity)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .preferredColorScheme(store.appearance.colorScheme)
     }

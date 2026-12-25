@@ -97,26 +97,55 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.store.isOverlayVisible, !self.store.isRecordingShortcut else { return event }
 
+            // ⌘K toggles contextual Action Panel for the selected command
+            if event.modifierFlags.contains(.command),
+               event.charactersIgnoringModifiers?.lowercased() == "k" {
+                if self.store.selectedTab == .command || !self.store.searchQuery.isEmpty {
+                    self.store.showCommandActionPanel.toggle()
+                    return nil
+                }
+            }
+
             // ⌘1–⌘9 instant tab jump
             if event.modifierFlags.contains(.command),
                let chars = event.charactersIgnoringModifiers,
                let digit = Int(chars),
                digit >= 1, digit <= OverlayTab.allCases.count {
+                self.store.showCommandActionPanel = false
                 self.store.selectedTab = OverlayTab.allCases[digit - 1]
                 return nil
             }
 
+            // Ctrl+N / Ctrl+P vim/emacs list navigation in Command/Search mode (WAI-ARIA / cmdk convention)
+            if event.modifierFlags.contains(.control),
+               !event.modifierFlags.contains(.command),
+               (self.store.selectedTab == .command || !self.store.searchQuery.isEmpty),
+               !self.store.showCommandActionPanel {
+                let ch = event.charactersIgnoringModifiers?.lowercased()
+                if ch == "n" {
+                    self.store.selectNextCommand()
+                    return nil
+                } else if ch == "p" {
+                    self.store.selectPreviousCommand()
+                    return nil
+                }
+            }
+
             let isEditingText = (panel.firstResponder is NSTextView)
             let isPlayBigPicture = (self.store.selectedTab == .play && self.store.searchQuery.isEmpty && !isEditingText)
+            let isCommandList = (self.store.selectedTab == .command || !self.store.searchQuery.isEmpty) && !self.store.showCommandActionPanel
 
             switch event.keyCode {
-            case 53: // Escape: clear search → close detail drawer → hide overlay; double-Esc = Emergency Stop
+            case 53: // Escape: close Action Panel → clear search → close detail drawer → hide; double-Esc = Emergency Stop
                 let now = ProcessInfo.processInfo.systemUptime
                 if now - self.lastEscapeTimestamp < 0.42 {
                     self.store.emergencyStop()
+                    self.store.showCommandActionPanel = false
                     self.store.searchQuery = ""
                     self.store.selectedGameDetail = nil
                     self.hide()
+                } else if self.store.showCommandActionPanel {
+                    self.store.showCommandActionPanel = false
                 } else if !self.store.searchQuery.isEmpty {
                     self.store.searchQuery = ""
                 } else if self.store.selectedGameDetail != nil {
@@ -129,6 +158,16 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             case 48: // Tab: quick-toggle Live-Ops drawer while on Play
                 if isPlayBigPicture {
                     self.store.showLiveOpsDrawer.toggle()
+                    return nil
+                }
+            case 115: // Home: jump to first command
+                if isCommandList {
+                    self.store.selectFirstCommand()
+                    return nil
+                }
+            case 119: // End: jump to last command
+                if isCommandList {
+                    self.store.selectLastCommand()
                     return nil
                 }
             case 123: // Left Arrow
@@ -145,7 +184,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
                 if isPlayBigPicture {
                     self.store.movePlayFocus(dx: 0, dy: 1)
                     return nil
-                } else if self.store.selectedTab == .command || !self.store.searchQuery.isEmpty {
+                } else if isCommandList {
                     self.store.selectNextCommand()
                     return nil
                 }
@@ -153,7 +192,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
                 if isPlayBigPicture {
                     self.store.movePlayFocus(dx: 0, dy: -1)
                     return nil
-                } else if self.store.selectedTab == .command || !self.store.searchQuery.isEmpty {
+                } else if isCommandList {
                     self.store.selectPreviousCommand()
                     return nil
                 }

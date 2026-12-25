@@ -15,13 +15,52 @@ struct OverlayRootView: View {
         store.selectedTab == .command || !store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private var groupedCommands: [(category: CommandCategory, items: [ShiftCommand])] {
-        let grouped = Dictionary(grouping: store.filteredCommands, by: \.category)
-        let order: [CommandCategory] = [.contextAction, .agent, .friend, .experience, .integration]
-        return order.compactMap { cat in
-            guard let matches = grouped[cat], !matches.isEmpty else { return nil }
-            return (cat, matches)
+    private var isFilteringSearch: Bool {
+        !store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private struct CommandSection: Identifiable {
+        let id: String
+        let heading: String
+        let items: [ShiftCommand]
+    }
+
+    private var commandSections: [CommandSection] {
+        let all = store.filteredCommands
+        // While typing: flatten into one scored list (Raycast / cmdk pattern).
+        if isFilteringSearch {
+            return all.isEmpty ? [] : [CommandSection(id: "results", heading: "BEST MATCHES · \(all.count)", items: all)]
         }
+
+        // Before typing: pin pending [!] approvals + frecency items at top, then grouped sections.
+        let top = store.frecentTopCommands
+        let topIDs = Set(top.map(\.id))
+        var sections: [CommandSection] = []
+        if !top.isEmpty {
+            sections.append(CommandSection(
+                id: "frecent",
+                heading: "PRIORITY & FRECENT · \(store.effectiveSurface.shortName.uppercased())",
+                items: top
+            ))
+        }
+        let remainder = all.filter { !topIDs.contains($0.id) }
+        let grouped = Dictionary(grouping: remainder, by: \.category)
+        let order: [CommandCategory] = [.contextAction, .agent, .friend, .experience, .integration]
+        for cat in order {
+            if let matches = grouped[cat], !matches.isEmpty {
+                sections.append(CommandSection(id: cat.rawValue, heading: cat.rawValue.uppercased(), items: matches))
+            }
+        }
+        return sections
+    }
+
+    private func headingIDIfFirstInSection(commandID: String) -> String? {
+        for section in commandSections {
+            if section.items.first?.id == commandID {
+                return "heading-\(section.id)"
+            }
+        }
+        return nil
     }
 
     var body: some View {
@@ -285,24 +324,38 @@ struct OverlayRootView: View {
                         ScrollViewReader { proxy in
                             ScrollView {
                                 LazyVStack(alignment: .leading, spacing: 3) {
-                                    ForEach(groupedCommands, id: \.category) { section in
-                                        Text(section.category.rawValue.uppercased())
-                                            .font(ShiftTypography.mono(10.5, weight: .semibold))
-                                            .tracking(0.8)
-                                            .foregroundStyle(palette.mutedText)
-                                            .padding(.horizontal, 10)
-                                            .padding(.top, 8)
-                                            .padding(.bottom, 3)
+                                    if commandSections.isEmpty {
+                                        VStack(spacing: 6) {
+                                            Text("No commands match \"\(store.searchQuery)\"")
+                                                .font(ShiftTypography.mono(12.5, weight: .semibold))
+                                                .foregroundStyle(palette.primaryText)
+                                            Text("Press ⏎ to run as a Glide voice/visual command or Esc to clear")
+                                                .font(ShiftTypography.mono(11))
+                                                .foregroundStyle(palette.mutedText)
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 36)
+                                    } else {
+                                        ForEach(commandSections) { section in
+                                            Text(section.heading)
+                                                .font(ShiftTypography.mono(10.5, weight: .semibold))
+                                                .tracking(0.8)
+                                                .foregroundStyle(palette.mutedText)
+                                                .padding(.horizontal, 10)
+                                                .padding(.top, 8)
+                                                .padding(.bottom, 3)
+                                                .id("heading-\(section.id)")
 
-                                        ForEach(section.items) { cmd in
-                                            CommandRowView(
-                                                command: cmd,
-                                                palette: palette,
-                                                isSelected: store.selectedCommand?.id == cmd.id,
-                                                onSelect: { store.selectedCommandID = cmd.id },
-                                                onExecute: { store.execute(command: cmd) }
-                                            )
-                                            .id(cmd.id)
+                                            ForEach(section.items) { cmd in
+                                                CommandRowView(
+                                                    command: cmd,
+                                                    palette: palette,
+                                                    isSelected: store.selectedCommand?.id == cmd.id,
+                                                    onSelect: { store.selectedCommandID = cmd.id },
+                                                    onExecute: { store.execute(command: cmd) }
+                                                )
+                                                .id(cmd.id)
+                                            }
                                         }
                                     }
                                 }
@@ -311,9 +364,13 @@ struct OverlayRootView: View {
                             }
                             .scrollIndicators(.hidden)
                             .onChange(of: store.selectedCommandID) { _, newID in
-                                // Instant keyboard scroll — never animate high-frequency arrow navigation
+                                // Instant keyboard scroll — scroll group heading into view when selecting first item in a group (cmdk pattern)
                                 if let newID {
-                                    proxy.scrollTo(newID, anchor: .center)
+                                    if let headingID = headingIDIfFirstInSection(commandID: newID) {
+                                        proxy.scrollTo(headingID, anchor: .top)
+                                    } else {
+                                        proxy.scrollTo(newID, anchor: .center)
+                                    }
                                 }
                             }
                         }
@@ -444,6 +501,12 @@ struct OverlayRootView: View {
                         keyHint("Tab", label: "Live-Ops")
                     } else {
                         keyHint("↑↓", label: "Move")
+                        Button {
+                            store.showCommandActionPanel.toggle()
+                        } label: {
+                            keyHint("⌘K", label: "Actions")
+                        }
+                        .buttonStyle(.plain)
                     }
                     keyHint("⏎", label: "Run")
                     keyHint("Esc", label: isShowingSearchOverlay && !store.searchQuery.isEmpty ? "Back" : "HUD")
@@ -452,6 +515,14 @@ struct OverlayRootView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 9.5)
             .background(palette.footerBackground)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if store.showCommandActionPanel, isShowingSearchOverlay, let cmd = store.selectedCommand {
+                CommandActionPanelPopover(store: store, command: cmd, palette: palette)
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 48)
+                    .transition(.opacity)
+            }
         }
         .background(palette.panelBackground)
         .clipShape(.rect(cornerRadius: 14))
@@ -507,5 +578,111 @@ struct OverlayRootView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(palette.secondaryText)
         }
+    }
+}
+
+/// Raycast-style searchable `⌘K` contextual Action Panel for the currently selected command.
+private struct CommandActionPanelPopover: View {
+    let store: ShiftStore
+    let command: ShiftCommand
+    let palette: ShiftPalette
+    @State private var filterText = ""
+    @FocusState private var filterFocused: Bool
+
+    private struct PanelAction: Identifiable {
+        let id: String
+        let title: String
+        let shortcut: String
+        let isPrimary: Bool
+        let run: () -> Void
+    }
+
+    private var actions: [PanelAction] {
+        var list: [PanelAction] = [
+            PanelAction(id: "run", title: "Run \"\(command.title)\"", shortcut: "⏎", isPrimary: true) {
+                store.execute(command: command)
+            },
+            PanelAction(id: "copy", title: "Copy Command Title", shortcut: "⌘C", isPrimary: false) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(command.title, forType: .string)
+                store.showCommandActionPanel = false
+                store.postBanner("Copied \"\(command.title)\"")
+            },
+            PanelAction(id: "hud_opacity", title: "Cycle In-Game HUD Opacity (\(Int(round(store.activeHUDOpacity * 100)))%)", shortcut: "HUD", isPrimary: false) {
+                store.cycleActiveHUDOpacity()
+                store.showCommandActionPanel = false
+            },
+            PanelAction(id: "voice", title: "Trigger Glide Voice PTT", shortcut: "PTT", isPrimary: false) {
+                store.showCommandActionPanel = false
+                store.toggleVoiceListening()
+            }
+        ]
+        if (store.commandFrecency[command.id]?.count ?? 0) > 0 {
+            list.append(PanelAction(id: "reset_rank", title: "Reset Frecency Ranking", shortcut: "CLR", isPrimary: false) {
+                store.resetCommandFrecency(id: command.id)
+                store.showCommandActionPanel = false
+            })
+        }
+        let q = filterText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return list }
+        return list.filter { $0.title.lowercased().contains(q) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(palette.mutedText)
+                TextField("Search for actions…", text: $filterText)
+                    .textFieldStyle(.plain)
+                    .font(ShiftTypography.mono(12))
+                    .foregroundStyle(palette.primaryText)
+                    .focused($filterFocused)
+                    .onSubmit {
+                        actions.first?.run()
+                    }
+                Text("Esc")
+                    .font(ShiftTypography.mono(10, weight: .semibold))
+                    .foregroundStyle(palette.mutedText)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+
+            Rectangle().fill(palette.divider).frame(height: 1)
+
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(actions) { action in
+                    Button(action: action.run) {
+                        HStack(spacing: 8) {
+                            Text(action.title)
+                                .font(.system(size: 12.5, weight: action.isPrimary ? .semibold : .regular))
+                                .foregroundStyle(action.isPrimary ? palette.terminalGreen : palette.primaryText)
+                                .lineLimit(1)
+                            Spacer()
+                            Text(action.shortcut)
+                                .font(ShiftTypography.mono(10, weight: .semibold))
+                                .foregroundStyle(palette.mutedText)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(palette.subtleFill, in: .rect(cornerRadius: 4))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6.5)
+                        .background(action.isPrimary ? palette.terminalGreenFill : Color.clear, in: .rect(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(6)
+        }
+        .frame(width: 310)
+        .background(palette.panelBackground, in: .rect(cornerRadius: 11))
+        .overlay {
+            RoundedRectangle(cornerRadius: 11)
+                .strokeBorder(palette.terminalGreenBorder, lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+        .onAppear { filterFocused = true }
     }
 }

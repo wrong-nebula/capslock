@@ -88,7 +88,7 @@ fn http_bridge_conformance_end_to_end() {
     assert!(unchanged.contains("{\"ok\":true,\"unchanged\":true}"));
 
     // 5. Finish run & verify SHA-256 GhostReceipt
-    let run_body = r#"{"gameId":"swingverse","seed":"daily-2026","playerName":"sam","score":9850,"elapsedMs":41200,"checkpoints":[12000,25000,41200]}"#;
+    let run_body = r#"{"gameId":"swingverse","seed":"daily-2026","playerName":"alex","score":9850,"elapsedMs":41200,"checkpoints":[12000,25000,41200]}"#;
     let run_req = format!(
         "POST /v1/live/run HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         run_body.len(),
@@ -121,4 +121,17 @@ fn validates_all_spec_example_manifests() {
         validated >= 4,
         "expected at least 4 reference manifests, found {validated}"
     );
+}
+
+#[test]
+fn overlay_html_includes_wai_aria_combobox_and_action_panel() {
+    let html = capslock_core::overlay_ui::OVERLAY_HTML;
+    assert!(html.contains(r#"role="combobox""#));
+    assert!(html.contains("aria-activedescendant"));
+    assert!(html.contains(r#"role="listbox""#));
+    assert!(html.contains(r#"role="option""#));
+    assert!(html.contains("scrollIntoView({ block: 'nearest' })"));
+    assert!(html.contains("id=\"action-panel\""));
+    assert!(html.contains("e.key === 'Home'"));
+    assert!(html.contains("e.key === 'End'"));
 }
