@@ -82,6 +82,7 @@ export interface FeedGameItem {
   portalUri: string;
   remixUrl: string;
   thumbnailUrl: string | null;
+  previewVideoUrl?: string | null;
   hasDailySeed: boolean;
   hasLiveControls: boolean;
   visibility: string;
@@ -306,7 +307,93 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
     const expResp = await fetch(`${clayOrigin}/api/v1/experiences?limit=12`, {
       headers: { 'user-agent': 'CAPSLOCK-Registry/0.1 (+https://capslock.run)' },
     });
-    if (!expResp.ok) return [];
+    const clayFlagships: FeedGameItem[] = [
+      {
+        id: 'clay-slipstream',
+        slug: 'slipstream',
+        title: 'Slipstream',
+        tagline: 'High-speed aerial ribbon racer with live WebGPU wind trails and daily seeds.',
+        authorHandle: 'clay',
+        sourceKind: 'clay',
+        platform: 'clay',
+        genre: 'WebGPU · Clay',
+        playUrl: 'https://clay.now/slipstream',
+        dailySeedUrl: buildDailySeedUrl('https://clay.now/slipstream', 'clay', 'slipstream', today),
+        playPageUrl: `${origin}/play/slipstream`,
+        portalUri: 'capslock://launch/slipstream',
+        remixUrl: 'https://clay.now/slipstream',
+        thumbnailUrl: 'https://clay.now/slipstream/preview.webp',
+        hasDailySeed: true,
+        hasLiveControls: true,
+        visibility: 'public',
+        tags: ['clay', 'webgpu', 'racing', 'live-sliders'],
+        updatedAt: Date.now() - 1000,
+      },
+      {
+        id: 'clay-isles',
+        slug: 'pocket-isles',
+        title: 'Pocket Isles',
+        tagline: 'Miniature 3D island diorama builder with tactile physics and instant remixing.',
+        authorHandle: 'clay',
+        sourceKind: 'clay',
+        platform: 'clay',
+        genre: '3D Stage · Clay',
+        playUrl: 'https://clay.now/isles',
+        dailySeedUrl: buildDailySeedUrl('https://clay.now/isles', 'clay', 'pocket-isles', today),
+        playPageUrl: `${origin}/play/pocket-isles`,
+        portalUri: 'capslock://launch/pocket-isles',
+        remixUrl: 'https://clay.now/isles',
+        thumbnailUrl: 'https://clay.now/isles/preview.webp',
+        hasDailySeed: true,
+        hasLiveControls: true,
+        visibility: 'public',
+        tags: ['clay', '3d', 'builder', 'live-sliders'],
+        updatedAt: Date.now() - 2000,
+      },
+      {
+        id: 'clay-fluid',
+        slug: 'fluid',
+        title: 'Fluid Lab',
+        tagline: 'Interactive WebGPU Navier-Stokes fluid sandbox with real-time viscosity sliders.',
+        authorHandle: 'clay',
+        sourceKind: 'clay',
+        platform: 'clay',
+        genre: 'WebGPU · Clay',
+        playUrl: 'https://clay.now/fluid',
+        dailySeedUrl: buildDailySeedUrl('https://clay.now/fluid', 'clay', 'fluid', today),
+        playPageUrl: `${origin}/play/fluid`,
+        portalUri: 'capslock://launch/fluid',
+        remixUrl: 'https://clay.now/fluid',
+        thumbnailUrl: 'https://clay.now/fluid/preview.webp',
+        hasDailySeed: true,
+        hasLiveControls: true,
+        visibility: 'public',
+        tags: ['clay', 'webgpu', 'fluid', 'live-sliders'],
+        updatedAt: Date.now() - 3000,
+      },
+      {
+        id: 'clay-swarm',
+        slug: 'swarm',
+        title: 'Swarm',
+        tagline: 'Real-time flocking simulation with live cohesion, separation, and turbulence knobs.',
+        authorHandle: 'clay',
+        sourceKind: 'clay',
+        platform: 'clay',
+        genre: 'WebGPU · Clay',
+        playUrl: 'https://clay.now/swarm',
+        dailySeedUrl: buildDailySeedUrl('https://clay.now/swarm', 'clay', 'swarm', today),
+        playPageUrl: `${origin}/play/swarm`,
+        portalUri: 'capslock://launch/swarm',
+        remixUrl: 'https://clay.now/swarm',
+        thumbnailUrl: 'https://clay.now/swarm/preview.webp',
+        hasDailySeed: true,
+        hasLiveControls: true,
+        visibility: 'public',
+        tags: ['clay', 'webgpu', 'simulation', 'live-sliders'],
+        updatedAt: Date.now() - 4000,
+      },
+    ];
+    if (!expResp.ok) return clayFlagships;
     const expData = (await expResp.json()) as {
       experiences?: Array<{
         slug: string;
@@ -315,22 +402,33 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         ownerHandle?: string;
         kind?: string;
         uniqueUrl?: string;
+        previewSpec?: { mode?: string; assetUrl?: string };
         createdAt?: number;
       }>;
     };
     const list = Array.isArray(expData.experiences) ? expData.experiences : [];
-    return list
+    const liveItems = list
       .filter((e) => e && e.slug && (e.kind === 'playground' || e.kind === '3d' || !e.kind))
       .slice(0, 12)
       .map((e) => {
         const playUrl = e.uniqueUrl || `https://clay.now/?exp=${encodeURIComponent(e.slug)}`;
+        const specAsset = e.previewSpec?.assetUrl
+          ? e.previewSpec.assetUrl.startsWith('http')
+            ? e.previewSpec.assetUrl
+            : `https://clay.now${e.previewSpec.assetUrl.startsWith('/') ? '' : '/'}${e.previewSpec.assetUrl}`
+          : null;
+        const previewVideoUrl = specAsset && specAsset.endsWith('.mp4') ? specAsset : null;
+        const thumbnailUrl =
+          specAsset && !specAsset.endsWith('.mp4')
+            ? specAsset
+            : `${clayOrigin}/api/v1/experiences/${encodeURIComponent(e.slug)}/thumbnail`;
         return {
           id: `clay-${e.slug}`,
           slug: e.slug,
           title: e.title || e.slug,
           tagline: e.tagline || `Interactive ${e.kind ?? 'WebGPU'} experience built on Clay`,
           authorHandle: e.ownerHandle || 'clay',
-          sourceKind: 'clay',
+          sourceKind: 'clay' as const,
           platform: 'clay',
           genre: e.kind === '3d' ? '3D Stage · Clay' : 'WebGPU · Clay',
           playUrl,
@@ -338,7 +436,8 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
           playPageUrl: `${origin}/play/${encodeURIComponent(e.slug)}`,
           portalUri: `capslock://launch/${encodeURIComponent(e.slug)}`,
           remixUrl: `https://clay.now/?exp=${encodeURIComponent(e.slug)}`,
-          thumbnailUrl: `${clayOrigin}/api/v1/experiences/${encodeURIComponent(e.slug)}/thumbnail`,
+          thumbnailUrl,
+          previewVideoUrl,
           hasDailySeed: true,
           hasLiveControls: true,
           visibility: 'public',
@@ -346,6 +445,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
           updatedAt: e.createdAt || Date.now(),
         };
       });
+    return [...clayFlagships, ...liveItems];
   } catch {
     return [];
   }
