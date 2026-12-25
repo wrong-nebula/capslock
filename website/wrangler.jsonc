@@ -13,12 +13,33 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/i/*", "/downloads/*", "/install.sh", "/install.ps1"]
+    "run_worker_first": [
+      "/api/*",
+      "/i/*",
+      "/downloads/*",
+      "/install.sh",
+      "/install.ps1",
+      "/play/*",
+      "/hosted/*",
+      "/sdk/*",
+      "/.well-known/*"
+    ]
   },
+  "d1_databases": [
+    {
+      "binding": "REGISTRY_DB",
+      "database_name": "capslock-registry",
+      "database_id": "10074e40-e834-4eb4-b5b0-9ed23c33bf2f"
+    }
+  ],
   "r2_buckets": [
     {
       "binding": "DOWNLOADS",
       "bucket_name": "capslock-downloads"
+    },
+    {
+      "binding": "BUILDS",
+      "bucket_name": "capslock-builds"
     }
   ],
   "routes": [

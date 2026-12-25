@@ -1,3 +1,5 @@
+import { handleRegistryRoutes, type D1DatabaseLike, type R2BucketRWLike } from './registry';
+
 interface R2ObjectBodyLike {
   body: ReadableStream | null;
   size: number;
@@ -13,6 +15,8 @@ interface R2BucketLike {
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   DOWNLOADS?: R2BucketLike;
+  BUILDS?: R2BucketRWLike;
+  REGISTRY_DB?: D1DatabaseLike;
   INVITE_SECRET?: string;
 }
 
@@ -286,6 +290,13 @@ export default {
         service: 'capslock-web',
         protocol: 'capslock/0.1',
         release: RELEASE_VERSION,
+        registry: {
+          feed: '/api/v1/feed',
+          publishUrl: '/api/v1/publish/url',
+          publishBundle: '/api/v1/publish/bundle',
+          ghosts: '/api/v1/ghosts/:slug',
+          sdk: '/sdk/capslock-live.js',
+        },
         downloads: {
           macosDmg: `/downloads/${MACOS_DMG_NAME}`,
           macosZip: `/downloads/${MACOS_ZIP_NAME}`,
@@ -296,6 +307,25 @@ export default {
         },
       });
     }
+
+    // Serve canonical capslock-live.js SDK from static assets with open CORS + COEP-friendly CORP
+    if (url.pathname === '/sdk/capslock-live.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const assetResp = await env.ASSETS.fetch(request);
+      if (assetResp.ok) {
+        const headers = new Headers(assetResp.headers);
+        headers.set('content-type', 'application/javascript; charset=utf-8');
+        headers.set('access-control-allow-origin', '*');
+        headers.set('cross-origin-resource-policy', 'cross-origin');
+        headers.set('cache-control', 'public, max-age=300');
+        return new Response(request.method === 'HEAD' ? null : assetResp.body, {
+          status: 200,
+          headers,
+        });
+      }
+    }
+
+    const registryResp = await handleRegistryRoutes(request, env);
+    if (registryResp) return registryResp;
 
     if (url.pathname === '/install.sh' && (request.method === 'GET' || request.method === 'HEAD')) {
       const script = buildInstallScript(url.origin);

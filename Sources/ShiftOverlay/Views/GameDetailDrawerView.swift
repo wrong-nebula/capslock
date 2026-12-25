@@ -364,12 +364,35 @@ struct GameDetailDrawerView: View {
                             store.openChromeExtensionsPage()
                         }
                     }
+                    if let web = target.playableEntry {
+                        quickActionCard(title: "Race Daily Seed", icon: "flag.checkered") {
+                            var seeded = web
+                            if let seedURL = PlayableWebDiscoveryService.buildDailySeedURL(
+                                for: web.urlString,
+                                slug: web.id
+                            ) {
+                                seeded.urlString = seedURL.absoluteString
+                            }
+                            store.launchPlayableWeb(seeded)
+                        }
+                        quickActionCard(
+                            title: web.platform == .clay ? "Remix in Clay" : "Add Sliders in Clay",
+                            icon: "slider.horizontal.3"
+                        ) {
+                            if let remixURL = PlayableWebDiscoveryService.buildClayRemixURL(
+                                for: web.urlString,
+                                slug: web.id
+                            ) {
+                                NSWorkspace.shared.open(remixURL)
+                            }
+                        }
+                    }
                     if let web = target.playableEntry, web.isUserPinned {
                         quickActionCard(title: "Unpin World", icon: "trash") {
                             store.removePinnedPlayable(id: web.id)
                             onClose()
                         }
-                    } else {
+                    } else if target.playableEntry == nil {
                         quickActionCard(title: "Challenge Squad", icon: "flag.checkered") {
                             store.sendGhostChallenge(toFriendID: "maya")
                         }

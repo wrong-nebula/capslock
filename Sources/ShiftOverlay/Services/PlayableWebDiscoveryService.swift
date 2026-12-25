@@ -34,13 +34,145 @@ struct PlayableWebDiscoveryService: Sendable {
             }
         }
 
-        // 2. Live itch.io HTML5 browser-playable games + Hugging Face interactive Spaces in parallel
+        // 2. Unified CAPSLOCK + Clay live feed + itch.io HTML5 + Hugging Face Spaces in parallel
+        async let capslockUnified = fetchCapslockUnifiedFeed(limit: 16)
         async let itchLive = fetchLiveItchHTML5Games(limit: 4)
         async let hfLive = fetchLiveHFGameSpaces(limit: 4)
+        fetched.append(contentsOf: await capslockUnified)
         fetched.append(contentsOf: await itchLive)
         fetched.append(contentsOf: await hfLive)
 
         return fetched
+    }
+
+    private func fetchCapslockUnifiedFeed(limit: Int) async -> [PlayableWebEntry] {
+        struct FeedEnvelope: Decodable {
+            let games: [FeedGameDTO]?
+        }
+        struct FeedGameDTO: Decodable {
+            let id: String?
+            let slug: String
+            let title: String
+            let tagline: String?
+            let authorHandle: String?
+            let sourceKind: String?
+            let platform: String?
+            let genre: String?
+            let playUrl: String
+            let thumbnailUrl: String?
+            let hasDailySeed: Bool?
+            let hasLiveControls: Bool?
+            let tags: [String]?
+        }
+
+        let endpoints = [
+            "https://capslock.run/api/v1/feed?limit=\(limit)",
+            "https://clay.wrong.systems/api/v1/capslock/feed?limit=\(min(limit, 12))"
+        ]
+
+        for rawURL in endpoints {
+            guard let url = URL(string: rawURL) else { continue }
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 3.5
+            req.setValue("CAPSLOCK-macOS/0.2", forHTTPHeaderField: "User-Agent")
+
+            guard let (data, resp) = try? await URLSession.shared.data(for: req),
+                  let http = resp as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode),
+                  let envelope = try? JSONDecoder().decode(FeedEnvelope.self, from: data),
+                  let games = envelope.games,
+                  !games.isEmpty else {
+                continue
+            }
+
+            return games.map { g in
+                let inferredPlatform = Self.inferPlatform(from: g.playUrl)
+                let platform: WebGamePlatform = (g.sourceKind == "clay" || g.platform == "clay")
+                    ? .clay
+                    : inferredPlatform
+                let authorTag = g.authorHandle.map { "@\($0)" } ?? "community"
+                let liveNote = (g.hasLiveControls ?? false) ? " · CAPSLOCK Live Sliders" : ""
+                let subtitle = {
+                    if let t = g.tagline, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        return "\(t) · \(authorTag)\(liveNote)"
+                    }
+                    return "Published by \(authorTag)\(liveNote)"
+                }()
+
+                return PlayableWebEntry(
+                    id: g.id ?? "registry-\(g.slug)",
+                    title: g.title,
+                    subtitle: subtitle,
+                    platform: platform,
+                    genre: g.genre ?? (platform == .clay ? "WebGPU · Clay" : "Hosted Web · CAPSLOCK"),
+                    urlString: g.playUrl,
+                    hasDailySeed: g.hasDailySeed ?? true,
+                    activePlayers: (g.hasLiveControls ?? false) ? 28 : 16,
+                    isUserPinned: false,
+                    tags: g.tags ?? ["webgpu", "daily-seed"],
+                    sessionMinutes: 6,
+                    juiceScore: (g.hasLiveControls ?? false) ? 94 : 88,
+                    isMultiplayer: true,
+                    isCreative: platform == .clay,
+                    thumbnailURL: g.thumbnailUrl
+                )
+            }
+        }
+        return []
+    }
+
+    static func todayUTCDateString() -> String {
+        let fmt = DateFormatter()
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = TimeZone(secondsFromGMT: 0)
+        fmt.dateFormat = "yyyy-MM-dd"
+        return fmt.string(from: Date())
+    }
+
+    /// Deterministic base64url seed token compatible with Clay's `/?exp=<slug>&seed=<base64url>`.
+    static func buildDailySeedToken(slug: String, dateString: String? = nil) -> String {
+        let day = dateString ?? todayUTCDateString()
+        let cleanSlug = slug.lowercased().replacingOccurrences(of: "[^a-z0-9-]+", with: "-", options: .regularExpression)
+        let json = "{\"v\":1,\"source\":\"capslock\",\"slug\":\"\(cleanSlug)\",\"date\":\"\(day)\"}"
+        return Data(json.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    /// Returns a deterministic daily-seed launch URL for Ghost Races across Clay & external web games.
+    static func buildDailySeedURL(for urlString: String, slug: String, dateString: String? = nil) -> URL? {
+        guard var comps = URLComponents(string: urlString) else { return nil }
+        let day = dateString ?? todayUTCDateString()
+        let host = (comps.host ?? "").lowercased()
+        var items = comps.queryItems ?? []
+        items.removeAll { $0.name == "seed" || $0.name == "capslock" }
+        if host.contains("clay.now") || host.contains("clay.wrong.systems") {
+            let expSlug = items.first(where: { $0.name == "exp" })?.value ?? slug
+            items.append(URLQueryItem(name: "seed", value: buildDailySeedToken(slug: expSlug, dateString: day)))
+            items.append(URLQueryItem(name: "capslock", value: "1"))
+        } else {
+            items.append(URLQueryItem(name: "seed", value: day))
+        }
+        comps.queryItems = items
+        return comps.url
+    }
+
+    /// Two-way growth flywheel: opens Clay worlds for remixing, or imports external web games into Clay to add Code -> Controls sliders.
+    static func buildClayRemixURL(for urlString: String, slug: String) -> URL? {
+        if let comps = URLComponents(string: urlString),
+           let host = comps.host?.lowercased(),
+           (host.contains("clay.now") || host.contains("clay.wrong.systems")) {
+            let expSlug = comps.queryItems?.first(where: { $0.name == "exp" })?.value ?? slug
+            var remix = URLComponents(string: "https://clay.now/")
+            remix?.queryItems = [URLQueryItem(name: "exp", value: expSlug)]
+            return remix?.url
+        }
+        var importComps = URLComponents(string: "https://clay.now/")
+        importComps?.queryItems = [URLQueryItem(name: "import", value: urlString)]
+        return importComps?.url
     }
 
     private func fetchLiveItchHTML5Games(limit: Int) async -> [PlayableWebEntry] {
@@ -196,7 +328,7 @@ struct PlayableWebDiscoveryService: Sendable {
 
     static func inferPlatform(from urlString: String) -> WebGamePlatform {
         let lower = urlString.lowercased()
-        if lower.contains("clay.now") { return .clay }
+        if lower.contains("clay.now") || lower.contains("clay.wrong.systems") { return .clay }
         if lower.contains("spawn.co") { return .spawn }
         if lower.contains("opengame.io") { return .opengame }
         if lower.contains("astrocade.com") { return .astrocade }

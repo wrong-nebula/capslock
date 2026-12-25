@@ -34,13 +34,15 @@
       this.endpoint = opts.endpoint || DEFAULT_ENDPOINT;
       this.gameId = opts.gameId || this._slugFromLocation();
       this.platform = opts.platform || this.detectPlatform();
-      this.seed = opts.seed || new Date().toISOString().slice(0, 10);
+      this.seed = opts.seed || this._seedFromLocation() || new Date().toISOString().slice(0, 10);
       this._onParams = typeof opts.onParams === "function" ? opts.onParams : null;
       this._onConnection = typeof opts.onConnection === "function" ? opts.onConnection : null;
 
       let tunables = Array.isArray(opts.tunables) ? opts.tunables : [];
-      if (tunables.length === 0 && opts.discoverDOMSliders !== false) {
-        tunables = this.discoverDOMSliders();
+      if (tunables.length === 0) {
+        const clayTunables = this.discoverClayControls();
+        const domTunables = opts.discoverDOMSliders !== false ? this.discoverDOMSliders() : [];
+        tunables = clayTunables.length > 0 ? clayTunables : domTunables;
       }
       tunables.forEach((t) => {
         this.params[t.key] = t.value;
@@ -73,18 +75,22 @@
      */
     async autoAttach() {
       const platform = this.detectPlatform();
-      const tunables = this.discoverDOMSliders();
+      const clayTunables = this.discoverClayControls();
+      const tunables = clayTunables.length > 0 ? clayTunables : this.discoverDOMSliders();
 
       await this.init({
         gameId: this._slugFromLocation(),
         title: (document.title || platform).slice(0, 64),
         platform: `${platform} · auto-bridge`,
         tunables,
-        onParams: (updated) => this.applyToDOMSliders(updated),
+        onParams: (updated) => {
+          this.applyToClayControls(updated);
+          this.applyToDOMSliders(updated);
+        },
       });
 
       // Attach host-specific adapters when globals exist
-      if (platform === "clay" || global.clay) {
+      if (platform === "clay" || global.clay || global.__CAPSLOCK_CLAY_BRIDGE__ || global.__CREATIVE_CONTROLS__) {
         this._bridgeClaySDK();
       } else if (platform === "remix" || global.FarcadeSDK) {
         this._bridgeRemixSDK();
@@ -108,7 +114,7 @@
 
     detectPlatform() {
       const host = (location.hostname || "").toLowerCase();
-      if (host.includes("clay.now") || global.clay) return "clay";
+      if (host.includes("clay.now") || host.includes("clay.wrong.systems") || global.clay || global.__CAPSLOCK_CLAY_BRIDGE__) return "clay";
       if (host.includes("spawn.co")) return "spawn";
       if (host.includes("swingverse.app")) return "swingverse";
       if (host.includes("hexgl.bkcore.com")) return "hexgl";
@@ -188,8 +194,83 @@
       });
     },
 
+    /**
+     * Zero-code Clay Code -> Controls discovery:
+     * Reads global.__CAPSLOCK_CLAY_BRIDGE__ / global.__CREATIVE_CONTROLS__ numeric knobs
+     * so Clay's @ui sliders automatically bind into CAPSLOCK's Live-Ops HUD & Voice commands.
+     */
+    discoverClayControls() {
+      const bridge = global.__CAPSLOCK_CLAY_BRIDGE__;
+      const source =
+        bridge && typeof bridge.getControls === "function"
+          ? bridge.getControls()
+          : global.__CREATIVE_CONTROLS__;
+      if (!source || typeof source !== "object") return [];
+      const tunables = [];
+      Object.entries(source).slice(0, 12).forEach(([key, rawVal]) => {
+        if (typeof rawVal !== "number" || !Number.isFinite(rawVal)) return;
+        const abs = Math.abs(rawVal);
+        const maxValue = abs <= 1 ? 2 : Math.ceil(abs * 3);
+        const minValue = rawVal < 0 ? -maxValue : 0;
+        const step = maxValue <= 2 ? 0.05 : Number(((maxValue - minValue) / 40).toFixed(3));
+        const label = key
+          .replace(/([a-z])([A-Z])/g, "$1 $2")
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+        tunables.push({ key, label, value: rawVal, minValue, maxValue, step, unit: "" });
+      });
+      return tunables;
+    },
+
+    applyToClayControls(updatedParams) {
+      if (!updatedParams || typeof updatedParams !== "object") return;
+      const bridge = global.__CAPSLOCK_CLAY_BRIDGE__;
+      if (bridge && typeof bridge.applyControls === "function") {
+        bridge.applyControls(updatedParams);
+      } else if (global.__CREATIVE_CONTROLS__ && typeof global.__CREATIVE_CONTROLS__ === "object") {
+        Object.assign(global.__CREATIVE_CONTROLS__, updatedParams);
+        if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
+          window.dispatchEvent(new CustomEvent("creative-os:controls", { detail: updatedParams }));
+        }
+      }
+      // Forward to sandboxed Clay playground iframes when hosted in Clay Studio
+      if (typeof document !== "undefined") {
+        document.querySelectorAll("iframe").forEach((frame) => {
+          try {
+            frame.contentWindow &&
+              frame.contentWindow.postMessage(
+                { protocol: "capslock.live.v1", values: updatedParams },
+                "*"
+              );
+          } catch (_) {}
+        });
+      }
+    },
+
+    _seedFromLocation() {
+      try {
+        const sp = new URLSearchParams(location.search || "");
+        const raw = sp.get("seed");
+        if (raw) return raw.slice(0, 96);
+      } catch (_) {}
+      return "";
+    },
+
     _bridgeClaySDK() {
-      this.adapterName = "window.clay";
+      this.adapterName = global.__CAPSLOCK_CLAY_BRIDGE__ ? "clay-creative-os:controls" : "window.clay";
+      if (typeof window !== "undefined" && !window.__capslockClayGhostBound) {
+        window.__capslockClayGhostBound = true;
+        window.addEventListener("message", (evt) => {
+          const d = evt.data;
+          if (d && d.protocol === "capslock.ghost.v1" && d.event === "run") {
+            this.submitRun({
+              score: Number(d.score) || 0,
+              elapsedMs: Number(d.elapsedMs) || 0,
+              checkpoints: Array.isArray(d.checkpoints) ? d.checkpoints : [],
+            });
+          }
+        });
+      }
       const clay = global.clay;
       if (!clay || !clay.leaderboard || typeof clay.leaderboard.submit !== "function") return;
       if (clay.leaderboard.submit.__shiftWrapped) return;
