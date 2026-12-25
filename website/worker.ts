@@ -19,6 +19,8 @@ interface Env {
 const RELEASE_VERSION = '0.2.0';
 const MACOS_ZIP_NAME = `Capslock-${RELEASE_VERSION}-arm64.zip`;
 const MACOS_DMG_NAME = `Capslock-${RELEASE_VERSION}-arm64.dmg`;
+const LINUX_TAR_NAME = `Capslock-${RELEASE_VERSION}-linux-omarchy-x86_64.tar.gz`;
+const WINDOWS_ZIP_NAME = `Capslock-${RELEASE_VERSION}-windows-x86_64.zip`;
 
 function contentTypeForDownload(name: string): string {
   if (name.endsWith('.dmg')) return 'application/x-apple-diskimage';
@@ -34,58 +36,174 @@ set -eu
 
 VERSION="${RELEASE_VERSION}"
 ORIGIN="${origin}"
-ZIP_NAME="${MACOS_ZIP_NAME}"
-DOWNLOAD_URL="$ORIGIN/downloads/$ZIP_NAME"
 CHECKSUM_URL="$ORIGIN/downloads/SHA256SUMS.txt"
 
 OS="$(uname -s)"
 ARCH="$(uname -m)"
 
-if [ "$OS" != "Darwin" ]; then
-  echo "CAPSLOCK desktop app currently targets macOS 15+ (Apple Silicon)."
-  echo "Detected: $OS ($ARCH). Linux & Windows builds are coming soon."
-  exit 1
-fi
-
-if [ "$ARCH" != "arm64" ]; then
-  echo "CAPSLOCK requires Apple Silicon (arm64). Detected: $ARCH."
-  exit 1
-fi
-
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-echo "Downloading CAPSLOCK v$VERSION for macOS (Apple Silicon)..."
-curl -fSL --progress-bar "$DOWNLOAD_URL" -o "$TMP_DIR/$ZIP_NAME"
-
-if curl -fsSL "$CHECKSUM_URL" -o "$TMP_DIR/SHA256SUMS.txt" 2>/dev/null; then
-  EXPECTED="$(grep "  $ZIP_NAME\$" "$TMP_DIR/SHA256SUMS.txt" | awk '{print $1}')"
-  if [ -n "$EXPECTED" ]; then
-    ACTUAL="$(shasum -a 256 "$TMP_DIR/$ZIP_NAME" | awk '{print $1}')"
-    if [ "$EXPECTED" != "$ACTUAL" ]; then
-      echo "Checksum mismatch! Expected $EXPECTED, got $ACTUAL."
-      exit 1
+verify_sha256() {
+  FILE_PATH="$1"
+  FILE_NAME="$2"
+  if curl -fsSL "$CHECKSUM_URL" -o "$TMP_DIR/SHA256SUMS.txt" 2>/dev/null; then
+    EXPECTED="$(grep "  $FILE_NAME\\$" "$TMP_DIR/SHA256SUMS.txt" | awk '{print $1}')"
+    if [ -n "$EXPECTED" ]; then
+      if command -v shasum >/dev/null 2>&1; then
+        ACTUAL="$(shasum -a 256 "$FILE_PATH" | awk '{print $1}')"
+      elif command -v sha256sum >/dev/null 2>&1; then
+        ACTUAL="$(sha256sum "$FILE_PATH" | awk '{print $1}')"
+      else
+        ACTUAL=""
+      fi
+      if [ -n "$ACTUAL" ] && [ "$EXPECTED" != "$ACTUAL" ]; then
+        echo "Checksum mismatch for $FILE_NAME! Expected $EXPECTED, got $ACTUAL."
+        exit 1
+      fi
+      [ -n "$ACTUAL" ] && echo "Verified SHA-256: $ACTUAL"
     fi
-    echo "Verified SHA-256: $ACTUAL"
   fi
+}
+
+if [ "$OS" = "Darwin" ]; then
+  if [ "$ARCH" != "arm64" ]; then
+    echo "CAPSLOCK macOS app requires Apple Silicon (arm64). Detected: $ARCH."
+    exit 1
+  fi
+  ZIP_NAME="${MACOS_ZIP_NAME}"
+  echo "Downloading CAPSLOCK v$VERSION for macOS (Apple Silicon)..."
+  curl -fSL --progress-bar "$ORIGIN/downloads/$ZIP_NAME" -o "$TMP_DIR/$ZIP_NAME"
+  verify_sha256 "$TMP_DIR/$ZIP_NAME" "$ZIP_NAME"
+
+  echo "Extracting Capslock.app..."
+  ditto -xk "$TMP_DIR/$ZIP_NAME" "$TMP_DIR/unpacked"
+
+  TARGET_DIR="/Applications"
+  if [ ! -w "$TARGET_DIR" ]; then
+    TARGET_DIR="$HOME/Applications"
+    mkdir -p "$TARGET_DIR"
+  fi
+  rm -rf "$TARGET_DIR/Capslock.app"
+  cp -R "$TMP_DIR/unpacked/Capslock.app" "$TARGET_DIR/Capslock.app"
+  xattr -cr "$TARGET_DIR/Capslock.app" 2>/dev/null || true
+
+  echo ""
+  echo "CAPSLOCK v$VERSION installed to $TARGET_DIR/Capslock.app"
+  echo "Launch with: open \\"$TARGET_DIR/Capslock.app\\""
+  exit 0
 fi
 
-echo "Extracting Capslock.app..."
-ditto -xk "$TMP_DIR/$ZIP_NAME" "$TMP_DIR/unpacked"
+if [ "$OS" = "Linux" ]; then
+  if [ "$ARCH" != "x86_64" ] && [ "$ARCH" != "amd64" ]; then
+    echo "Prebuilt Linux/Omarchy binary currently targets x86_64. Detected: $ARCH."
+    exit 1
+  fi
+  TAR_NAME="${LINUX_TAR_NAME}"
+  echo "Downloading CAPSLOCK v$VERSION for Linux / Omarchy (x86_64)..."
+  curl -fSL --progress-bar "$ORIGIN/downloads/$TAR_NAME" -o "$TMP_DIR/$TAR_NAME"
+  verify_sha256 "$TMP_DIR/$TAR_NAME" "$TAR_NAME"
 
-TARGET_DIR="/Applications"
-if [ ! -w "$TARGET_DIR" ]; then
-  TARGET_DIR="$HOME/Applications"
-  mkdir -p "$TARGET_DIR"
+  mkdir -p "$TMP_DIR/unpacked"
+  tar -xzf "$TMP_DIR/$TAR_NAME" -C "$TMP_DIR/unpacked"
+
+  BIN_DIR="$HOME/.local/bin"
+  CFG_DIR="\${XDG_CONFIG_HOME:-$HOME/.config}"
+  mkdir -p "$BIN_DIR" "$CFG_DIR/systemd/user" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
+
+  install -m 755 "$TMP_DIR/unpacked/capslock" "$BIN_DIR/capslock"
+  [ -f "$TMP_DIR/unpacked/capslock-icon.svg" ] && install -m 644 "$TMP_DIR/unpacked/capslock-icon.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/capslock.svg"
+  install -m 644 "$TMP_DIR/unpacked/linux/capslockd.service" "$CFG_DIR/systemd/user/capslockd.service"
+  install -m 644 "$TMP_DIR/unpacked/linux/capslock-portal.desktop" "$HOME/.local/share/applications/capslock-portal.desktop"
+
+  if [ -d "$CFG_DIR/omarchy" ] || [ -d "$CFG_DIR/hypr" ] || command -v hyprctl >/dev/null 2>&1; then
+    echo "Detected Hyprland / Omarchy -> wiring native desktop integrations..."
+    mkdir -p "$CFG_DIR/hypr/conf.d" "$CFG_DIR/waybar" "$CFG_DIR/omarchy/hooks/theme-set.d"
+    install -m 755 "$TMP_DIR/unpacked/omarchy/walker-capslock.sh" "$BIN_DIR/capslock-walker"
+    install -m 644 "$TMP_DIR/unpacked/omarchy/hypr-capslock.conf" "$CFG_DIR/hypr/conf.d/capslock.conf"
+    install -m 644 "$TMP_DIR/unpacked/omarchy/waybar-capslock.css" "$CFG_DIR/waybar/capslock.css"
+    install -m 755 "$TMP_DIR/unpacked/omarchy/omarchy-theme-hook.sh" "$CFG_DIR/omarchy/hooks/theme-set.d/50-capslock"
+    if [ -f "$CFG_DIR/hypr/hyprland.conf" ] && ! grep -q "conf.d/capslock.conf" "$CFG_DIR/hypr/hyprland.conf"; then
+      printf '\\n# CAPSLOCK Overlay & Floating HUD\\nsource = ~/.config/hypr/conf.d/capslock.conf\\n' >> "$CFG_DIR/hypr/hyprland.conf"
+    fi
+    "$CFG_DIR/omarchy/hooks/theme-set.d/50-capslock" 2>/dev/null || true
+  fi
+
+  command -v xdg-mime >/dev/null 2>&1 && xdg-mime default capslock-portal.desktop x-scheme-handler/capslock 2>/dev/null || true
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user enable --now capslockd.service 2>/dev/null || true
+  fi
+
+  echo ""
+  echo "CAPSLOCK v$VERSION installed to $BIN_DIR/capslock"
+  echo "Verify with: capslock doctor"
+  exit 0
 fi
 
-rm -rf "$TARGET_DIR/Capslock.app"
-cp -R "$TMP_DIR/unpacked/Capslock.app" "$TARGET_DIR/Capslock.app"
-xattr -cr "$TARGET_DIR/Capslock.app" 2>/dev/null || true
+echo "Unsupported OS: $OS ($ARCH). On Windows, run: irm $ORIGIN/install.ps1 | iex"
+exit 1
+`;
+}
 
-echo ""
-echo "CAPSLOCK v$VERSION installed to $TARGET_DIR/Capslock.app"
-echo "Launch with: open \"$TARGET_DIR/Capslock.app\""
+function buildWindowsInstallScript(origin: string): string {
+  return `# CAPSLOCK Windows 11 Native Installer (Zero-Admin HKCU)
+$ErrorActionPreference = "Stop"
+$Version = "${RELEASE_VERSION}"
+$Origin = "${origin}"
+$ZipName = "${WINDOWS_ZIP_NAME}"
+$InstallDir = Join-Path $env:LOCALAPPDATA "Capslock"
+$TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("capslock-install-" + [System.Guid]::NewGuid().ToString("N"))
+
+try {
+  New-Item -ItemType Directory -Force -Path $TmpDir | Out-Null
+  $ZipPath = Join-Path $TmpDir $ZipName
+  Write-Host "Downloading CAPSLOCK v$Version for Windows (x64)..." -ForegroundColor Green
+  Invoke-WebRequest -UseBasicParsing -Uri "$Origin/downloads/$ZipName" -OutFile $ZipPath
+
+  try {
+    $Sums = (Invoke-WebRequest -UseBasicParsing -Uri "$Origin/downloads/SHA256SUMS.txt").Content -split "\`n"
+    $Line = $Sums | Where-Object { $_ -match "\\s+$ZipName$" } | Select-Object -First 1
+    if ($Line) {
+      $Expected = ($Line.Trim() -split "\\s+")[0].ToLower()
+      $Actual = (Get-FileHash -Algorithm SHA256 -Path $ZipPath).Hash.ToLower()
+      if ($Expected -ne $Actual) {
+        throw "Checksum mismatch! Expected $Expected, got $Actual"
+      }
+      Write-Host "Verified SHA-256: $Actual" -ForegroundColor DarkGray
+    }
+  } catch {
+    if ($_.Exception.Message -like "Checksum mismatch*") { throw }
+  }
+
+  New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+  Expand-Archive -Path $ZipPath -DestinationPath $InstallDir -Force
+
+  $DestExe = Join-Path $InstallDir "capslock.exe"
+  $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+  if (-not ($UserPath -split ";" | Where-Object { $_ -eq $InstallDir })) {
+    [Environment]::SetEnvironmentVariable("Path", "$UserPath;$InstallDir", "User")
+    Write-Host "Added $InstallDir to User PATH"
+  }
+
+  # Register capslock:// URI protocol under HKCU (no Admin required)
+  $ProtoKey = "HKCU:\\Software\\Classes\\capslock"
+  New-Item -Path $ProtoKey -Force | Out-Null
+  Set-ItemProperty -Path $ProtoKey -Name "(Default)" -Value "URL:CAPSLOCK Universal Portal"
+  Set-ItemProperty -Path $ProtoKey -Name "URL Protocol" -Value ""
+  New-Item -Path "$ProtoKey\\shell\\open\\command" -Force | Out-Null
+  Set-ItemProperty -Path "$ProtoKey\\shell\\open\\command" -Name "(Default)" -Value "\`"$DestExe\`" portal \`"%1\`""
+
+  # Start background daemon on 127.0.0.1:1337
+  Start-Process -FilePath $DestExe -ArgumentList "daemon --port 1337" -WindowStyle Hidden
+
+  Write-Host ""
+  Write-Host "CAPSLOCK v$Version installed to $InstallDir" -ForegroundColor Green
+  Write-Host "  CLI:  capslock doctor"
+  Write-Host "  Tray: powershell -WindowStyle Hidden -File \`"$InstallDir\\capslock-tray.ps1\`""
+} finally {
+  Remove-Item -Recurse -Force $TmpDir -ErrorAction SilentlyContinue
+}
 `;
 }
 
@@ -171,13 +289,28 @@ export default {
         downloads: {
           macosDmg: `/downloads/${MACOS_DMG_NAME}`,
           macosZip: `/downloads/${MACOS_ZIP_NAME}`,
+          windowsZip: `/downloads/${WINDOWS_ZIP_NAME}`,
+          linuxOmarchyTar: `/downloads/${LINUX_TAR_NAME}`,
           installScript: '/install.sh',
+          windowsInstallScript: '/install.ps1',
         },
       });
     }
 
     if (url.pathname === '/install.sh' && (request.method === 'GET' || request.method === 'HEAD')) {
       const script = buildInstallScript(url.origin);
+      return new Response(request.method === 'HEAD' ? null : script, {
+        status: 200,
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+          'x-content-type-options': 'nosniff',
+        },
+      });
+    }
+
+    if (url.pathname === '/install.ps1' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const script = buildWindowsInstallScript(url.origin);
       return new Response(request.method === 'HEAD' ? null : script, {
         status: 200,
         headers: {
