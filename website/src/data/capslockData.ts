@@ -394,24 +394,55 @@ export const ECOSYSTEM_PARTNERS = [
   'OBS Studio',
 ];
 
-export const INSTALL_TARGETS = [
+export interface InstallTarget {
+  id: string;
+  label: string;
+  downloadUrl?: string;
+  downloadLabel?: string;
+  downloadFilename?: string;
+  commandLabel?: string;
+  command: string;
+  meta: string;
+  cta: string;
+  gatekeeperNote?: {
+    title: string;
+    steps: string;
+    fixCommand: string;
+  };
+}
+
+export const INSTALL_TARGETS: InstallTarget[] = [
   {
     id: 'macos',
     label: 'macOS (Apple Silicon)',
-    command: 'brew install --cask capslock',
-    meta: 'Native Swift 6 · 0.16 ms p50 search · Pre-mapped NSPanel · macOS 14+',
-    cta: 'Copy brew command',
+    downloadUrl: '/downloads/Capslock-0.2.0-arm64.dmg',
+    downloadLabel: 'Download Capslock.dmg (v0.2.0 · 15 MB)',
+    downloadFilename: 'Capslock-0.2.0-arm64.dmg',
+    commandLabel: 'Or install via Terminal (skips Gatekeeper):',
+    command: 'curl -fsSL https://capslock.run/install.sh | sh',
+    meta: 'Native Swift 6 · macOS 15+ Apple Silicon · 0.16 ms p50 search · SHA-256 verified',
+    cta: 'Copy installer',
+    gatekeeperNote: {
+      title: 'Unsigned macOS preview build',
+      steps: 'Drag Capslock.app to Applications. If macOS blocks the first launch, open System Settings -> Privacy & Security -> click "Open Anyway", or run:',
+      fixCommand: 'xattr -cr /Applications/Capslock.app',
+    },
   },
   {
-    id: 'rust',
-    label: 'Windows / Linux / Omarchy',
-    command: 'cargo install --locked capslock-daemon',
-    meta: 'Rust capslock-core · Wayland / Hyprland / Win32 · < 40 MB RAM',
-    cta: 'Copy Rust CLI',
+    id: 'cli',
+    label: 'Rust CLI / Daemon',
+    downloadUrl: '/downloads/capslock-cli-0.1.0-aarch64-apple-darwin.tar.gz',
+    downloadLabel: 'Download capslock CLI (macOS arm64 · 272 KB)',
+    downloadFilename: 'capslock-cli-0.1.0-aarch64-apple-darwin.tar.gz',
+    commandLabel: 'Download & run from Terminal:',
+    command: 'curl -fsSL https://capslock.run/downloads/capslock-cli-0.1.0-aarch64-apple-darwin.tar.gz | tar -xz && ./capslock --help',
+    meta: '526 KB stripped Rust binary · capslock-core daemon · Linux & Windows binaries next',
+    cta: 'Copy CLI command',
   },
   {
     id: 'sdk',
     label: '1-Line Web Game SDK',
+    commandLabel: 'Drop into any HTML / Three.js / WebGPU game:',
     command: '<script src="http://127.0.0.1:1337/v1/sdk/capslock-live.js"></script>',
     meta: 'capslock/0.1 open protocol · Live sliders + Ghost HUD for any web game',
     cta: 'Copy SDK tag',

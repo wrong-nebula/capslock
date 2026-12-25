@@ -31,6 +31,25 @@ chmod +x "$MACOS_DIR/$APP_NAME"
 if [ "$CONFIG" = "release" ]; then
     strip -x "$MACOS_DIR/$APP_NAME" || true
 fi
+
+# Scrub any SwiftPM-embedded local build-dir path ($HOME/...) with an equal-length neutral path
+python3 - "$MACOS_DIR/$APP_NAME" "$HOME" <<'PY'
+import sys, re
+bin_path, home_dir = sys.argv[1], sys.argv[2]
+data = open(bin_path, "rb").read()
+home_bytes = home_dir.encode("utf-8")
+if home_bytes in data:
+    # Replace full path prefix up to .build/ or just $HOME with equal-length neutral ASCII
+    neutral = b"/opt/capslock" + b"/" * max(0, len(home_bytes) - len(b"/opt/capslock"))
+    neutral = neutral[:len(home_bytes)]
+    data = data.replace(home_bytes, neutral)
+    open(bin_path, "wb").write(data)
+PY
+
+if strings "$MACOS_DIR/$APP_NAME" | grep -iq "$USER"; then
+    echo "ERROR: local username leaked in binary $MACOS_DIR/$APP_NAME" >&2
+    exit 1
+fi
 if [ -d "$ROOT_DIR/Resources/Artwork" ]; then
     cp -R "$ROOT_DIR/Resources/Artwork" "$CONTENTS_DIR/Resources/Artwork"
 fi
@@ -97,5 +116,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 </plist>
 EOF
 
-echo "Built $BUNDLE_DIR"
+echo "Ad-hoc signing $BUNDLE_DIR..."
+codesign --force --deep --sign - --identifier "gg.capslock.overlay" "$BUNDLE_DIR"
+codesign --verify --deep --strict "$BUNDLE_DIR"
+
+echo "Built & verified $BUNDLE_DIR"
 echo "Run with: open \"$BUNDLE_DIR\""

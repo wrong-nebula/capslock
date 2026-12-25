@@ -3,10 +3,12 @@ import {
   ArrowUpRight,
   Check,
   Copy,
+  Download,
   KeyRound,
   LockOpen,
   Mail,
   Share2,
+  ShieldAlert,
   Sparkles,
   Volume2,
   VolumeX,
@@ -451,6 +453,49 @@ export function EarlyAccessModal({
               ))}
             </div>
 
+            {currentInstall.downloadUrl && (
+              <div className="ea-download-primary">
+                <a
+                  href={currentInstall.downloadUrl}
+                  download={currentInstall.downloadFilename}
+                  className="btn-dark ea-download-btn ea-tactile-btn"
+                  onClick={() => {
+                    playClayUi('press');
+                    onNotify(`Downloading ${currentInstall.downloadFilename ?? currentInstall.label}`);
+                  }}
+                >
+                  <Download size={16} strokeWidth={2.3} />
+                  <span>{currentInstall.downloadLabel}</span>
+                </a>
+              </div>
+            )}
+
+            {currentInstall.gatekeeperNote && (
+              <div className="ea-gatekeeper-note">
+                <div className="ea-gatekeeper-head">
+                  <ShieldAlert size={14} strokeWidth={2.2} />
+                  <strong>{currentInstall.gatekeeperNote.title}</strong>
+                </div>
+                <p>{currentInstall.gatekeeperNote.steps}</p>
+                <div className="ea-gatekeeper-fix">
+                  <code className="mono">{currentInstall.gatekeeperNote.fixCommand}</code>
+                  <button
+                    type="button"
+                    className="btn-ghost ea-copy-small"
+                    onClick={() =>
+                      copyValue('gatekeeper', currentInstall.gatekeeperNote!.fixCommand, 'xattr command')
+                    }
+                  >
+                    {copiedKey === 'gatekeeper' ? <Check size={12} /> : <Copy size={12} />}
+                    {copiedKey === 'gatekeeper' ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {currentInstall.commandLabel && (
+              <div className="ea-cmd-label">{currentInstall.commandLabel}</div>
+            )}
             <div className="ea-cmd-box">
               <code className="mono">{currentInstall.command}</code>
               <button

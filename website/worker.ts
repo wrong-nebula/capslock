@@ -1,6 +1,92 @@
+interface R2ObjectBodyLike {
+  body: ReadableStream | null;
+  size: number;
+  httpEtag: string;
+  httpMetadata?: { contentType?: string };
+}
+
+interface R2BucketLike {
+  get(key: string): Promise<R2ObjectBodyLike | null>;
+  head(key: string): Promise<Omit<R2ObjectBodyLike, 'body'> | null>;
+}
+
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  DOWNLOADS?: R2BucketLike;
   INVITE_SECRET?: string;
+}
+
+const RELEASE_VERSION = '0.2.0';
+const MACOS_ZIP_NAME = `Capslock-${RELEASE_VERSION}-arm64.zip`;
+const MACOS_DMG_NAME = `Capslock-${RELEASE_VERSION}-arm64.dmg`;
+
+function contentTypeForDownload(name: string): string {
+  if (name.endsWith('.dmg')) return 'application/x-apple-diskimage';
+  if (name.endsWith('.zip')) return 'application/zip';
+  if (name.endsWith('.tar.gz') || name.endsWith('.tgz')) return 'application/gzip';
+  if (name.endsWith('.txt')) return 'text/plain; charset=utf-8';
+  return 'application/octet-stream';
+}
+
+function buildInstallScript(origin: string): string {
+  return `#!/bin/sh
+set -eu
+
+VERSION="${RELEASE_VERSION}"
+ORIGIN="${origin}"
+ZIP_NAME="${MACOS_ZIP_NAME}"
+DOWNLOAD_URL="$ORIGIN/downloads/$ZIP_NAME"
+CHECKSUM_URL="$ORIGIN/downloads/SHA256SUMS.txt"
+
+OS="$(uname -s)"
+ARCH="$(uname -m)"
+
+if [ "$OS" != "Darwin" ]; then
+  echo "CAPSLOCK desktop app currently targets macOS 15+ (Apple Silicon)."
+  echo "Detected: $OS ($ARCH). Linux & Windows builds are coming soon."
+  exit 1
+fi
+
+if [ "$ARCH" != "arm64" ]; then
+  echo "CAPSLOCK requires Apple Silicon (arm64). Detected: $ARCH."
+  exit 1
+fi
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+echo "Downloading CAPSLOCK v$VERSION for macOS (Apple Silicon)..."
+curl -fSL --progress-bar "$DOWNLOAD_URL" -o "$TMP_DIR/$ZIP_NAME"
+
+if curl -fsSL "$CHECKSUM_URL" -o "$TMP_DIR/SHA256SUMS.txt" 2>/dev/null; then
+  EXPECTED="$(grep "  $ZIP_NAME\$" "$TMP_DIR/SHA256SUMS.txt" | awk '{print $1}')"
+  if [ -n "$EXPECTED" ]; then
+    ACTUAL="$(shasum -a 256 "$TMP_DIR/$ZIP_NAME" | awk '{print $1}')"
+    if [ "$EXPECTED" != "$ACTUAL" ]; then
+      echo "Checksum mismatch! Expected $EXPECTED, got $ACTUAL."
+      exit 1
+    fi
+    echo "Verified SHA-256: $ACTUAL"
+  fi
+fi
+
+echo "Extracting Capslock.app..."
+ditto -xk "$TMP_DIR/$ZIP_NAME" "$TMP_DIR/unpacked"
+
+TARGET_DIR="/Applications"
+if [ ! -w "$TARGET_DIR" ]; then
+  TARGET_DIR="$HOME/Applications"
+  mkdir -p "$TARGET_DIR"
+fi
+
+rm -rf "$TARGET_DIR/Capslock.app"
+cp -R "$TMP_DIR/unpacked/Capslock.app" "$TARGET_DIR/Capslock.app"
+xattr -cr "$TARGET_DIR/Capslock.app" 2>/dev/null || true
+
+echo ""
+echo "CAPSLOCK v$VERSION installed to $TARGET_DIR/Capslock.app"
+echo "Launch with: open \"$TARGET_DIR/Capslock.app\""
+`;
 }
 
 const DEFAULT_SECRET = 'capslock-early-access-hmac-v1-capslock.run';
@@ -77,7 +163,55 @@ export default {
     const secret = env.INVITE_SECRET || DEFAULT_SECRET;
 
     if (url.pathname === '/api/health') {
-      return json({ ok: true, service: 'capslock-web', protocol: 'capslock/0.1' });
+      return json({
+        ok: true,
+        service: 'capslock-web',
+        protocol: 'capslock/0.1',
+        release: RELEASE_VERSION,
+        downloads: {
+          macosDmg: `/downloads/${MACOS_DMG_NAME}`,
+          macosZip: `/downloads/${MACOS_ZIP_NAME}`,
+          installScript: '/install.sh',
+        },
+      });
+    }
+
+    if (url.pathname === '/install.sh' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const script = buildInstallScript(url.origin);
+      return new Response(request.method === 'HEAD' ? null : script, {
+        status: 200,
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+          'x-content-type-options': 'nosniff',
+        },
+      });
+    }
+
+    if (url.pathname.startsWith('/downloads/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      const filename = decodeURIComponent(url.pathname.slice('/downloads/'.length));
+      if (!/^[A-Za-z0-9._-]+$/.test(filename)) {
+        return json({ ok: false, error: 'Invalid filename.' }, 400);
+      }
+      if (!env.DOWNLOADS) {
+        return json({ ok: false, error: 'Downloads bucket not configured.' }, 503);
+      }
+      const obj = request.method === 'HEAD' ? await env.DOWNLOADS.head(filename) : await env.DOWNLOADS.get(filename);
+      if (!obj) {
+        return json({ ok: false, error: `File not found: ${filename}` }, 404);
+      }
+      const headers = new Headers({
+        'content-type': obj.httpMetadata?.contentType || contentTypeForDownload(filename),
+        'content-length': String(obj.size),
+        etag: obj.httpEtag,
+        'cache-control': filename === 'SHA256SUMS.txt' ? 'public, max-age=300' : 'public, max-age=3600',
+        'x-content-type-options': 'nosniff',
+      });
+      if (!filename.endsWith('.txt')) {
+        headers.set('content-disposition', `attachment; filename="${filename}"`);
+      }
+      const body = request.method === 'HEAD' ? null : (obj as R2ObjectBodyLike).body;
+      return new Response(body, { status: 200, headers });
     }
 
     if (url.pathname === '/api/unlock/verify-x' && request.method === 'POST') {

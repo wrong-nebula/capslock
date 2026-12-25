@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUp, Check, Copy, KeyRound, LockOpen } from 'lucide-react';
+import { ArrowUp, Check, Copy, Download, KeyRound, LockOpen, ShieldAlert } from 'lucide-react';
 import { INSTALL_TARGETS } from '../data/capslockData';
 import type { EarlyAccessPass } from './EarlyAccessModal';
 import { EarlyAccessButton } from './EarlyAccessButton';
@@ -12,18 +12,18 @@ interface DownloadSectionProps {
 
 export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess }: DownloadSectionProps) {
   const [selectedId, setSelectedId] = useState(INSTALL_TARGETS[0].id);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const current = INSTALL_TARGETS.find((t) => t.id === selectedId) ?? INSTALL_TARGETS[0];
 
-  const handleCopy = async () => {
+  const handleCopy = async (key: string, value: string, label: string) => {
     try {
-      await navigator.clipboard.writeText(current.command);
-      setCopied(true);
-      onNotify(`Copied ${current.label} command`);
-      window.setTimeout(() => setCopied(false), 1800);
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      onNotify(`Copied ${label}`);
+      window.setTimeout(() => setCopiedKey(null), 1800);
     } catch {
-      onNotify(`Copy: ${current.command}`);
+      onNotify(`Copy: ${value}`);
     }
   };
 
@@ -53,7 +53,7 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess }
                     data-active={target.id === selectedId}
                     onClick={() => {
                       setSelectedId(target.id);
-                      setCopied(false);
+                      setCopiedKey(null);
                     }}
                   >
                     {target.label}
@@ -61,11 +61,53 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess }
                 ))}
               </div>
 
+              {current.downloadUrl && (
+                <div className="install-download-wrap">
+                  <a
+                    href={current.downloadUrl}
+                    download={current.downloadFilename}
+                    className="btn-dark install-download-btn"
+                    onClick={() => onNotify(`Downloading ${current.downloadFilename ?? current.label}`)}
+                  >
+                    <Download size={16} strokeWidth={2.3} />
+                    <span>{current.downloadLabel}</span>
+                  </a>
+                </div>
+              )}
+
+              {current.gatekeeperNote && (
+                <div className="ea-gatekeeper-note install-gatekeeper-note">
+                  <div className="ea-gatekeeper-head">
+                    <ShieldAlert size={14} strokeWidth={2.2} />
+                    <strong>{current.gatekeeperNote.title}</strong>
+                  </div>
+                  <p>{current.gatekeeperNote.steps}</p>
+                  <div className="ea-gatekeeper-fix">
+                    <code className="mono">{current.gatekeeperNote.fixCommand}</code>
+                    <button
+                      type="button"
+                      className="btn-ghost ea-copy-small"
+                      onClick={() =>
+                        handleCopy('gatekeeper', current.gatekeeperNote!.fixCommand, 'xattr command')
+                      }
+                    >
+                      {copiedKey === 'gatekeeper' ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedKey === 'gatekeeper' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {current.commandLabel && <p className="install-cmd-label">{current.commandLabel}</p>}
               <div className="install-box">
                 <code className="install-code">{current.command}</code>
-                <button type="button" className="btn-dark" onClick={handleCopy}>
-                  {copied ? <Check size={15} /> : <Copy size={15} />}
-                  {copied ? 'Copied' : current.cta}
+                <button
+                  type="button"
+                  className="btn-dark"
+                  onClick={() => handleCopy('cmd', current.command, `${current.label} command`)}
+                >
+                  {copiedKey === 'cmd' ? <Check size={15} /> : <Copy size={15} />}
+                  {copiedKey === 'cmd' ? 'Copied' : current.cta}
                 </button>
               </div>
 
