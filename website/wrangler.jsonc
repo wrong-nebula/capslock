@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "capslock-web",
+  "compatibility_date": "2026-12-25",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    {
+      "pattern": "capslock.run",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.capslock.run",
+      "custom_domain": true
+    }
+  ]
+}

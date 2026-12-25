@@ -1,0 +1,106 @@
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { GripVertical } from 'lucide-react';
+
+export function HudComparisonSlider() {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const activePointerId = useRef<number | null>(null);
+  const [percent, setPercent] = useState(50);
+
+  const updateFromClientX = (clientX: number) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const raw = ((clientX - rect.left) / rect.width) * 100;
+    setPercent(Math.min(92, Math.max(8, raw)));
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (activePointerId.current !== null) return; // Multi-touch guard (Emil §Gestures)
+    activePointerId.current = e.pointerId;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    updateFromClientX(e.clientX);
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (activePointerId.current !== e.pointerId) return;
+    updateFromClientX(e.clientX);
+  };
+
+  const onPointerUpOrCancel = (e: PointerEvent<HTMLDivElement>) => {
+    if (activePointerId.current !== e.pointerId) return;
+    activePointerId.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setPercent((p) => Math.max(8, p - 5));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setPercent((p) => Math.min(92, p + 5));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setPercent(8);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setPercent(92);
+    }
+  };
+
+  return (
+    <div
+      ref={stageRef}
+      className="compare-stage"
+      role="slider"
+      tabIndex={0}
+      aria-label="Compare 100% Full HUD vs 65% Vibrant Ghost HUD"
+      aria-valuemin={8}
+      aria-valuemax={92}
+      aria-valuenow={Math.round(percent)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUpOrCancel}
+      onPointerCancel={onPointerUpOrCancel}
+      onKeyDown={onKeyDown}
+    >
+      {/* Right / base layer: 65% Vibrant Ghost HUD */}
+      <div className="compare-layer">
+        <img src="/images/ue5-neonalley.jpg" alt="" className="compare-bg" width={1280} height={720} />
+        <img
+          src="/images/hud-65.png"
+          alt="CAPSLOCK floating HUD at 65% ghost vibrancy over Unreal Engine 5"
+          className="compare-hud-img"
+          width={584}
+          height={520}
+        />
+      </div>
+
+      {/* Left / clipped layer: 100% Full HUD (hardware-accelerated clip-path) */}
+      <div
+        className="compare-layer"
+        style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}
+        aria-hidden="true"
+      >
+        <img src="/images/ue5-neonalley.jpg" alt="" className="compare-bg" width={1280} height={720} />
+        <img
+          src="/images/hud-100.png"
+          alt=""
+          className="compare-hud-img"
+          width={584}
+          height={520}
+        />
+      </div>
+
+      <span className="compare-tag compare-tag-left">100% FULL</span>
+      <span className="compare-tag compare-tag-right">65% GHOST</span>
+
+      <div className="compare-divider" style={{ left: `${percent}%` }}>
+        <div className="compare-knob" aria-hidden="true">
+          <GripVertical size={15} strokeWidth={2.2} />
+        </div>
+      </div>
+    </div>
+  );
+}

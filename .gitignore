@@ -13,6 +13,7 @@ target/
 node_modules/
 .wrangler/
 party-relay/dist/
+website/dist/
 
 # Test & local state artifacts
 tear-tests/.tear-failures/
