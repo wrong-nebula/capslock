@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { LockOpen, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import type { EarlyAccessPass } from './EarlyAccessModal';
+import { EarlyAccessButton } from './EarlyAccessButton';
 
 interface NavbarProps {
   onSelectMode: (id: 'play' | 'squad' | 'ship') => void;
@@ -85,16 +86,7 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: Nav
           </nav>
 
           <div className="nav-actions">
-            <button type="button" className="btn-dark" onClick={onOpenEarlyAccess}>
-              {earlyAccessPass ? (
-                <>
-                  <LockOpen size={14} />
-                  <span>Unlocked {earlyAccessPass.passNumber}</span>
-                </>
-              ) : (
-                'Get Early Access'
-              )}
-            </button>
+            <EarlyAccessButton onClick={onOpenEarlyAccess} earlyAccessPass={earlyAccessPass} />
             <button
               type="button"
               className="mobile-menu-btn"
@@ -148,17 +140,16 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: Nav
           <a href="#protocol" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
             capslock/0.1 Protocol
           </a>
-          <button
-            type="button"
-            className="btn-dark"
-            style={{ marginTop: 12, width: '100%' }}
-            onClick={() => {
-              setDrawerOpen(false);
-              onOpenEarlyAccess();
-            }}
-          >
-            {earlyAccessPass ? `Download (${earlyAccessPass.passNumber})` : 'Get Early Access'}
-          </button>
+          <div style={{ marginTop: 12 }}>
+            <EarlyAccessButton
+              onClick={() => {
+                setDrawerOpen(false);
+                onOpenEarlyAccess();
+              }}
+              earlyAccessPass={earlyAccessPass}
+              fullWidth
+            />
+          </div>
         </div>
       </div>
     </>

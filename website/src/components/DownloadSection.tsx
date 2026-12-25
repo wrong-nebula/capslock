@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowUp, Check, Copy, KeyRound, LockOpen, Share2 } from 'lucide-react';
+import { ArrowUp, Check, Copy, KeyRound, LockOpen } from 'lucide-react';
 import { INSTALL_TARGETS } from '../data/capslockData';
 import type { EarlyAccessPass } from './EarlyAccessModal';
+import { EarlyAccessButton } from './EarlyAccessButton';
 
 interface DownloadSectionProps {
   onNotify: (msg: string) => void;
@@ -82,10 +83,7 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess }
                 Share a quick post on X to unlock the native macOS, Windows, and Linux downloads right now, plus 3 invite links for your squad.
               </p>
               <div className="ea-gate-actions">
-                <button type="button" className="btn-dark" onClick={onOpenEarlyAccess}>
-                  <Share2 size={15} />
-                  <span>Share on X to unlock</span>
-                </button>
+                <EarlyAccessButton onClick={onOpenEarlyAccess} label="Share on X to unlock" />
                 <button type="button" className="btn-ghost" onClick={onOpenEarlyAccess}>
                   <KeyRound size={15} />
                   <span>Use a friend&apos;s invite</span>

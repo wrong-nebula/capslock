@@ -2414,3 +2414,139 @@ img {
   padding: 0 10px;
   font-size: 0.76rem;
 }
+
+
+/* ── Emil Kowalski Clip-Path Dual-Layer Terminal-Green Early Access CTA ──── */
+.btn-early-access {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: #14161a;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.24),
+    0 6px 16px rgba(15, 17, 21, 0.14);
+  transition:
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.btn-early-access[data-full='true'] {
+  width: 100%;
+}
+
+.btn-ea-layer {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  width: 100%;
+  padding: 0 18px;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.btn-ea-base {
+  color: #f4f6f8;
+}
+
+.btn-ea-green {
+  background: linear-gradient(135deg, #22c55e 0%, #4ade80 100%);
+  color: #052010;
+  clip-path: inset(0 100% 0 0 round 999px);
+  transition: clip-path 240ms cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: clip-path;
+}
+
+.btn-ea-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.85);
+  flex-shrink: 0;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.btn-ea-dot-ink {
+  background: #052010;
+  box-shadow: none;
+}
+
+.btn-ea-arrow {
+  flex-shrink: 0;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Gate hover effects behind hover-capable pointer devices (emil-design-eng) */
+@media (hover: hover) and (pointer: fine) {
+  .btn-early-access:hover {
+    border-color: rgba(74, 222, 128, 0.72);
+    box-shadow:
+      0 2px 0 rgba(5, 32, 16, 0.34),
+      0 10px 24px rgba(34, 197, 94, 0.34);
+  }
+
+  .btn-early-access:hover .btn-ea-green {
+    clip-path: inset(0 0 0 0 round 999px);
+  }
+
+  .btn-early-access:hover .btn-ea-arrow {
+    transform: translateX(3px);
+  }
+
+  .btn-early-access:hover .btn-ea-dot {
+    transform: scale(1.18);
+  }
+}
+
+/* Tactile :active press feedback (emil-design-eng: scale 0.96, snappy 120ms) */
+.btn-early-access:active {
+  transform: translateY(1px) scale(0.96);
+  border-color: #4ade80;
+  box-shadow:
+    0 0 0 rgba(5, 32, 16, 0.2),
+    0 4px 12px rgba(34, 197, 94, 0.28);
+  transition-duration: 110ms;
+}
+
+.btn-early-access:active .btn-ea-green {
+  clip-path: inset(0 0 0 0 round 999px);
+  transition-duration: 110ms;
+}
+
+.btn-early-access:focus-visible {
+  outline: 2px solid #22c55e;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-ea-green {
+    clip-path: none;
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+
+  .btn-early-access:hover .btn-ea-green,
+  .btn-early-access:active .btn-ea-green {
+    opacity: 1;
+  }
+
+  .btn-early-access:hover .btn-ea-arrow,
+  .btn-early-access:active {
+    transform: none;
+  }
+}

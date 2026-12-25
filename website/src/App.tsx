@@ -14,6 +14,7 @@ import { ThemeHUDConfigurator } from './components/ThemeHUDConfigurator';
 import { TechnicalBento } from './components/TechnicalBento';
 import { DownloadSection } from './components/DownloadSection';
 import { EarlyAccessModal, type EarlyAccessPass } from './components/EarlyAccessModal';
+import { EarlyAccessButton } from './components/EarlyAccessButton';
 
 const PASS_STORAGE_KEY = 'capslock.earlyAccessPass.v1';
 
@@ -241,9 +242,10 @@ export function App() {
                 <p className="section-lead">
                   0.16 ms p50 bitmask search, pre-mapped native Swift panel, six HUD themes, and 65% ghost opacity that stays out of your way.
                 </p>
-                <button type="button" className="btn-dark" onClick={() => setEarlyAccessOpen(true)}>
-                  {earlyAccessPass ? `Download (${earlyAccessPass.passNumber})` : 'Get Early Access'}
-                </button>
+                <EarlyAccessButton
+                  onClick={() => setEarlyAccessOpen(true)}
+                  earlyAccessPass={earlyAccessPass}
+                />
               </div>
             </div>
 
