@@ -74,8 +74,6 @@ export function RulerCarousel({ id, heading, lead, ctaLabel, ctaHref, items }: R
                   <img
                     src={item.image}
                     alt={item.imageAlt ?? item.lead}
-                    width={1400}
-                    height={914}
                     loading="lazy"
                     decoding="async"
                   />

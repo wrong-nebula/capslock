@@ -294,7 +294,7 @@ export function HeroComposer({ onNotify }: HeroComposerProps) {
                   </div>
                 </div>
                 <div className="macos-window-stage">
-                  <div className="macos-window-shell">
+                  <div className="macos-window-shell hero-window-shell">
                     <img
                       src="/images/ui-play.webp"
                       alt="CAPSLOCK native SwiftUI Play overlay showing Neon Dash, NeonAlley UE5, Helldivers 2, Hades II, and Balatro"
