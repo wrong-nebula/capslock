@@ -1291,12 +1291,11 @@ export function renderGamesDirectoryHtml(
             <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
             <span>Continue with GitHub</span>
           </a>
-          <a class="clay-oauth-btn clay-oauth-dc" href="${CLAY_API_ORIGIN}/api/v1/auth/discord/login?returnTo=${encodeURIComponent(`${origin}/games`)}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.27 18.27 0 0 0-5.49 0c-.16-.39-.4-.87-.61-1.25a.08.08 0 0 0-.08-.04A19.74 19.74 0 0 0 3.67 4.37a.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.22-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42Z"/></svg>
-            <span>Continue with Discord</span>
+          <a class="clay-oauth-btn clay-oauth-dc" href="${CLAY_API_ORIGIN}/api/v1/auth/x/login?returnTo=${encodeURIComponent(`${origin}/games`)}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+            <span>Continue with X</span>
           </a>
         </div>
-        <a class="clay-sso-link" href="${CLAY_API_ORIGIN}/api/v1/auth/sso/check?returnTo=${encodeURIComponent(`${origin}/games`)}">Already signed in on clay.now? Sync session →</a>
         <div class="clay-divider">or preview by handle</div>
         <form class="clay-handle-pill" id="clay-handle-form">
           <input id="clay-handle-input" class="clay-handle-input" type="text" placeholder="@neilsonks" autocomplete="off" aria-label="Clay handle" />
@@ -1613,6 +1612,9 @@ export function renderGamesDirectoryHtml(
     // --- 2. Clay.now Account Modal, Seamless clay.now Auto-SSO & Taste Shelf ---
     const CLAY_STORAGE_KEY = 'capslock.clayAccount.v1';
     const CLAY_SIGNOUT_KEY = 'capslock.claySignedOut.v1';
+    const CLAY_SSO_CHECKED_KEY = 'capslock.claySsoChecked.v1';
+    const CLAY_OPEN_AFTER_SSO_KEY = 'capslock.openClayAfterSso.v1';
+    const CLAY_SSO_CHECK_URL = '${CLAY_API_ORIGIN}/api/v1/auth/sso/check?returnTo=${encodeURIComponent(`${origin}/games`)}';
     const clayBtn = document.getElementById('clay-account-btn');
     const clayBtnLabel = document.getElementById('clay-btn-label');
     const clayBackdrop = document.getElementById('clay-modal-backdrop');
@@ -1751,10 +1753,51 @@ export function renderGamesDirectoryHtml(
       }
     }
 
+    let ssoProbeInFlight = false;
+    async function trySilentClaySso() {
+      if (ssoProbeInFlight || readClaySession()) return false;
+      try { if (sessionStorage.getItem(CLAY_SIGNOUT_KEY) === '1') return false; } catch {}
+      ssoProbeInFlight = true;
+      try {
+        const ssoRes = await fetch('${CLAY_API_ORIGIN}/api/v1/auth/sso', {
+          credentials: 'include',
+        });
+        if (ssoRes.ok) {
+          const sso = await ssoRes.json();
+          if (sso.authenticated && sso.sessionToken && sso.user?.handle) {
+            const sess = { token: sso.sessionToken, handle: sso.user.handle };
+            writeClaySession(sess);
+            await loadClayTaste(sess, false);
+            return true;
+          }
+        }
+      } catch {
+        // Silent fallback when third-party cookies are blocked
+      } finally {
+        ssoProbeInFlight = false;
+      }
+      return false;
+    }
+
     if (clayBtn) {
-      clayBtn.addEventListener('click', () => {
+      clayBtn.addEventListener('click', async () => {
         const isOpen = clayBackdrop?.getAttribute('data-open') === '1';
-        setClayModalOpen(!isOpen);
+        if (isOpen) { setClayModalOpen(false); return; }
+        // If not signed in yet, automatically check active clay.now session before showing login
+        if (!readClaySession()) {
+          if (await trySilentClaySso()) return;
+          let checkedTopLevel = false;
+          try { checkedTopLevel = sessionStorage.getItem(CLAY_SSO_CHECKED_KEY) === '1'; } catch {}
+          if (!checkedTopLevel && navigator.cookieEnabled) {
+            try {
+              sessionStorage.setItem(CLAY_SSO_CHECKED_KEY, '1');
+              sessionStorage.setItem(CLAY_OPEN_AFTER_SSO_KEY, '1');
+            } catch {}
+            window.location.href = CLAY_SSO_CHECK_URL;
+            return;
+          }
+        }
+        setClayModalOpen(true);
       });
     }
     if (clayClose) clayClose.addEventListener('click', () => setClayModalOpen(false));
@@ -1799,14 +1842,26 @@ export function renderGamesDirectoryHtml(
       const authCode = params.get('auth_code');
       const clayHandleParam = params.get('clay');
       if (params.has('clay_sso')) {
+        const ssoState = params.get('clay_sso');
         params.delete('clay_sso');
         const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
         window.history.replaceState({}, '', clean);
+        try { sessionStorage.setItem(CLAY_SSO_CHECKED_KEY, '1'); } catch {}
+        if (ssoState === 'none') {
+          let shouldOpen = false;
+          try {
+            shouldOpen = sessionStorage.getItem(CLAY_OPEN_AFTER_SSO_KEY) === '1';
+            sessionStorage.removeItem(CLAY_OPEN_AFTER_SSO_KEY);
+          } catch {}
+          if (shouldOpen) setClayModalOpen(true);
+          return;
+        }
       }
       if (authCode) {
         params.delete('auth_code');
         const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
         window.history.replaceState({}, '', cleanUrl);
+        try { sessionStorage.removeItem(CLAY_OPEN_AFTER_SSO_KEY); } catch {}
         try {
           const exRes = await fetch('/api/v1/clay/exchange', {
             method: 'POST',
@@ -1833,27 +1888,27 @@ export function renderGamesDirectoryHtml(
         await loadClayTaste(existing, false);
         return;
       }
-      // Seamless SSO: if the user is already signed in on clay.now, sign them in silently!
-      let signedOutManually = false;
-      try { signedOutManually = sessionStorage.getItem(CLAY_SIGNOUT_KEY) === '1'; } catch {}
-      if (!signedOutManually) {
-        try {
-          const ssoRes = await fetch('${CLAY_API_ORIGIN}/api/v1/auth/sso', {
-            credentials: 'include',
-          });
-          if (ssoRes.ok) {
-            const sso = await ssoRes.json();
-            if (sso.authenticated && sso.sessionToken && sso.user?.handle) {
-              const sess = { token: sso.sessionToken, handle: sso.user.handle };
-              writeClaySession(sess);
-              await loadClayTaste(sess, false);
-            }
-          }
-        } catch {
-          // silent fallback when third-party cookies are blocked or Clay API is offline
-        }
+      // 1. Silent automatic SSO (instant, zero reload on Chrome/Arc/Edge/Brave)
+      if (await trySilentClaySso()) return;
+      // 2. If arriving directly from clay.now (even on Safari ITP), auto-sync once
+      let signedOut = false;
+      let checked = false;
+      try {
+        signedOut = sessionStorage.getItem(CLAY_SIGNOUT_KEY) === '1';
+        checked = sessionStorage.getItem(CLAY_SSO_CHECKED_KEY) === '1';
+      } catch {}
+      const fromClay = /clay\.now|clay\.wrong\.systems/i.test(document.referrer || '');
+      if (fromClay && !signedOut && !checked && navigator.cookieEnabled) {
+        try { sessionStorage.setItem(CLAY_SSO_CHECKED_KEY, '1'); } catch {}
+        window.location.href = CLAY_SSO_CHECK_URL;
       }
     })();
+
+    // Auto-sync immediately when returning from a clay.now tab where you just signed in
+    window.addEventListener('focus', () => { trySilentClaySso(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) trySilentClaySso();
+    });
 
     // --- 3. Add a game panel ---
     const toggleBtn = document.getElementById('toggle-submit');

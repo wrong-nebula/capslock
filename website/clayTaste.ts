@@ -8,7 +8,7 @@ import {
   type EmbeddingsEnv,
 } from './embeddings';
 
-export const CLAY_API_ORIGIN = 'https://clay.wrong.systems';
+export const CLAY_API_ORIGIN = 'https://clay.now';
 const TASTE_CACHE_TTL_MS = 15 * 60 * 1000;
 
 export interface ClayUserIdentity {
