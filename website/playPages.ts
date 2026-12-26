@@ -1689,7 +1689,7 @@ export function renderGamesDirectoryHtml(
           const preset = presetForRec(rec);
           const seed = seedForSlug(rec.slug || rec.title);
           const img = rec.thumbnailUrl
-            ? '<img src="' + escapeInline(rec.thumbnailUrl) + '" alt="" loading="lazy" onload="this.parentElement&&this.parentElement.setAttribute(\'data-has-photo\',\'1\')" onerror="this.remove()" />'
+            ? '<img src="' + escapeInline(rec.thumbnailUrl) + '" alt="" loading="lazy" onload="this.parentElement&&(this.parentElement.dataset.hasPhoto=1)" onerror="this.remove()" />'
             : '';
           return (
             '<a class="taste-card" href="' + escapeInline(rec.playPageUrl) + '">' +
