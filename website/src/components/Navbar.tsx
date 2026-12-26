@@ -70,7 +70,7 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: Nav
                   fontWeight: 700,
                 }}
               >
-                118
+                119
               </span>
             </a>
             <button
@@ -146,7 +146,7 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: Nav
           </div>
 
           <a href="/games" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
-            Games Directory (118)
+            Games Directory (119)
           </a>
           <button type="button" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => jumpMode('play')}>
             Play

@@ -778,14 +778,10 @@ export function renderGamesDirectoryHtml(
             <h3 class="card-title">${escapeHtml(g.title)}</h3>
             <p class="card-tagline">${escapeHtml(g.tagline)}</p>
           </div>
-        </a>
-        <div class="card-foot">
-          <span class="card-author">@${escapeHtml(g.authorHandle)}</span>
-          <div class="card-foot-links">
-            <a href="${escapeHtml(g.playPageUrl)}" class="text-link text-link-primary">Play</a>
-            <a href="${escapeHtml(g.remixUrl)}" class="text-link" target="_blank" rel="noopener">Remix</a>
+          <div class="card-foot">
+            <span class="card-author">@${escapeHtml(g.authorHandle)}</span>
           </div>
-        </div>
+        </a>
       </article>`;
     })
     .join('');
@@ -828,7 +824,6 @@ export function renderGamesDirectoryHtml(
     }
     .brand-led {
       width: 8px; height: 8px; border-radius: 999px; background: var(--accent);
-      box-shadow: 0 0 10px rgba(74, 222, 128, 0.65);
     }
     .nav-links { display: flex; align-items: center; gap: 14px; font-size: 0.85rem; font-weight: 600; flex-wrap: wrap; }
     .nav-links a { color: var(--ink-secondary); text-decoration: none; transition: color 150ms ease; }
@@ -882,43 +877,31 @@ export function renderGamesDirectoryHtml(
     }
     .clay-backdrop[data-open="1"] .clay-modal { transform: translateY(0) scale(1); opacity: 1; }
     .clay-modal-top {
-      display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
-    }
-    .clay-pair-mark {
-      display: inline-flex; align-items: center; gap: 8px;
-      height: 30px; padding: 0 10px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09);
-      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; color: var(--ink-secondary);
-    }
-    .clay-pair-x { color: var(--ink-muted); }
-    .clay-orb {
-      width: 8px; height: 8px; border-radius: 999px;
-      background: linear-gradient(135deg, #fde68a, #f97316);
-      box-shadow: 0 0 8px rgba(249, 115, 22, 0.55);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px;
     }
     .clay-x-btn {
       width: 30px; height: 30px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.10);
       background: rgba(255, 255, 255, 0.04); color: var(--ink-secondary); cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center;
+      display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
       transition: background-color 140ms ease, color 140ms ease, transform 120ms var(--ease-out);
     }
     .clay-x-btn:active { transform: scale(0.93); }
     .clay-x-btn:hover { background: rgba(255, 255, 255, 0.10); color: var(--ink); }
-    .clay-panel-title { margin: 0 0 6px; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.024em; }
+    .clay-panel-title { margin: 0; font-size: 1.18rem; font-weight: 700; letter-spacing: -0.024em; }
     .clay-panel-sub { margin: 0 0 18px; font-size: 0.85rem; color: var(--ink-secondary); line-height: 1.5; }
     .clay-oauth-stack { display: flex; flex-direction: column; gap: 9px; }
     .clay-oauth-btn {
       width: 100%; height: 44px; border-radius: 12px; padding: 0 16px; text-decoration: none;
       display: inline-flex; align-items: center; justify-content: center; gap: 10px;
       font-size: 0.88rem; font-weight: 700; font-family: inherit; cursor: pointer;
-      transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease;
+      transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
     }
     .clay-oauth-btn:active { transform: scale(0.98); }
     .clay-oauth-gh {
       background: #f4f6f8; color: #090b0e; border: 1px solid rgba(255, 255, 255, 0.9);
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     }
-    .clay-oauth-gh:hover { background: #ffffff; box-shadow: 0 6px 20px rgba(74, 222, 128, 0.18); }
+    .clay-oauth-gh:hover { background: #ffffff; }
     .clay-oauth-dc {
       background: rgba(255, 255, 255, 0.06); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.13);
     }
@@ -1000,10 +983,19 @@ export function renderGamesDirectoryHtml(
     .taste-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
     .taste-card-title { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .taste-match {
-      font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600;
-      color: var(--accent); background: var(--accent-fill); border: 1px solid var(--accent-border);
-      padding: 2px 7px; border-radius: 999px; flex: 0 0 auto;
+      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
+      color: var(--ink-muted); flex: 0 0 auto;
     }
+    .taste-icon-btn {
+      width: 32px; height: 32px; padding: 0; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .source-select {
+      height: 36px; padding: 0 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink-secondary);
+      font-family: var(--font-sans); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .source-select:focus { outline: none; border-color: var(--accent-border); color: var(--ink); }
     .taste-reason { margin: 0; font-size: 0.78rem; color: var(--ink-secondary); line-height: 1.42; }
 
     .hero { padding: 36px 0 18px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
@@ -1025,7 +1017,7 @@ export function renderGamesDirectoryHtml(
     }
 
     .hub-rail {
-      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px;
+      display: flex; flex-wrap: wrap; gap: 6px;
     }
     .hub-pill {
       height: 30px; padding: 0 12px; border-radius: 999px; text-decoration: none;
@@ -1260,8 +1252,6 @@ export function renderGamesDirectoryHtml(
       </a>
       <nav class="nav-links" aria-label="CAPSLOCK Play navigation">
         <a href="/">Overview</a>
-        <a href="/games">Games</a>
-        <a href="https://clay.now" target="_blank" rel="noopener">Clay.now</a>
         <button type="button" class="clay-btn" id="clay-account-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="clay-auth-modal">
           <span class="clay-dot" aria-hidden="true"></span>
           <span id="clay-btn-label">Sign in with Clay</span>
@@ -1273,18 +1263,11 @@ export function renderGamesDirectoryHtml(
     <div class="clay-backdrop" id="clay-modal-backdrop" data-open="0" aria-hidden="true">
       <div class="clay-modal" id="clay-auth-modal" role="dialog" aria-modal="true" aria-labelledby="clay-modal-title">
         <div class="clay-modal-top">
-          <span class="clay-pair-mark">
-            <span class="brand-led" aria-hidden="true"></span>
-            <span>CAPSLOCK</span>
-            <span class="clay-pair-x">×</span>
-            <span class="clay-orb" aria-hidden="true"></span>
-            <span>Clay</span>
-          </span>
+          <h2 class="clay-panel-title" id="clay-modal-title">Continue with Clay</h2>
           <button type="button" class="clay-x-btn" id="clay-panel-close" aria-label="Close sign in">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
-        <h2 class="clay-panel-title" id="clay-modal-title">Continue with Clay</h2>
         <p class="clay-panel-sub">Sync your Clay.now worlds and shaders to rank what to play next.</p>
         <div class="clay-oauth-stack">
           <a class="clay-oauth-btn clay-oauth-gh" href="${CLAY_API_ORIGIN}/api/v1/auth/github/login?returnTo=${encodeURIComponent(`${origin}/games`)}">
@@ -1312,8 +1295,9 @@ export function renderGamesDirectoryHtml(
           <p class="taste-summary" id="taste-summary"></p>
         </div>
         <div class="taste-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="taste-refresh-btn">Refresh picks</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="taste-switch-btn">Switch account</button>
+          <button type="button" class="btn btn-ghost btn-sm taste-icon-btn" id="taste-refresh-btn" aria-label="Refresh picks" title="Refresh picks">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          </button>
           <button type="button" class="btn btn-ghost btn-sm" id="taste-signout-btn">Sign out</button>
         </div>
       </div>
@@ -1329,27 +1313,24 @@ export function renderGamesDirectoryHtml(
       </div>
     </section>
 
-    ${categoryNavHtml}
-
-    ${featuredHtml}
-
     <div class="controls-row">
-      <div class="filters" role="group" aria-label="Filter games">
-        <button type="button" class="chip" data-filter="all" data-active="1">All (${games.length})</button>
-        ${itchCount > 0 ? `<button type="button" class="chip" data-filter="itch" data-active="0">itch.io (${itchCount})</button>` : ''}
-        ${webCount > 0 ? `<button type="button" class="chip" data-filter="web" data-active="0">Web (${webCount})</button>` : ''}
-        ${clayCount > 0 ? `<button type="button" class="chip" data-filter="clay" data-active="0">Clay (${clayCount})</button>` : ''}
-        ${liveCount > 0 ? `<button type="button" class="chip" data-filter="live" data-active="0">Live sliders (${liveCount})</button>` : ''}
-        ${hostedCount > 0 ? `<button type="button" class="chip" data-filter="bundle" data-active="0">Hosted (${hostedCount})</button>` : ''}
-      </div>
+      ${categoryNavHtml}
       <div class="controls-right">
+        <select id="source-filter" class="source-select" aria-label="Filter by source">
+          <option value="all">All sources (${games.length})</option>
+          ${itchCount > 0 ? `<option value="itch">itch.io (${itchCount})</option>` : ''}
+          ${webCount > 0 ? `<option value="web">Web (${webCount})</option>` : ''}
+          ${clayCount > 0 ? `<option value="clay">Clay (${clayCount})</option>` : ''}
+          ${liveCount > 0 ? `<option value="live">Live sliders (${liveCount})</option>` : ''}
+          ${hostedCount > 0 ? `<option value="bundle">Hosted (${hostedCount})</option>` : ''}
+        </select>
         <label class="search-box" aria-label="Search games semantically or by title">
           <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="game-search" class="search-input" type="search" value="${escapeHtml(initialQuery)}" placeholder="Try &quot;relaxing driving&quot; or &quot;falling sand&quot;..." autocomplete="off" />
+          <input id="game-search" class="search-input" type="search" value="${escapeHtml(initialQuery)}" placeholder="Search ${games.length} games..." autocomplete="off" />
           <span class="search-kbd" aria-hidden="true">/</span>
         </label>
         <button type="button" class="submit-toggle" id="toggle-submit" aria-expanded="false" aria-controls="submit-panel">
-          <span>+ Add a game</span>
+          <span>+ Add</span>
         </button>
       </div>
     </div>
@@ -1374,6 +1355,8 @@ export function renderGamesDirectoryHtml(
       <p class="submit-help">Free, instant listing. Reads OpenGraph art, computes semantic search vectors automatically, and upgrades to Live Sliders if capslock.json is present.</p>
       <p class="submit-status" id="publish-msg" role="status" aria-live="polite"></p>
     </form>
+
+    ${featuredHtml}
 
     <section class="grid" id="games-grid">
       ${cardsHtml}
@@ -1400,7 +1383,7 @@ export function renderGamesDirectoryHtml(
     ${LIVE_PREVIEW_ENGINE_JS}
 
     // --- 1. Ultra-Fast Foundry Bitmask Local Search + Semantic Edge Fusion ---
-    const chips = Array.from(document.querySelectorAll('.chip'));
+    const sourceFilter = document.getElementById('source-filter');
     const grid = document.getElementById('games-grid');
     const cards = Array.from(document.querySelectorAll('.card'));
     const spotlight = document.querySelector('.spotlight');
@@ -1457,7 +1440,7 @@ export function renderGamesDirectoryHtml(
       const t0 = performance.now();
       activeFilter = filter;
       const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
-      chips.forEach((c) => c.setAttribute('data-active', c.getAttribute('data-filter') === filter ? '1' : '0'));
+      if (sourceFilter && sourceFilter.value !== filter) sourceFilter.value = filter;
 
       if (!useSemantic) semanticHitsMap.clear();
       const [qLo, qHi] = asciiMask(q);
@@ -1574,9 +1557,9 @@ export function renderGamesDirectoryHtml(
       }
     }
 
-    chips.forEach((btn) => {
-      btn.addEventListener('click', () => applyFilterAndRank(btn.getAttribute('data-filter') || 'all', semanticHitsMap.size > 0));
-    });
+    if (sourceFilter) {
+      sourceFilter.addEventListener('change', () => applyFilterAndRank(sourceFilter.value || 'all', semanticHitsMap.size > 0));
+    }
 
     if (searchInput) {
       searchInput.addEventListener('input', () => {
@@ -1684,7 +1667,7 @@ export function renderGamesDirectoryHtml(
       tasteTitle.textContent = 'Next games for @' + data.profile.handle + ' · from your Clay taste';
       tasteSummary.textContent = data.tasteSummary;
       tasteAxes.innerHTML = (data.tasteAxes || [])
-        .map((a) => '<span class="tag tag-accent">' + escapeInline(a) + '</span>')
+        .map((a) => '<span class="tag">' + escapeInline(a) + '</span>')
         .join('');
       tasteGrid.innerHTML = (data.recommendations || [])
         .map((rec) => {
@@ -2057,21 +2040,32 @@ export function renderPlayPageHtml(
     ],
   };
 
-  const ghostRowsHtml =
+  const ghostSectionHtml =
     ghosts.length > 0
-      ? ghosts
-          .slice(0, 5)
-          .map(
-            (g, i) => `
-        <div class="ghost-row tabular">
-          <span class="rank">#${i + 1}</span>
-          <span class="player">@${escapeHtml(g.player_handle)}</span>
-          <span class="score">${g.score.toLocaleString()} pts</span>
-          <span class="time">${(g.elapsed_ms / 1000).toFixed(2)}s</span>
+      ? `
+        <div class="ghost-box">
+          <div class="ghost-head tabular">
+            <span>Today’s ghosts</span>
+            <span>Seed ${escapeHtml(today)}</span>
+          </div>
+          ${ghosts
+            .slice(0, 5)
+            .map(
+              (g, i) => `
+          <div class="ghost-row tabular">
+            <span class="rank">#${i + 1}</span>
+            <span class="player">@${escapeHtml(g.player_handle)}</span>
+            <span class="score">${g.score.toLocaleString()} pts</span>
+            <span class="time">${(g.elapsed_ms / 1000).toFixed(2)}s</span>
+          </div>`
+            )
+            .join('')}
         </div>`
-          )
-          .join('')
-      : `<p class="ghost-empty">No runs posted yet today. Launch a seeded run in CAPSLOCK to set the first time.</p>`;
+      : `
+        <div class="ghost-line tabular">
+          <span>Daily seed ${escapeHtml(today)} · No ghosts yet</span>
+          <a href="/#download">Get CAPSLOCK →</a>
+        </div>`;
 
   const secondaryLabel = 'Play in browser';
   const canInlineEmbed = game.sourceKind === 'bundle';
@@ -2087,21 +2081,18 @@ export function renderPlayPageHtml(
       <div class="related-grid">
         ${relatedGames
           .map(
-            (r, idx) => `
-          <a class="related-card" style="--stagger:${idx}" href="${escapeHtml(r.game.playPageUrl)}">
+            (r) => `
+          <a class="related-card" href="${escapeHtml(r.game.playPageUrl)}">
             <div class="related-thumb">
               <canvas class="live-preview-canvas" width="128" height="96" data-preset="${classifyPreviewPreset(r.game)}" data-seed="${hashSlug(r.game.slug)}" aria-hidden="true"></canvas>
               ${
                 r.game.thumbnailUrl
-                  ? `<img src="${escapeHtml(r.game.thumbnailUrl)}" alt="${escapeHtml(r.game.title)}" loading="lazy" decoding="async" onload="this.parentElement&&this.parentElement.setAttribute('data-has-photo','1')" onerror="this.remove()" />`
+                  ? `<img src="${escapeHtml(r.game.thumbnailUrl)}" alt="${escapeHtml(r.game.title)}" loading="lazy" decoding="async" onload="this.parentElement&&(this.parentElement.dataset.hasPhoto=1)" onerror="this.remove()" />`
                   : ''
               }
             </div>
             <div class="related-body">
-              <div class="related-top">
-                <span class="related-title">${escapeHtml(r.game.title)}</span>
-                <span class="related-pct tabular">${r.matchPct}%</span>
-              </div>
+              <span class="related-title">${escapeHtml(r.game.title)}</span>
               <span class="related-reason">${escapeHtml(r.reason)}</span>
             </div>
           </a>`
@@ -2189,12 +2180,8 @@ export function renderPlayPageHtml(
     }
 
     @keyframes modalEnter {
-      from { opacity: 0; transform: translateY(12px) scale(0.978); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.84); }
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .modal-wrap {
@@ -2205,31 +2192,17 @@ export function renderPlayPageHtml(
     }
     .modal-card {
       position: relative;
-      border-radius: 22px;
+      border-radius: 20px;
       overflow: hidden;
-      background: rgba(15, 18, 23, 0.82);
-      backdrop-filter: blur(28px) saturate(165%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(15, 18, 23, 0.84);
+      backdrop-filter: blur(26px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow:
-        0 34px 96px rgba(0, 0, 0, 0.60),
-        0 10px 28px rgba(0, 0, 0, 0.36),
-        inset 0 1px 0 rgba(255, 255, 255, 0.16);
-      animation: modalEnter 320ms var(--ease-out) both;
-      --mx: 50%;
-      --my: 0%;
+        0 28px 80px rgba(0, 0, 0, 0.56),
+        0 8px 24px rgba(0, 0, 0, 0.34);
+      animation: modalEnter 160ms var(--ease-out) both;
     }
-    .modal-card::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: 3;
-      pointer-events: none;
-      opacity: 0;
-      background: radial-gradient(460px circle at var(--mx) var(--my), rgba(74, 222, 128, 0.11), transparent 62%);
-      transition: opacity 260ms ease;
-    }
-    .modal-card[data-glare="1"]::before { opacity: 1; }
-    .modal-card:hover .cover-media { transform: scale(1.022); }
+    .modal-card:hover .cover-media { transform: scale(1.018); }
 
     .top-crumb {
       position: absolute;
@@ -2299,16 +2272,17 @@ export function renderPlayPageHtml(
       background: #090b0e;
     }
 
-    .body { padding: 20px 26px 24px; }
-    .badges { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
-    .badge {
-      display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px;
-      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
-      background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.10);
-      color: var(--ink-secondary);
+    .body { padding: 20px 26px 22px; }
+    .meta-line {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px;
+      font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-muted);
     }
+    .meta-line a { color: var(--ink-secondary); text-decoration: none; transition: color 140ms ease; }
+    .meta-line a:hover { color: var(--ink); }
     .badge-live {
-      background: var(--accent-fill); border-color: var(--accent-border); color: var(--accent);
+      display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
+      background: var(--accent-fill); border: 1px solid var(--accent-border); color: var(--accent);
     }
 
     h1 {
@@ -2320,17 +2294,11 @@ export function renderPlayPageHtml(
       text-wrap: balance;
     }
     .tagline {
-      margin: 0 0 22px;
+      margin: 0 0 20px;
       font-size: 0.94rem;
       line-height: 1.55;
       color: var(--ink-secondary);
       max-width: 58ch;
-    }
-
-    .live-dot {
-      width: 6px; height: 6px; border-radius: 999px; background: var(--accent); margin-right: 6px;
-      box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
-      animation: pulseDot 2.2s ease-in-out infinite;
     }
 
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -2338,14 +2306,14 @@ export function renderPlayPageHtml(
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       height: 42px; padding: 0 16px; border-radius: 999px; text-decoration: none;
       font-weight: 700; font-size: 0.85rem; cursor: pointer; font-family: inherit; white-space: nowrap;
-      transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease, color 150ms ease;
+      transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
     }
     .btn:active { transform: scale(0.97); }
     .btn-primary {
       background: var(--accent); color: var(--accent-ink); border: 0; padding: 0 18px;
-      box-shadow: 0 6px 20px rgba(74, 222, 128, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
     }
-    .btn-primary svg { transition: transform 180ms var(--ease-out); }
+    .btn-primary svg { transition: transform 160ms var(--ease-out); }
     .btn-secondary { background: rgba(255, 255, 255, 0.10); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.16); }
     .btn-subtle { background: rgba(255, 255, 255, 0.045); color: var(--ink-secondary); border: 1px solid rgba(255, 255, 255, 0.11); padding: 0 14px; }
     .btn-copy[data-copied="1"] {
@@ -2360,14 +2328,14 @@ export function renderPlayPageHtml(
     .btn-copy[data-copied="1"] .ic-copy { opacity: 0; transform: scale(0.6); }
     .btn-copy[data-copied="1"] .ic-check { opacity: 1; transform: scale(1); }
     @media (hover: hover) and (pointer: fine) {
-      .btn-primary:hover { background: #60e893; box-shadow: 0 8px 26px rgba(74, 222, 128, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+      .btn-primary:hover { background: #60e893; }
       .btn-primary:hover svg { transform: translateX(2px); }
       .btn-secondary:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.25); }
       .btn-subtle:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08); }
     }
 
     .ghost-box {
-      margin-top: 22px; padding: 14px 16px; border-radius: 14px;
+      margin-top: 20px; padding: 14px 16px; border-radius: 14px;
       background: rgba(9, 11, 14, 0.52); border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .ghost-head {
@@ -2382,51 +2350,35 @@ export function renderPlayPageHtml(
     .ghost-row .rank { color: var(--accent); font-weight: 700; }
     .ghost-row .score { color: var(--ink); font-weight: 700; }
     .ghost-row .time { color: var(--ink-secondary); }
-    .ghost-empty { margin: 0; font-size: 0.84rem; line-height: 1.5; color: var(--ink-secondary); }
-
-    .foot {
-      margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.07);
+    .ghost-line {
+      margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08);
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
-      font-size: 0.78rem; color: var(--ink-muted);
+      font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-muted);
     }
-    .foot a { color: var(--ink-secondary); text-decoration: none; font-weight: 600; }
-    @media (hover: hover) and (pointer: fine) {
-      .foot a:hover { color: var(--ink); }
-    }
-
-    .badge-link { text-decoration: none; transition: border-color 140ms ease, color 140ms ease; }
-    .badge-link:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.25); }
-
-    .geo-summary {
-      margin-top: 16px; padding: 12px 14px; border-radius: 12px;
-      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07);
-      font-size: 0.8rem; line-height: 1.5; color: var(--ink-secondary);
-    }
-    .geo-summary strong { color: var(--ink); }
+    .ghost-line a { color: var(--ink-secondary); text-decoration: none; font-family: var(--font-sans); font-weight: 600; }
+    .ghost-line a:hover { color: var(--ink); }
 
     .related-panel {
-      margin-top: 16px; padding: 18px 20px; border-radius: 18px;
+      margin-top: 14px; padding: 16px 18px; border-radius: 18px;
       background: rgba(15, 18, 23, 0.78);
       backdrop-filter: blur(22px) saturate(155%);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      animation: modalEnter 360ms var(--ease-out) 60ms both;
+      border: 1px solid rgba(255, 255, 255, 0.12);
     }
     .related-head {
       display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;
     }
-    .related-head h2 { margin: 0; font-size: 0.96rem; font-weight: 700; letter-spacing: -0.015em; }
+    .related-head h2 { margin: 0; font-size: 0.94rem; font-weight: 700; letter-spacing: -0.015em; }
     .related-head a { color: var(--accent); text-decoration: none; font-size: 0.8rem; font-weight: 600; }
     .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .related-card {
       display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 12px;
       background: rgba(9, 11, 14, 0.56); border: 1px solid rgba(255, 255, 255, 0.08);
       text-decoration: none; color: inherit;
-      transition: border-color 150ms ease, transform 180ms var(--ease-out), background-color 150ms ease;
-      animation: modalEnter 300ms var(--ease-out) calc(90ms + var(--stagger, 0) * 35ms) both;
+      transition: border-color 150ms ease, transform 150ms var(--ease-out), background-color 150ms ease;
     }
     .related-card:active { transform: scale(0.985); }
     @media (hover: hover) and (pointer: fine) {
-      .related-card:hover { border-color: rgba(74, 222, 128, 0.42); background: rgba(14, 20, 18, 0.76); transform: translateY(-2px); }
+      .related-card:hover { border-color: rgba(255, 255, 255, 0.24); background: rgba(20, 24, 30, 0.80); transform: translateY(-1px); }
     }
     .related-thumb {
       width: 64px; height: 48px; border-radius: 8px; overflow: hidden; flex: 0 0 64px;
@@ -2434,11 +2386,9 @@ export function renderPlayPageHtml(
     }
     .related-thumb canvas, .related-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .related-thumb img { z-index: 2; }
-    .related-body { min-width: 0; flex: 1; }
-    .related-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
-    .related-title { font-size: 0.84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .related-pct { font-family: var(--font-mono); font-size: 0.68rem; color: var(--accent); flex: 0 0 auto; }
-    .related-reason { display: block; font-size: 0.74rem; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .related-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .related-title { font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .related-reason { display: block; font-size: 0.76rem; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     @media (max-width: 560px) {
       .related-grid { grid-template-columns: 1fr; }
     }
@@ -2483,17 +2433,15 @@ export function renderPlayPageHtml(
       </div>
 
       <div class="body">
-        <div class="badges">
-          <span class="badge">${escapeHtml(sourceLabel(game))}</span>
+        <div class="meta-line">
+          <span>@${escapeHtml(game.authorHandle)}</span>
           ${categories
             .map(
               (c) =>
-                `<a class="badge badge-link" href="/games/${encodeURIComponent(c.slug)}">${escapeHtml(c.shortLabel)}</a>`
+                `<span aria-hidden="true">·</span><a href="/games/${encodeURIComponent(c.slug)}">${escapeHtml(c.shortLabel)}</a>`
             )
             .join('')}
-          ${game.hasLiveControls ? '<span class="badge badge-live"><span class="live-dot" aria-hidden="true"></span>Live sliders</span>' : ''}
-          ${game.hasDailySeed ? `<span class="badge tabular">${!game.hasLiveControls ? '<span class="live-dot" aria-hidden="true"></span>' : ''}Daily seed · ${escapeHtml(readableDay)}</span>` : ''}
-          <span class="badge">@${escapeHtml(game.authorHandle)}</span>
+          ${game.hasLiveControls ? '<span class="badge-live">Live sliders</span>' : ''}
         </div>
 
         <h1>${escapeHtml(game.title)}</h1>
@@ -2518,22 +2466,7 @@ export function renderPlayPageHtml(
           </button>
         </div>
 
-        <div class="ghost-box">
-          <div class="ghost-head tabular">
-            <span>Today’s ghosts</span>
-            <span>Seed ${escapeHtml(today)}</span>
-          </div>
-          ${ghostRowsHtml}
-        </div>
-
-        <div class="geo-summary">
-          <strong>Quick play:</strong> ${escapeHtml(game.title)} runs free in your browser with zero download. Press Caps Lock in the native <a href="/#download" style="color:var(--accent);text-decoration:none">CAPSLOCK overlay</a> on macOS, Windows, or Linux/Omarchy to launch full-screen with encrypted squad voice and daily ghost splits.
-        </div>
-
-        <div class="foot">
-          <span>One key for games, agents, and your friends.</span>
-          <a href="/#download">Download CAPSLOCK →</a>
-        </div>
+        ${ghostSectionHtml}
       </div>
     </article>
     ${relatedHtml}
@@ -2599,20 +2532,6 @@ export function renderPlayPageHtml(
         frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
         heroWrap.appendChild(frame);
         inlineBtn.remove();
-      });
-    }
-
-    // Subtle interactive specular sheen tracking pointer across the frosted modal
-    const modalCard = document.getElementById('play-modal-card');
-    if (modalCard && window.matchMedia && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      modalCard.addEventListener('pointermove', (e) => {
-        const rect = modalCard.getBoundingClientRect();
-        modalCard.style.setProperty('--mx', (e.clientX - rect.left).toFixed(1) + 'px');
-        modalCard.style.setProperty('--my', (e.clientY - rect.top).toFixed(1) + 'px');
-        modalCard.setAttribute('data-glare', '1');
-      }, { passive: true });
-      modalCard.addEventListener('pointerleave', () => {
-        modalCard.setAttribute('data-glare', '0');
       });
     }
 
