@@ -1,4 +1,13 @@
-import { renderGamesDirectoryHtml, renderPlayPageHtml } from './playPages';
+import { renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
+import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
+import {
+  findRelatedGames,
+  hybridSearchGames,
+  reindexGameEmbeddings,
+  upsertSingleGameEmbedding,
+  type WorkersAiLike,
+} from './embeddings';
+import { analyzeClayTasteAndRecommend, exchangeClayAuthCode } from './clayTaste';
 
 export interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike;
@@ -31,6 +40,7 @@ export interface R2BucketRWLike {
 export interface RegistryEnv {
   REGISTRY_DB?: D1DatabaseLike;
   BUILDS?: R2BucketRWLike;
+  AI?: WorkersAiLike;
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -256,7 +266,18 @@ function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
+let clayFeedCache: { origin: string; today: string; items: FeedGameItem[]; loadedAt: number } | null = null;
+const CLAY_FEED_CACHE_TTL_MS = 60 * 1000;
+
 async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGameItem[]> {
+  if (
+    clayFeedCache &&
+    clayFeedCache.origin === origin &&
+    clayFeedCache.today === today &&
+    Date.now() - clayFeedCache.loadedAt < CLAY_FEED_CACHE_TTL_MS
+  ) {
+    return clayFeedCache.items;
+  }
   const clayOrigin = 'https://clay.wrong.systems';
   try {
     // 1. Prefer Clay's dedicated capslock/0.1 feed if deployed
@@ -281,13 +302,13 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         }>;
       };
       if (Array.isArray(data.games) && data.games.length > 0) {
-        return data.games.map((g) => ({
+        const mapped = data.games.map((g) => ({
           id: `clay-${g.slug}`,
           slug: g.slug,
           title: g.title,
           tagline: g.tagline || `Built on Clay by @${g.authorHandle ?? 'clay'}`,
           authorHandle: g.authorHandle || 'clay',
-          sourceKind: 'clay',
+          sourceKind: 'clay' as const,
           platform: 'clay',
           genre: 'WebGPU · Clay',
           playUrl: g.playUrl,
@@ -302,6 +323,8 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
           tags: Array.isArray(g.tags) ? g.tags : ['clay', 'webgpu', 'live-sliders', 'daily-seed'],
           updatedAt: g.createdAt || Date.now(),
         }));
+        clayFeedCache = { origin, today, items: mapped, loadedAt: Date.now() };
+        return mapped;
       }
     }
 
@@ -324,7 +347,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         playPageUrl: `${origin}/play/slipstream`,
         portalUri: 'capslock://launch/slipstream',
         remixUrl: 'https://clay.now/slipstream',
-        thumbnailUrl: 'https://clay.now/slipstream/preview.webp',
+        thumbnailUrl: null,
         hasDailySeed: true,
         hasLiveControls: true,
         visibility: 'public',
@@ -387,7 +410,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         playPageUrl: `${origin}/play/swarm`,
         portalUri: 'capslock://launch/swarm',
         remixUrl: 'https://clay.now/swarm',
-        thumbnailUrl: 'https://clay.now/swarm/preview.webp',
+        thumbnailUrl: null,
         hasDailySeed: true,
         hasLiveControls: true,
         visibility: 'public',
@@ -395,7 +418,10 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         updatedAt: Date.now() - 4000,
       },
     ];
-    if (!expResp.ok) return clayFlagships;
+    if (!expResp.ok) {
+      clayFeedCache = { origin, today, items: clayFlagships, loadedAt: Date.now() };
+      return clayFlagships;
+    }
     const expData = (await expResp.json()) as {
       experiences?: Array<{
         slug: string;
@@ -447,7 +473,9 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
           updatedAt: e.createdAt || Date.now(),
         };
       });
-    return [...clayFlagships, ...liveItems];
+    const combined = [...clayFlagships, ...liveItems];
+    clayFeedCache = { origin, today, items: combined, loadedAt: Date.now() };
+    return combined;
   } catch {
     return [];
   }
@@ -509,6 +537,8 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       {
         spec: 'capslock/0.1',
         registry: `${url.origin}/api/v1/feed`,
+        search: `${url.origin}/api/v1/search`,
+        taste: `${url.origin}/api/v1/taste/recommend`,
         publishUrl: `${url.origin}/api/v1/publish/url`,
         publishBundle: `${url.origin}/api/v1/publish/bundle`,
         ghosts: `${url.origin}/api/v1/ghosts/{slug}`,
@@ -518,6 +548,172 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       200,
       { 'cache-control': 'public, max-age=300' }
     );
+  }
+
+  // 1b. GEO / SEO Machine-Readable Endpoints: /robots.txt, /sitemap.xml, /llms.txt
+  if (path === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+    const robots = [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /api/',
+      '',
+      '# Explicitly welcome AI search and answer-engine crawlers',
+      'User-agent: GPTBot',
+      'Allow: /',
+      'Disallow: /api/',
+      '',
+      'User-agent: OAI-SearchBot',
+      'Allow: /',
+      'Disallow: /api/',
+      '',
+      'User-agent: ClaudeBot',
+      'Allow: /',
+      'Disallow: /api/',
+      '',
+      'User-agent: PerplexityBot',
+      'Allow: /',
+      'Disallow: /api/',
+      '',
+      'User-agent: Google-Extended',
+      'Allow: /',
+      'Disallow: /api/',
+      '',
+      'User-agent: Applebot-Extended',
+      'Allow: /',
+      'Disallow: /api/',
+      '',
+      `Sitemap: ${url.origin}/sitemap.xml`,
+      '',
+    ].join('\n');
+    return new Response(request.method === 'HEAD' ? null : robots, {
+      status: 200,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': 'public, max-age=3600',
+      },
+    });
+  }
+
+  if (path === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
+    const feed = await fetchMergedFeed(env, url.origin, today, 200, true);
+    const urls: string[] = [
+      `  <url><loc>${url.origin}/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
+      `  <url><loc>${url.origin}/games</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
+    ];
+    for (const hub of CATEGORY_HUBS) {
+      urls.push(
+        `  <url><loc>${url.origin}/games/${encodeURIComponent(hub.slug)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`
+      );
+    }
+    for (const g of feed.games) {
+      const mod = g.updatedAt ? new Date(g.updatedAt).toISOString().slice(0, 10) : today;
+      urls.push(
+        `  <url><loc>${url.origin}/play/${encodeURIComponent(g.slug)}</loc><lastmod>${mod}</lastmod><changefreq>weekly</changefreq><priority>0.75</priority></url>`
+      );
+    }
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+    return new Response(request.method === 'HEAD' ? null : xml, {
+      status: 200,
+      headers: {
+        'content-type': 'application/xml; charset=utf-8',
+        'cache-control': 'public, max-age=1800',
+      },
+    });
+  }
+
+  if (path === '/llms.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+    const feed = await fetchMergedFeed(env, url.origin, today, 140, true);
+    const hubLines = CATEGORY_HUBS.map(
+      (h) => `- [${h.label}](${url.origin}/games/${h.slug}): ${h.answerSummary}`
+    ).join('\n');
+    const featuredLines = feed.games
+      .slice(0, 32)
+      .map(
+        (g) =>
+          `- [${g.title}](${url.origin}/play/${encodeURIComponent(g.slug)}) ([Markdown](${url.origin}/play/${encodeURIComponent(g.slug)}.md)): ${g.tagline}`
+      )
+      .join('\n');
+    const llms = [
+      '# CAPSLOCK',
+      '',
+      '> One key for games, agents, and your friends. CAPSLOCK is a native desktop overlay for macOS, Windows, and Linux/Omarchy plus a zero-download directory of 118+ free browser, WebGPU, itch.io, and Clay games with daily seeds, rival ghosts, encrypted squad voice, and live physics sliders.',
+      '',
+      '## Key URLs',
+      `- [CAPSLOCK Home](${url.origin}/): Native overlay overview, HUD studio, and installers`,
+      `- [Play Free Browser Games (${feed.games.length} titles)](${url.origin}/games): Instant no-download web, WebGPU, itch.io, and Clay directory with semantic search and Clay.now taste recommendations`,
+      `- [Semantic Search API](${url.origin}/api/v1/search?q=relaxing+driving): Hybrid lexical + Workers AI BGE-small embedding search`,
+      `- [Unified Game Feed (capslock/0.1)](${url.origin}/api/v1/feed): JSON catalog of all public games`,
+      `- [Protocol Manifest](${url.origin}/.well-known/capslock.json): Open capslock/0.1 discovery metadata`,
+      '',
+      '## Category Hubs',
+      hubLines,
+      '',
+      '## Featured Playable Games (Markdown twins available at /play/<slug>.md)',
+      featuredLines,
+      '',
+    ].join('\n');
+    return new Response(request.method === 'HEAD' ? null : llms, {
+      status: 200,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': 'public, max-age=1800',
+      },
+    });
+  }
+
+  // 1c. Ultra-Fast Hybrid Semantic Search (Workers AI @cf/baai/bge-small-en-v1.5 + RAM Float32Array vectors)
+  if (path === '/api/v1/search' && request.method === 'GET') {
+    const q = (url.searchParams.get('q') || '').trim();
+    const limitRaw = Number(url.searchParams.get('limit') ?? 40);
+    const limit = Math.max(1, Math.min(120, Number.isFinite(limitRaw) ? limitRaw : 40));
+    const feed = await fetchMergedFeed(env, url.origin, today, 160, true);
+    const result = await hybridSearchGames(env, feed.games, q, limit);
+    return jsonResponse({ ok: true, ...result }, 200, { 'cache-control': 'public, max-age=15' });
+  }
+
+  // 1d. Batch Reindex Embeddings into D1 (runs Workers AI in 32-item batches)
+  if (path === '/api/v1/embeddings/reindex' && request.method === 'POST') {
+    const force = url.searchParams.get('force') === '1';
+    const feed = await fetchMergedFeed(env, url.origin, today, 200, true);
+    const stats = await reindexGameEmbeddings(env, feed.games, force);
+    return jsonResponse({ ok: true, model: '@cf/baai/bge-small-en-v1.5', ...stats });
+  }
+
+  // 1e. Clay.now Account OAuth Code Exchange Bridge
+  if (path === '/api/v1/clay/exchange' && request.method === 'POST') {
+    try {
+      const body = (await request.json()) as { code?: string };
+      const code = (body.code || '').trim();
+      if (code.length < 16) {
+        return jsonResponse({ ok: false, error: 'Missing or invalid Clay sign-in code.' }, 400);
+      }
+      const exchanged = await exchangeClayAuthCode(code);
+      return jsonResponse(exchanged, exchanged.ok ? 200 : 401);
+    } catch {
+      return jsonResponse({ ok: false, error: 'Invalid exchange payload.' }, 400);
+    }
+  }
+
+  // 1f. Clay.now Taste Profile Analyzer -> Next Games to Play
+  if (path === '/api/v1/taste/recommend' && request.method === 'GET') {
+    const authHeader = request.headers.get('Authorization') || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+    const handle = (url.searchParams.get('handle') || '').trim() || undefined;
+    const refresh = url.searchParams.get('refresh') === '1';
+    if (!token && !handle) {
+      return jsonResponse(
+        { ok: false, error: 'Sign in with Clay or pass ?handle=<clay-handle> to analyze your taste.' },
+        400
+      );
+    }
+    const feed = await fetchMergedFeed(env, url.origin, today, 160, true);
+    const result = await analyzeClayTasteAndRecommend(env, feed.games, {
+      handle,
+      token,
+      refresh,
+      limit: 6,
+    });
+    return jsonResponse(result, result.ok ? 200 : 404);
   }
 
   // 2. Unified Live Play Feed (D1 Path 1 + Path 2 + live Clay public experiences)
@@ -544,16 +740,54 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     );
   }
 
-  // 2b. Live Playable Games Directory (/games and /play)
-  if ((path === '/games' || path === '/games/' || path === '/play' || path === '/play/') && request.method === 'GET') {
-    const feed = await fetchMergedFeed(env, url.origin, today, 120, true);
-    return new Response(renderGamesDirectoryHtml(feed.games, today), {
-      status: 200,
-      headers: {
-        'content-type': 'text/html; charset=utf-8',
-        'cache-control': 'public, max-age=30',
-      },
-    });
+  // 2b. Live Playable Games Directory (/games, /games/:category, and /play)
+  if (
+    (path === '/games' || path === '/games/' || path === '/play' || path === '/play/') &&
+    request.method === 'GET'
+  ) {
+    const feed = await fetchMergedFeed(env, url.origin, today, 140, true);
+    const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    return new Response(
+      renderGamesDirectoryHtml(feed.games, today, {
+        origin: url.origin,
+        initialQuery,
+        allCount: feed.games.length,
+      }),
+      {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'public, max-age=30',
+        },
+      }
+    );
+  }
+
+  if (path.startsWith('/games/') && request.method === 'GET') {
+    const catSlug = decodeURIComponent(path.slice('/games/'.length).replace(/\/+$/, ''));
+    const hub = findCategoryHub(catSlug);
+    if (!hub) {
+      return Response.redirect(`${url.origin}/games`, 302);
+    }
+    const feed = await fetchMergedFeed(env, url.origin, today, 140, true);
+    const filtered = feed.games.filter((g) => hub.match(g));
+    const gamesToRender = filtered.length > 0 ? filtered : feed.games;
+    const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    return new Response(
+      renderGamesDirectoryHtml(gamesToRender, today, {
+        origin: url.origin,
+        category: hub,
+        initialQuery,
+        allCount: feed.games.length,
+      }),
+      {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'public, max-age=30',
+        },
+      }
+    );
   }
 
   // 3. Path 1: Zero-Friction URL Publish (Clay, Swingverse, itch.io, Vercel, custom domains)
@@ -716,6 +950,9 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         .first<GameRow>();
 
       const game = row ? rowToFeedItem(row, url.origin, today) : null;
+      if (game) {
+        await upsertSingleGameEmbedding(env, game);
+      }
       return jsonResponse({
         ok: true,
         path: 'url',
@@ -857,6 +1094,13 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         )
         .run();
 
+      const bundleRow = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ?')
+        .bind(slug)
+        .first<GameRow>();
+      if (bundleRow) {
+        await upsertSingleGameEmbedding(env, rowToFeedItem(bundleRow, url.origin, today));
+      }
+
       return jsonResponse({
         ok: true,
         path: 'bundle',
@@ -991,11 +1235,17 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     });
   }
 
-  // 7. Playable Landing Card (/play/:slug) with Open in CAPSLOCK + Race Daily Seed + Remix in Clay
+  // 7. Playable Landing Card (/play/:slug) + GEO Markdown Twin (/play/:slug.md)
   if (path.startsWith('/play/') && request.method === 'GET') {
-    const slug = slugify(decodeURIComponent(path.slice('/play/'.length).replace(/\/+$/, '')));
+    const rawSegment = decodeURIComponent(path.slice('/play/'.length).replace(/\/+$/, ''));
+    const isMarkdown = rawSegment.endsWith('.md');
+    const cleanRaw = isMarkdown ? rawSegment.slice(0, -3) : rawSegment;
+    const slug = slugify(cleanRaw);
+
     let game: FeedGameItem | null = null;
     let ghosts: GhostRow[] = [];
+
+    const feed = await fetchMergedFeed(env, url.origin, today, 160, true);
 
     if (env.REGISTRY_DB) {
       const row = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ?')
@@ -1013,21 +1263,40 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     }
 
     if (!game) {
-      const clayGames = await fetchClayLiveGames(url.origin, today);
-      game = clayGames.find((g) => g.slug === slug) ?? null;
+      game = feed.games.find((g) => g.slug === slug) ?? null;
     }
 
     if (!game) {
       return new Response('Game not found on CAPSLOCK Play', { status: 404 });
     }
 
-    return new Response(renderPlayPageHtml(game, ghosts, today), {
-      status: 200,
-      headers: {
-        'content-type': 'text/html; charset=utf-8',
-        'cache-control': 'public, max-age=30',
-      },
-    });
+    const categories = inferGameCategories(game);
+    const relatedGames = await findRelatedGames(env, game, feed.games, 6);
+
+    if (isMarkdown) {
+      return new Response(renderPlayMarkdown(game, url.origin, today, categories, relatedGames), {
+        status: 200,
+        headers: {
+          'content-type': 'text/markdown; charset=utf-8',
+          'cache-control': 'public, max-age=300',
+        },
+      });
+    }
+
+    return new Response(
+      renderPlayPageHtml(game, ghosts, today, {
+        origin: url.origin,
+        relatedGames,
+        categories,
+      }),
+      {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'public, max-age=30',
+        },
+      }
+    );
   }
 
   return null;

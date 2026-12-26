@@ -153,13 +153,14 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess }
             </div>
 
             <div>
-              <h3 className="footer-col-title">Core</h3>
+              <h3 className="footer-col-title">Play Now (No Download)</h3>
               <ul className="footer-links">
-                <li><a href="/games">Live Play Directory</a></li>
-                <li><a href="#modes">Play Web &amp; Steam</a></li>
-                <li><a href="#lobby">Encrypted Squad Voice</a></li>
-                <li><a href="#engine">65% Ghost HUD Studio</a></li>
-                <li><a href="#builders">Ship Live Playtests</a></li>
+                <li><a href="/games">All 118+ Browser Games</a></li>
+                <li><a href="/games/multiplayer">Multiplayer With Friends</a></li>
+                <li><a href="/games/3d">3D &amp; WebGPU Games</a></li>
+                <li><a href="/games/racing">Racing &amp; Ghost Splits</a></li>
+                <li><a href="/games/clay">Clay Live-Slider Worlds</a></li>
+                <li><a href="/llms.txt">Catalog for AI (/llms.txt)</a></li>
               </ul>
             </div>
 

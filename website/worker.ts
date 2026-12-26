@@ -1,4 +1,5 @@
 import { handleRegistryRoutes, type D1DatabaseLike, type R2BucketRWLike } from './registry';
+import type { WorkersAiLike } from './embeddings';
 
 interface R2ObjectBodyLike {
   body: ReadableStream | null;
@@ -17,6 +18,7 @@ interface Env {
   DOWNLOADS?: R2BucketLike;
   BUILDS?: R2BucketRWLike;
   REGISTRY_DB?: D1DatabaseLike;
+  AI?: WorkersAiLike;
   INVITE_SECRET?: string;
 }
 

@@ -8,6 +8,7 @@ import {
 import { Navbar } from './components/Navbar';
 import { HeroComposer } from './components/HeroComposer';
 import { EcosystemStrip } from './components/EcosystemStrip';
+import { GamesShowcaseBand } from './components/GamesShowcaseBand';
 import { ScrollRevealManifesto, ScrollRevealQuote } from './components/ScrollRevealText';
 import { RulerCarousel } from './components/RulerCarousel';
 import { ThemeHUDConfigurator } from './components/ThemeHUDConfigurator';
@@ -204,6 +205,9 @@ export function App() {
             </div>
           </div>
         </section>
+
+        {/* 5b. Live Playable Games Directory Preview (links capslock.run <-> /games + category hubs) */}
+        <GamesShowcaseBand />
 
         {/* 6. Carousel #1: Play & Squad */}
         <RulerCarousel

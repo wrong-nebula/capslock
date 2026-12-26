@@ -53,6 +53,26 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: Nav
           </a>
 
           <nav className="nav-links" aria-label="Primary navigation">
+            <a
+              href="/games"
+              className="btn-ghost"
+              style={{ height: 34, padding: '0 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <span>Games</span>
+              <span
+                className="mono"
+                style={{
+                  fontSize: '0.68rem',
+                  padding: '1px 6px',
+                  borderRadius: 999,
+                  background: 'rgba(22, 163, 74, 0.14)',
+                  color: '#15803d',
+                  fontWeight: 700,
+                }}
+              >
+                118
+              </span>
+            </a>
             <button
               type="button"
               className="btn-ghost"
@@ -125,6 +145,9 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: Nav
             </button>
           </div>
 
+          <a href="/games" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
+            Games Directory (118)
+          </a>
           <button type="button" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => jumpMode('play')}>
             Play
           </button>

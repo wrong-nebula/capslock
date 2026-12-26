@@ -23,8 +23,46 @@
     />
     <meta name="twitter:image" content="https://capslock.run/images/ui-play.webp?v=20e20ce" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://capslock.run" />
+    <meta property="og:url" content="https://capslock.run/" />
+    <link rel="canonical" href="https://capslock.run/" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="CAPSLOCK LLM Directory" />
     <link rel="icon" type="image/png" href="/images/favicon.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://capslock.run/#org",
+            "name": "CAPSLOCK",
+            "url": "https://capslock.run",
+            "logo": "https://capslock.run/images/capslock-icon.webp"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://capslock.run/#website",
+            "url": "https://capslock.run",
+            "name": "CAPSLOCK",
+            "publisher": { "@id": "https://capslock.run/#org" },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://capslock.run/games?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://capslock.run/#app",
+            "name": "CAPSLOCK",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "macOS, Windows, Linux",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "url": "https://capslock.run",
+            "description": "One key for games, agents, and your friends. Launch 118+ free browser, Clay, itch.io, and Steam games with encrypted squad voice and ghost races."
+          }
+        ]
+      }
+    </script>
     <link rel="preload" as="image" href="/images/hero-keycap.webp" type="image/webp" fetchpriority="high" />
     <link rel="preload" as="image" href="/images/macos-desktop.webp" type="image/webp" />
     <link rel="preload" as="image" href="/images/ui-play.webp?v=20e20ce" type="image/webp" />

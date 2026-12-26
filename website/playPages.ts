@@ -1,4 +1,6 @@
 import type { FeedGameItem, GhostRow } from './registry';
+import { CATEGORY_HUBS, type CategoryHub } from './categories';
+import { CLAY_API_ORIGIN } from './clayTaste';
 
 function escapeHtml(input: string): string {
   return input
@@ -441,8 +443,9 @@ const LIVE_PREVIEW_ENGINE_JS = `
     }
   }
 
+  let sharedIo = null;
   if (typeof IntersectionObserver !== 'undefined') {
-    const io = new IntersectionObserver((entries) => {
+    sharedIo = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         const el = entry.target;
         if (el.tagName === 'VIDEO') {
@@ -456,12 +459,20 @@ const LIVE_PREVIEW_ENGINE_JS = `
       ensureRunning();
     }, { rootMargin: '120px', threshold: 0.04 });
 
-    canvases.forEach((c) => io.observe(c));
-    videos.forEach((v) => io.observe(v));
+    canvases.forEach((c) => sharedIo.observe(c));
+    videos.forEach((v) => sharedIo.observe(v));
   } else {
     canvases.forEach((c) => visibleSet.add(c));
     ensureRunning();
   }
+
+  window.__registerCapslockCanvas = function (el) {
+    if (!el) return;
+    drawFrame(el, 0.6);
+    if (reduced) return;
+    if (sharedIo) sharedIo.observe(el);
+    else { visibleSet.add(el); ensureRunning(); }
+  };
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) ensureRunning();
@@ -531,13 +542,100 @@ const SHARED_BASE_CSS = `
   }
 `;
 
-export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): string {
+function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
+
+export interface DirectoryRenderOptions {
+  origin?: string;
+  category?: CategoryHub | null;
+  initialQuery?: string;
+  allCount?: number;
+}
+
+export interface RelatedGameCard {
+  game: FeedGameItem;
+  matchPct: number;
+  reason: string;
+}
+
+export interface PlayPageRenderOptions {
+  origin?: string;
+  relatedGames?: RelatedGameCard[];
+  categories?: CategoryHub[];
+}
+
+export function renderPlayMarkdown(
+  game: FeedGameItem,
+  origin: string,
+  today: string,
+  categories: CategoryHub[],
+  relatedGames: RelatedGameCard[]
+): string {
+  const catLinks = categories.map((c) => `[${c.label}](${origin}/games/${c.slug})`).join(', ');
+  const relLines = relatedGames
+    .map((r) => `- [${r.game.title}](${origin}/play/${encodeURIComponent(r.game.slug)}) (${r.matchPct}% match): ${r.game.tagline}`)
+    .join('\n');
+  return [
+    `# ${game.title}`,
+    '',
+    `> ${game.tagline}`,
+    '',
+    `- **Canonical URL:** ${origin}/play/${encodeURIComponent(game.slug)}`,
+    `- **Play directly (no download):** ${game.playUrl}`,
+    `- **Open in CAPSLOCK native overlay:** \`${game.portalUri}\``,
+    `- **Remix in Clay:** ${game.remixUrl}`,
+    `- **Creator:** @${game.authorHandle}`,
+    `- **Platform / Genre:** ${game.genre}`,
+    `- **Categories:** ${catLinks}`,
+    `- **Price:** Free ($0, no download required)`,
+    `- **Daily Seed (${today}):** ${game.hasDailySeed ? 'Enabled' : 'Standard'}`,
+    `- **Live Physics Sliders:** ${game.hasLiveControls ? 'Supported (capslock-live.js / Clay)' : 'Standard browser game'}`,
+    game.tags.length > 0 ? `- **Tags:** ${game.tags.join(', ')}` : '',
+    '',
+    '## Quick Answer',
+    `${game.title} is a free browser game by @${game.authorHandle} you can play immediately with zero download on CAPSLOCK. Launch it directly in your browser or press Caps Lock in the native CAPSLOCK app for macOS, Windows, and Linux/Omarchy to race daily ghost splits and hop into encrypted squad voice.`,
+    '',
+    relatedGames.length > 0 ? '## Related Games' : '',
+    relLines,
+    '',
+    `Browse all free browser games at [${origin}/games](${origin}/games).`,
+    '',
+  ]
+    .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+    .join('\n');
+}
+
+export function renderGamesDirectoryHtml(
+  games: FeedGameItem[],
+  today: string,
+  opts: DirectoryRenderOptions = {}
+): string {
+  const origin = (opts.origin || 'https://capslock.run').replace(/\/+$/, '');
+  const category = opts.category ?? null;
+  const initialQuery = opts.initialQuery ?? '';
+  const allCount = opts.allCount ?? games.length;
   const readableDay = formatReadableDate(today);
 
+  const canonicalUrl = category
+    ? `${origin}/games/${encodeURIComponent(category.slug)}`
+    : `${origin}/games`;
+  const pageTitle = category
+    ? category.title
+    : `Play ${allCount}+ Free Browser Games (No Download) | CAPSLOCK`;
+  const pageDescription = category
+    ? category.description
+    : `Play ${allCount}+ free browser, 3D WebGPU, itch.io, and Clay games with no download. Ultra-fast semantic search, daily ghost seeds, and Clay.now taste recommendations.`;
+  const heroHeading = category ? category.h1 : 'Play right now.';
+  const heroLead = category
+    ? category.answerSummary
+    : 'Launch any web, itch.io, or Clay game with zero download. Instant semantic search, live physics sliders, daily ghost splits, and next-game picks from your Clay taste profile.';
+
   const featured =
-    games.find((g) => g.slug === 'swingverse') ||
-    games.find((g) => g.thumbnailUrl && g.sourceKind !== 'clay') ||
-    games[0] ||
+    (!category &&
+      (games.find((g) => g.slug === 'swingverse') ||
+        games.find((g) => g.thumbnailUrl && g.sourceKind !== 'clay') ||
+        games[0])) ||
     null;
 
   const restGames = featured ? games.filter((g) => g.slug !== featured.slug) : games;
@@ -548,9 +646,94 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
   const liveCount = games.filter((g) => g.hasLiveControls).length;
   const hostedCount = games.filter((g) => g.sourceKind === 'bundle').length;
 
+  const jsonLdGraph = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${origin}/#org`,
+        name: 'CAPSLOCK',
+        url: origin,
+        logo: `${origin}/images/capslock-icon.webp`,
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${origin}/#website`,
+        url: origin,
+        name: 'CAPSLOCK',
+        publisher: { '@id': `${origin}/#org` },
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${origin}/games?q={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@type': 'CollectionPage',
+        '@id': `${canonicalUrl}#page`,
+        url: canonicalUrl,
+        name: pageTitle,
+        description: pageDescription,
+        isPartOf: { '@id': `${origin}/#website` },
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: games.length,
+          itemListElement: games.slice(0, 24).map((g, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: g.title,
+            url: `${origin}/play/${encodeURIComponent(g.slug)}`,
+          })),
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'CAPSLOCK', item: origin },
+          { '@type': 'ListItem', position: 2, name: 'Games', item: `${origin}/games` },
+          ...(category
+            ? [{ '@type': 'ListItem', position: 3, name: category.label, item: canonicalUrl }]
+            : []),
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: 'Are CAPSLOCK browser games free with no download?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: `Yes. All ${allCount}+ games on capslock.run/games launch free directly in your browser with no download or install required. You can optionally install the native CAPSLOCK overlay for macOS, Windows, or Linux/Omarchy for one-key launch, encrypted squad voice, and 65% ghost HUD splits.`,
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'How does Clay.now taste matching recommend my next game?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Sign in with your Clay.now account or enter your Clay handle to analyze your published Clay experiences, drops, 3D charms, and taste neighbors. CAPSLOCK embeds your Clay taste vector with Cloudflare Workers AI and matches it semantically against every game in the directory.',
+            },
+          },
+        ],
+      },
+    ],
+  };
+
+  const categoryNavHtml = `
+    <nav class="hub-rail" aria-label="Game categories">
+      <a class="hub-pill" href="/games" data-active="${category ? '0' : '1'}">All (${allCount})</a>
+      ${CATEGORY_HUBS.map(
+        (h) =>
+          `<a class="hub-pill" href="/games/${encodeURIComponent(h.slug)}" data-active="${
+            category?.slug === h.slug ? '1' : '0'
+          }">${escapeHtml(h.shortLabel)}</a>`
+      ).join('')}
+    </nav>`;
+
   const featuredHtml = featured
     ? `
-    <section class="spotlight" data-source="${escapeHtml(featured.sourceKind)}" data-platform="${escapeHtml(featured.platform)}" data-live="${featured.hasLiveControls ? '1' : '0'}" data-search="${escapeHtml(`${featured.title} ${featured.tagline} ${featured.authorHandle} ${featured.tags.join(' ')}`.toLowerCase())}">
+    <section class="spotlight" data-slug="${escapeHtml(featured.slug)}" data-title="${escapeHtml(featured.title.toLowerCase())}" data-source="${escapeHtml(featured.sourceKind)}" data-platform="${escapeHtml(featured.platform)}" data-live="${featured.hasLiveControls ? '1' : '0'}" data-search="${escapeHtml(`${featured.title} ${featured.tagline} ${featured.authorHandle} ${featured.tags.join(' ')}`.toLowerCase())}">
       <a href="${escapeHtml(featured.playPageUrl)}" class="spotlight-media" aria-label="Open ${escapeHtml(featured.title)}">
         ${renderGamePreviewStack(featured, true)}
         <div class="spotlight-scrim" aria-hidden="true"></div>
@@ -578,16 +761,17 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     : '';
 
   const cardsHtml = restGames
-    .map((g) => {
-      const searchBlob = `${g.title} ${g.tagline} ${g.authorHandle} ${g.platform} ${g.tags.join(' ')}`.toLowerCase();
+    .map((g, idx) => {
+      const searchBlob = `${g.title} ${g.tagline} ${g.authorHandle} ${g.platform} ${g.genre} ${g.tags.join(' ')}`.toLowerCase();
       return `
-      <article class="card" data-source="${escapeHtml(g.sourceKind)}" data-platform="${escapeHtml(g.platform)}" data-live="${g.hasLiveControls ? '1' : '0'}" data-search="${escapeHtml(searchBlob)}">
+      <article class="card" data-idx="${idx}" data-slug="${escapeHtml(g.slug)}" data-title="${escapeHtml(g.title.toLowerCase())}" data-source="${escapeHtml(g.sourceKind)}" data-platform="${escapeHtml(g.platform)}" data-live="${g.hasLiveControls ? '1' : '0'}" data-search="${escapeHtml(searchBlob)}">
         <a href="${escapeHtml(g.playPageUrl)}" class="card-hit">
           <div class="card-media">
             ${renderGamePreviewStack(g, false)}
             <div class="card-media-badges">
               <span class="media-pill">${escapeHtml(sourceLabel(g))}</span>
               ${g.hasLiveControls ? '<span class="media-pill media-pill-live">Live sliders</span>' : ''}
+              <span class="media-pill media-pill-match" hidden></span>
             </div>
           </div>
           <div class="card-body">
@@ -611,12 +795,21 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Play · CAPSLOCK Games</title>
-  <meta name="description" content="Launch web and Clay games in a native CAPSLOCK window with live sliders, daily ghost splits, and one-click remixing." />
+  <title>${escapeHtml(pageTitle)}</title>
+  <meta name="description" content="${escapeHtml(pageDescription)}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="CAPSLOCK LLM Directory" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="${escapeHtml(pageTitle)}" />
+  <meta property="og:description" content="${escapeHtml(pageDescription)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:image" content="${escapeHtml(origin)}/images/ui-play.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/images/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script type="application/ld+json">${safeJsonLd(jsonLdGraph)}</script>
   <style>
     ${SHARED_BASE_CSS}
     .page-shell { max-width: 1120px; margin: 0 auto; padding: 0 24px 80px; }
@@ -625,7 +818,7 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       position: sticky; top: 0; z-index: 30;
       margin: 0 -24px; padding: 14px 24px;
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
-      background: rgba(11, 13, 16, 0.78);
+      background: rgba(11, 13, 16, 0.80);
       backdrop-filter: blur(20px) saturate(150%);
       border-bottom: 1px solid rgba(255, 255, 255, 0.07);
     }
@@ -637,8 +830,18 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       width: 8px; height: 8px; border-radius: 999px; background: var(--accent);
       box-shadow: 0 0 10px rgba(74, 222, 128, 0.65);
     }
-    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 0.86rem; font-weight: 600; }
+    .nav-links { display: flex; align-items: center; gap: 14px; font-size: 0.85rem; font-weight: 600; flex-wrap: wrap; }
     .nav-links a { color: var(--ink-secondary); text-decoration: none; transition: color 150ms ease; }
+    .clay-btn {
+      height: 34px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--accent-fill); color: var(--accent);
+      border: 1px solid var(--accent-border);
+      font-family: var(--font-sans); font-size: 0.82rem; font-weight: 600;
+      transition: background-color 150ms ease, transform 120ms var(--ease-out);
+    }
+    .clay-btn:active { transform: scale(0.97); }
+    .clay-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
     .nav-cta {
       height: 34px; padding: 0 14px; border-radius: 999px;
       display: inline-flex; align-items: center;
@@ -650,23 +853,194 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     @media (hover: hover) and (pointer: fine) {
       .nav-links a:hover { color: var(--ink); }
       .nav-cta:hover { background: rgba(255, 255, 255, 0.14); }
+      .clay-btn:hover { background: rgba(74, 222, 128, 0.22); }
     }
 
-    .hero { padding: 44px 0 28px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
+    /* Clean centered Apple-frosted Clay sign-in dialog */
+    .clay-backdrop {
+      position: fixed; inset: 0; z-index: 90;
+      display: grid; place-items: center; padding: 20px;
+      background: rgba(6, 8, 11, 0.64);
+      backdrop-filter: blur(12px);
+      opacity: 0; pointer-events: none;
+      transition: opacity 200ms var(--ease-out);
+    }
+    .clay-backdrop[data-open="1"] { opacity: 1; pointer-events: auto; }
+    .clay-modal {
+      position: relative; width: 100%; max-width: 396px; padding: 24px 24px 20px;
+      border-radius: 22px;
+      background: rgba(18, 22, 27, 0.94);
+      backdrop-filter: blur(28px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 32px 80px rgba(0, 0, 0, 0.62),
+        0 8px 24px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transform: translateY(10px) scale(0.96);
+      opacity: 0;
+      transition: transform 250ms var(--ease-out), opacity 190ms ease;
+    }
+    .clay-backdrop[data-open="1"] .clay-modal { transform: translateY(0) scale(1); opacity: 1; }
+    .clay-modal-top {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
+    }
+    .clay-pair-mark {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 30px; padding: 0 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09);
+      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; color: var(--ink-secondary);
+    }
+    .clay-pair-x { color: var(--ink-muted); }
+    .clay-orb {
+      width: 8px; height: 8px; border-radius: 999px;
+      background: linear-gradient(135deg, #fde68a, #f97316);
+      box-shadow: 0 0 8px rgba(249, 115, 22, 0.55);
+    }
+    .clay-x-btn {
+      width: 30px; height: 30px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.04); color: var(--ink-secondary); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background-color 140ms ease, color 140ms ease, transform 120ms var(--ease-out);
+    }
+    .clay-x-btn:active { transform: scale(0.93); }
+    .clay-x-btn:hover { background: rgba(255, 255, 255, 0.10); color: var(--ink); }
+    .clay-panel-title { margin: 0 0 6px; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.024em; }
+    .clay-panel-sub { margin: 0 0 18px; font-size: 0.85rem; color: var(--ink-secondary); line-height: 1.5; }
+    .clay-oauth-stack { display: flex; flex-direction: column; gap: 9px; }
+    .clay-oauth-btn {
+      width: 100%; height: 44px; border-radius: 12px; padding: 0 16px; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      font-size: 0.88rem; font-weight: 700; font-family: inherit; cursor: pointer;
+      transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease;
+    }
+    .clay-oauth-btn:active { transform: scale(0.98); }
+    .clay-oauth-gh {
+      background: #f4f6f8; color: #090b0e; border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+    .clay-oauth-gh:hover { background: #ffffff; box-shadow: 0 6px 20px rgba(74, 222, 128, 0.18); }
+    .clay-oauth-dc {
+      background: rgba(255, 255, 255, 0.06); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.13);
+    }
+    .clay-oauth-dc:hover { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.22); }
+    .clay-sso-link {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; margin-top: 10px; padding: 6px 0;
+      font-size: 0.78rem; font-weight: 600; color: var(--accent); text-decoration: none;
+      opacity: 0.9; transition: opacity 140ms ease;
+    }
+    .clay-sso-link:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+    .clay-divider {
+      display: flex; align-items: center; gap: 10px; margin: 16px 0 12px;
+      font-family: var(--font-mono); font-size: 0.7rem; color: var(--ink-muted);
+    }
+    .clay-divider::before, .clay-divider::after {
+      content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.08);
+    }
+    .clay-handle-pill {
+      display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 14px;
+      border-radius: 999px; background: #0a0c0f; border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: border-color 150ms ease;
+    }
+    .clay-handle-pill:focus-within { border-color: var(--accent-border); }
+    .clay-handle-input {
+      flex: 1; min-width: 0; height: 34px; border: 0; background: transparent; color: var(--ink);
+      font-size: 16px; font-family: var(--font-mono);
+    }
+    .clay-handle-input:focus { outline: none; }
+    .clay-handle-go {
+      height: 34px; padding: 0 14px; border-radius: 999px; border: 0; cursor: pointer;
+      background: var(--accent); color: var(--accent-ink); font-family: inherit;
+      font-size: 0.8rem; font-weight: 700; flex: 0 0 auto;
+      transition: transform 120ms var(--ease-out), background-color 140ms ease;
+    }
+    .clay-handle-go:active { transform: scale(0.96); }
+    .clay-handle-go:hover { background: #60e893; }
+    .clay-status { margin: 10px 0 0; font-size: 0.8rem; font-weight: 600; text-align: center; }
+    .clay-status:empty { display: none; }
+
+    @keyframes shelfReveal {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .taste-shelf {
+      margin: 18px 0 26px; padding: 20px; border-radius: 18px;
+      background: linear-gradient(145deg, rgba(18, 28, 23, 0.90) 0%, rgba(18, 21, 27, 0.96) 100%);
+      border: 1px solid rgba(74, 222, 128, 0.24);
+      animation: shelfReveal 280ms var(--ease-out) both;
+    }
+    .taste-shelf[hidden] { display: none; }
+    .taste-head {
+      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px;
+      margin-bottom: 14px;
+    }
+    .taste-title { margin: 0 0 4px; font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; }
+    .taste-summary { margin: 0; font-size: 0.85rem; color: var(--ink-secondary); line-height: 1.5; max-width: 66ch; }
+    .taste-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .taste-axes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+    .taste-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 11px; }
+    .taste-card {
+      display: flex; gap: 12px; padding: 11px; border-radius: 13px; text-decoration: none; color: inherit;
+      background: rgba(11, 13, 16, 0.68); border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: border-color 150ms ease, transform 180ms var(--ease-out), background-color 150ms ease;
+    }
+    .taste-card:active { transform: scale(0.985); }
+    @media (hover: hover) and (pointer: fine) {
+      .taste-card:hover { border-color: var(--accent-border); background: rgba(16, 22, 20, 0.86); transform: translateY(-2px); }
+    }
+    .taste-thumb {
+      width: 82px; height: 62px; border-radius: 9px; overflow: hidden; flex: 0 0 82px;
+      background: #0d1218; position: relative;
+    }
+    .taste-thumb canvas, .taste-thumb img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .taste-thumb img { z-index: 2; }
+    .taste-meta { min-width: 0; flex: 1; }
+    .taste-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+    .taste-card-title { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .taste-match {
+      font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600;
+      color: var(--accent); background: var(--accent-fill); border: 1px solid var(--accent-border);
+      padding: 2px 7px; border-radius: 999px; flex: 0 0 auto;
+    }
+    .taste-reason { margin: 0; font-size: 0.78rem; color: var(--ink-secondary); line-height: 1.42; }
+
+    .hero { padding: 36px 0 18px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
+    .hero-crumb {
+      display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px;
+      font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-muted); text-decoration: none;
+    }
+    .hero-crumb:hover { color: var(--ink); }
     .hero h1 {
       margin: 0 0 8px;
-      font-size: clamp(2rem, 3.6vw, 2.75rem);
+      font-size: clamp(1.9rem, 3.5vw, 2.65rem);
       font-weight: 700;
       line-height: 1.08;
       letter-spacing: -0.03em;
       text-wrap: balance;
     }
     .hero-lead {
-      margin: 0; max-width: 58ch; font-size: 0.98rem; line-height: 1.55; color: var(--ink-secondary);
+      margin: 0; max-width: 62ch; font-size: 0.96rem; line-height: 1.55; color: var(--ink-secondary);
     }
 
+    .hub-rail {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px;
+    }
+    .hub-pill {
+      height: 30px; padding: 0 12px; border-radius: 999px; text-decoration: none;
+      display: inline-flex; align-items: center;
+      font-size: 0.79rem; font-weight: 600;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.025); color: var(--ink-secondary);
+      transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+    .hub-pill[data-active="1"] {
+      background: rgba(255, 255, 255, 0.10); color: var(--ink); border-color: var(--border-strong);
+    }
+    .hub-pill:hover { color: var(--ink); border-color: var(--border-strong); }
+
     .spotlight {
-      margin-bottom: 28px;
+      margin-bottom: 26px;
       display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
       border-radius: 16px; overflow: hidden;
       background: var(--surface); border: 1px solid var(--border);
@@ -704,6 +1078,7 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       font-size: 0.86rem; font-weight: 700; cursor: pointer; font-family: inherit;
       transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
     }
+    .btn-sm { height: 32px; padding: 0 12px; font-size: 0.78rem; }
     .btn:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; }
     .btn-secondary { background: rgba(255, 255, 255, 0.09); color: var(--ink); border: 1px solid var(--border); }
@@ -716,7 +1091,7 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     }
 
     .controls-row {
-      margin-bottom: 20px;
+      margin-bottom: 12px;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     }
     .controls-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -724,19 +1099,33 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       position: relative; display: inline-flex; align-items: center;
     }
     .search-input {
-      width: 220px; height: 34px; padding: 0 12px 0 32px; border-radius: 999px;
+      width: 260px; height: 36px; padding: 0 38px 0 32px; border-radius: 999px;
       border: 1px solid var(--border); background: var(--surface); color: var(--ink);
       font-family: var(--font-sans); font-size: 0.84rem;
       transition: border-color 140ms ease, width 180ms var(--ease-out);
     }
     .search-input::placeholder { color: var(--ink-muted); }
-    .search-input:focus { outline: none; border-color: var(--accent-border); width: 260px; }
+    .search-input:focus { outline: none; border-color: var(--accent-border); width: 320px; }
     .search-icon {
       position: absolute; left: 11px; color: var(--ink-muted); pointer-events: none;
     }
+    .search-kbd {
+      position: absolute; right: 10px; pointer-events: none;
+      font-family: var(--font-mono); font-size: 0.68rem; color: var(--ink-muted);
+      border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px;
+    }
+    .search-telemetry {
+      margin: 0 0 16px; min-height: 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-muted);
+    }
+    .search-telemetry[hidden] { display: none; }
+    .search-telemetry strong { color: var(--accent); font-weight: 600; }
+
     @media (max-width: 640px) {
       .search-input, .search-input:focus { width: 100%; font-size: 16px; height: 38px; }
       .search-box, .controls-right { width: 100%; }
+      .search-kbd { display: none; }
     }
     .filters { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
@@ -754,7 +1143,7 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     }
 
     .submit-toggle {
-      height: 34px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+      height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer;
       border: 1px solid var(--border); background: var(--surface); color: var(--ink);
       font-family: var(--font-sans); font-size: 0.82rem; font-weight: 600;
       display: inline-flex; align-items: center; gap: 6px;
@@ -798,8 +1187,8 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       position: relative; aspect-ratio: 16 / 10; background: #090b0e; overflow: hidden;
     }
     .card-media-badges {
-      position: absolute; top: 10px; left: 10px; z-index: 2;
-      display: flex; gap: 6px;
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 2;
+      display: flex; flex-wrap: wrap; gap: 6px;
     }
     .media-pill {
       height: 22px; padding: 0 8px; border-radius: 999px;
@@ -810,6 +1199,8 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       backdrop-filter: blur(8px);
     }
     .media-pill-live { color: var(--accent); border-color: rgba(74, 222, 128, 0.4); }
+    .media-pill-match { margin-left: auto; color: var(--accent); border-color: rgba(74, 222, 128, 0.55); background: rgba(10, 22, 16, 0.85); }
+    .media-pill-match[hidden] { display: none; }
     .card-body { padding: 14px 16px 10px; flex: 1; }
     .card-title {
       margin: 0 0 4px; font-size: 1rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.3;
@@ -842,10 +1233,21 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     .empty-state[hidden] { display: none; }
     .empty-state p { margin: 0 0 14px; color: var(--ink-secondary); }
 
+    .seo-footer {
+      margin-top: 48px; padding-top: 24px; border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px;
+      font-size: 0.84rem; color: var(--ink-secondary); line-height: 1.55;
+    }
+    .seo-footer h2 { margin: 0 0 8px; font-size: 0.96rem; color: var(--ink); }
+    .seo-footer p { margin: 0 0 10px; }
+    .seo-footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
+    .seo-footer a:hover { color: var(--accent); }
+
     @media (max-width: 820px) {
       .spotlight { grid-template-columns: 1fr; }
       .spotlight-scrim { background: linear-gradient(180deg, rgba(19, 22, 27, 0) 55%, rgba(19, 22, 27, 0.92) 100%); }
       .spotlight-body { padding: 20px; }
+      .seo-footer { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -858,38 +1260,104 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
       </a>
       <nav class="nav-links" aria-label="CAPSLOCK Play navigation">
         <a href="/">Overview</a>
-        <a href="https://clay.now" target="_blank" rel="noopener">Build on Clay</a>
+        <a href="/games">Games</a>
+        <a href="https://clay.now" target="_blank" rel="noopener">Clay.now</a>
+        <button type="button" class="clay-btn" id="clay-account-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="clay-auth-modal">
+          <span class="clay-dot" aria-hidden="true"></span>
+          <span id="clay-btn-label">Sign in with Clay</span>
+        </button>
         <a href="/#download" class="nav-cta">Get the app</a>
       </nav>
     </header>
 
+    <div class="clay-backdrop" id="clay-modal-backdrop" data-open="0" aria-hidden="true">
+      <div class="clay-modal" id="clay-auth-modal" role="dialog" aria-modal="true" aria-labelledby="clay-modal-title">
+        <div class="clay-modal-top">
+          <span class="clay-pair-mark">
+            <span class="brand-led" aria-hidden="true"></span>
+            <span>CAPSLOCK</span>
+            <span class="clay-pair-x">×</span>
+            <span class="clay-orb" aria-hidden="true"></span>
+            <span>Clay</span>
+          </span>
+          <button type="button" class="clay-x-btn" id="clay-panel-close" aria-label="Close sign in">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <h2 class="clay-panel-title" id="clay-modal-title">Continue with Clay</h2>
+        <p class="clay-panel-sub">Sync your Clay.now worlds and shaders to rank what to play next.</p>
+        <div class="clay-oauth-stack">
+          <a class="clay-oauth-btn clay-oauth-gh" href="${CLAY_API_ORIGIN}/api/v1/auth/github/login?returnTo=${encodeURIComponent(`${origin}/games`)}">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
+            <span>Continue with GitHub</span>
+          </a>
+          <a class="clay-oauth-btn clay-oauth-dc" href="${CLAY_API_ORIGIN}/api/v1/auth/discord/login?returnTo=${encodeURIComponent(`${origin}/games`)}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.32 4.37a19.8 19.8 0 0 0-4.89-1.52.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.27 18.27 0 0 0-5.49 0c-.16-.39-.4-.87-.61-1.25a.08.08 0 0 0-.08-.04A19.74 19.74 0 0 0 3.67 4.37a.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.22-2a.08.08 0 0 0-.04-.11 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.24.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42Z"/></svg>
+            <span>Continue with Discord</span>
+          </a>
+        </div>
+        <a class="clay-sso-link" href="${CLAY_API_ORIGIN}/api/v1/auth/sso/check?returnTo=${encodeURIComponent(`${origin}/games`)}">Already signed in on clay.now? Sync session →</a>
+        <div class="clay-divider">or preview by handle</div>
+        <form class="clay-handle-pill" id="clay-handle-form">
+          <input id="clay-handle-input" class="clay-handle-input" type="text" placeholder="@neilsonks" autocomplete="off" aria-label="Clay handle" />
+          <button type="submit" class="clay-handle-go" id="clay-analyze-btn">Go →</button>
+        </form>
+        <p class="clay-status" id="clay-status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <section class="taste-shelf" id="taste-shelf" hidden>
+      <div class="taste-head">
+        <div>
+          <h2 class="taste-title" id="taste-title">Next games for your Clay taste</h2>
+          <p class="taste-summary" id="taste-summary"></p>
+        </div>
+        <div class="taste-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="taste-refresh-btn">Refresh picks</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="taste-switch-btn">Switch account</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="taste-signout-btn">Sign out</button>
+        </div>
+      </div>
+      <div class="taste-axes" id="taste-axes"></div>
+      <div class="taste-grid" id="taste-grid"></div>
+    </section>
+
     <section class="hero">
       <div>
-        <h1>Play right now.</h1>
-        <p class="hero-lead">Launch any web or Clay game in a clean native window with live physics sliders, daily ghost splits, and one-click remixing.</p>
+        ${category ? `<a class="hero-crumb" href="/games">← All ${allCount} games</a>` : ''}
+        <h1>${escapeHtml(heroHeading)}</h1>
+        <p class="hero-lead">${escapeHtml(heroLead)}</p>
       </div>
     </section>
+
+    ${categoryNavHtml}
 
     ${featuredHtml}
 
     <div class="controls-row">
       <div class="filters" role="group" aria-label="Filter games">
         <button type="button" class="chip" data-filter="all" data-active="1">All (${games.length})</button>
-        <button type="button" class="chip" data-filter="itch" data-active="0">itch.io (${itchCount})</button>
-        <button type="button" class="chip" data-filter="web" data-active="0">Web (${webCount})</button>
-        <button type="button" class="chip" data-filter="clay" data-active="0">Clay (${clayCount})</button>
-        <button type="button" class="chip" data-filter="live" data-active="0">Live sliders (${liveCount})</button>
+        ${itchCount > 0 ? `<button type="button" class="chip" data-filter="itch" data-active="0">itch.io (${itchCount})</button>` : ''}
+        ${webCount > 0 ? `<button type="button" class="chip" data-filter="web" data-active="0">Web (${webCount})</button>` : ''}
+        ${clayCount > 0 ? `<button type="button" class="chip" data-filter="clay" data-active="0">Clay (${clayCount})</button>` : ''}
+        ${liveCount > 0 ? `<button type="button" class="chip" data-filter="live" data-active="0">Live sliders (${liveCount})</button>` : ''}
         ${hostedCount > 0 ? `<button type="button" class="chip" data-filter="bundle" data-active="0">Hosted (${hostedCount})</button>` : ''}
       </div>
       <div class="controls-right">
-        <label class="search-box" aria-label="Search games">
+        <label class="search-box" aria-label="Search games semantically or by title">
           <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="game-search" class="search-input" type="search" placeholder="Search ${games.length} games..." autocomplete="off" />
+          <input id="game-search" class="search-input" type="search" value="${escapeHtml(initialQuery)}" placeholder="Try &quot;relaxing driving&quot; or &quot;falling sand&quot;..." autocomplete="off" />
+          <span class="search-kbd" aria-hidden="true">/</span>
         </label>
         <button type="button" class="submit-toggle" id="toggle-submit" aria-expanded="false" aria-controls="submit-panel">
           <span>+ Add a game</span>
         </button>
       </div>
+    </div>
+
+    <div class="search-telemetry tabular" id="search-telemetry" hidden>
+      <span id="search-telemetry-text"></span>
+      <span id="search-telemetry-mode"></span>
     </div>
 
     <form class="submit-panel" id="submit-panel" hidden>
@@ -904,7 +1372,7 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
         />
         <button type="submit" class="btn btn-primary" id="publish-btn">Add game</button>
       </div>
-      <p class="submit-help">Free, instant listing. Reads OpenGraph art automatically and upgrades to Live Sliders if a capslock.json manifest is present.</p>
+      <p class="submit-help">Free, instant listing. Reads OpenGraph art, computes semantic search vectors automatically, and upgrades to Live Sliders if capslock.json is present.</p>
       <p class="submit-status" id="publish-msg" role="status" aria-live="polite"></p>
     </form>
 
@@ -913,72 +1381,481 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
     </section>
 
     <div class="empty-state" id="empty-state" hidden>
-      <p>No games match this filter yet.</p>
+      <p>No games match this query yet.</p>
       <button type="button" class="btn btn-secondary" id="reset-filter">Show all games</button>
     </div>
+
+    <footer class="seo-footer">
+      <div>
+        <h2>Play free browser games, no download required</h2>
+        <p>Every game on CAPSLOCK runs directly in your browser with zero installs or launcher bloat. Install the native <a href="/#download">CAPSLOCK app</a> on macOS, Windows, or Linux/Omarchy to launch any title from your Caps Lock key with encrypted squad voice, live physics sliders, and daily ghost splits.</p>
+      </div>
+      <div>
+        <h2>Open web discovery</h2>
+        <p>Powered by <a href="/.well-known/capslock.json">capslock/0.1</a>, Cloudflare Workers AI semantic embeddings, and <a href="https://clay.now" target="_blank" rel="noopener">Clay.now</a> creative taste profiles. Machine-readable catalog at <a href="/llms.txt">/llms.txt</a> and <a href="/sitemap.xml">/sitemap.xml</a>.</p>
+      </div>
+    </footer>
   </div>
 
   <script>
     ${LIVE_PREVIEW_ENGINE_JS}
 
+    // --- 1. Ultra-Fast Foundry Bitmask Local Search + Semantic Edge Fusion ---
     const chips = Array.from(document.querySelectorAll('.chip'));
+    const grid = document.getElementById('games-grid');
     const cards = Array.from(document.querySelectorAll('.card'));
     const spotlight = document.querySelector('.spotlight');
     const emptyState = document.getElementById('empty-state');
     const searchInput = document.getElementById('game-search');
-    let activeFilter = 'all';
+    const telemetry = document.getElementById('search-telemetry');
+    const telemetryText = document.getElementById('search-telemetry-text');
+    const telemetryMode = document.getElementById('search-telemetry-mode');
 
-    function applyFilter(filter) {
+    function asciiMask(str) {
+      let lo = 0, hi = 0;
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        if (c >= 97 && c <= 122) lo |= (1 << (c - 97));
+        else if (c >= 48 && c <= 57) hi |= (1 << (c - 48));
+      }
+      return [lo, hi];
+    }
+
+    const indexedCards = cards.map((el) => {
+      const slug = el.getAttribute('data-slug') || '';
+      const title = el.getAttribute('data-title') || '';
+      const hay = el.getAttribute('data-search') || '';
+      const [lo, hi] = asciiMask(hay);
+      return {
+        el,
+        idx: Number(el.getAttribute('data-idx') || 0),
+        slug,
+        title,
+        hay,
+        lo,
+        hi,
+        src: el.getAttribute('data-source') || '',
+        plat: el.getAttribute('data-platform') || '',
+        live: el.getAttribute('data-live') === '1',
+        matchPill: el.querySelector('.media-pill-match'),
+      };
+    });
+
+    let activeFilter = 'all';
+    let semanticTimer = 0;
+    let semanticReqId = 0;
+    let semanticHitsMap = new Map();
+
+    function passesFilter(item, filter) {
+      if (filter === 'all') return true;
+      if (filter === 'live') return item.live;
+      if (filter === 'itch') return item.plat === 'itch';
+      if (filter === 'web') return item.src === 'url' && item.plat !== 'itch';
+      return item.src === filter;
+    }
+
+    function applyFilterAndRank(filter, useSemantic) {
+      const t0 = performance.now();
       activeFilter = filter;
       const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
       chips.forEach((c) => c.setAttribute('data-active', c.getAttribute('data-filter') === filter ? '1' : '0'));
+
+      if (!useSemantic) semanticHitsMap.clear();
+      const [qLo, qHi] = asciiMask(q);
+      const tokens = q ? q.split(/[^a-z0-9]+/).filter(Boolean) : [];
+
       let visibleCount = 0;
-
-      const matches = (el) => {
-        if (!el) return false;
-        const src = el.getAttribute('data-source') || '';
-        const plat = el.getAttribute('data-platform') || '';
-        const live = el.getAttribute('data-live') === '1';
-        const hay = el.getAttribute('data-search') || '';
-        if (q && !hay.includes(q)) return false;
-        if (filter === 'all') return true;
-        if (filter === 'live') return live;
-        if (filter === 'itch') return plat === 'itch';
-        if (filter === 'web') return src === 'url' && plat !== 'itch';
-        return src === filter;
-      };
-
       if (spotlight) {
-        const showSpot = matches(spotlight);
+        const spotItem = {
+          src: spotlight.getAttribute('data-source') || '',
+          plat: spotlight.getAttribute('data-platform') || '',
+          live: spotlight.getAttribute('data-live') === '1',
+        };
+        const spotHay = spotlight.getAttribute('data-search') || '';
+        const spotSlug = spotlight.getAttribute('data-slug') || '';
+        const showSpot =
+          passesFilter(spotItem, filter) &&
+          (!q || spotHay.includes(q) || semanticHitsMap.has(spotSlug));
         spotlight.style.display = showSpot ? '' : 'none';
         if (showSpot) visibleCount++;
       }
 
-      cards.forEach((card) => {
-        const show = matches(card);
-        card.style.display = show ? '' : 'none';
-        if (show) visibleCount++;
-      });
+      const scored = [];
+      for (const item of indexedCards) {
+        if (!passesFilter(item, filter)) {
+          item.el.style.display = 'none';
+          if (item.matchPill) item.matchPill.hidden = true;
+          continue;
+        }
+        if (!q) {
+          item.el.style.display = '';
+          if (item.matchPill) item.matchPill.hidden = true;
+          scored.push({ item, score: -item.idx });
+          visibleCount++;
+          continue;
+        }
+
+        let localScore = 0;
+        if ((item.lo & qLo) === qLo && (item.hi & qHi) === qHi) {
+          if (item.title === q) localScore = 100;
+          else if (item.title.startsWith(q)) localScore = 90;
+          else if (item.title.includes(q)) localScore = 76;
+          else if (item.hay.includes(q)) localScore = 58;
+          else if (tokens.length > 1) {
+            let hits = 0;
+            for (const tk of tokens) {
+              if (item.hay.includes(tk)) hits++;
+            }
+            if (hits === tokens.length) localScore = 48;
+          }
+        }
+
+        const sem = semanticHitsMap.get(item.slug);
+        if (localScore > 0 || sem) {
+          const finalScore = sem ? Math.max(localScore, sem.matchPct) + (localScore > 0 ? 15 : 0) : localScore;
+          item.el.style.display = '';
+          if (item.matchPill) {
+            if (sem && sem.matchKind === 'semantic') {
+              item.matchPill.textContent = sem.matchPct + '% vibe';
+              item.matchPill.hidden = false;
+            } else if (sem && sem.matchPct >= 75) {
+              item.matchPill.textContent = sem.matchPct + '% match';
+              item.matchPill.hidden = false;
+            } else {
+              item.matchPill.hidden = true;
+            }
+          }
+          scored.push({ item, score: finalScore });
+          visibleCount++;
+        } else {
+          item.el.style.display = 'none';
+          if (item.matchPill) item.matchPill.hidden = true;
+        }
+      }
+
+      if (grid) {
+        scored.sort((a, b) => b.score - a.score);
+        const frag = document.createDocumentFragment();
+        for (const s of scored) frag.appendChild(s.item.el);
+        grid.appendChild(frag);
+      }
 
       if (emptyState) emptyState.hidden = visibleCount > 0;
+      const elapsed = Math.max(0.05, performance.now() - t0);
+      if (telemetry && telemetryText && telemetryMode) {
+        if (!q) {
+          telemetry.hidden = true;
+        } else {
+          telemetry.hidden = false;
+          telemetryText.innerHTML = '<strong>' + visibleCount + '</strong> ' + (visibleCount === 1 ? 'game' : 'games') + ' for "' + q.replace(/</g, '&lt;') + '"';
+          if (!useSemantic) {
+            telemetryMode.textContent = elapsed.toFixed(2) + ' ms · local bitmask';
+          }
+        }
+      }
+    }
+
+    async function runSemanticEdgeSearch(rawQ) {
+      const q = rawQ.trim();
+      if (q.length < 3) return;
+      const reqId = ++semanticReqId;
+      try {
+        const res = await fetch('/api/v1/search?q=' + encodeURIComponent(q) + '&limit=48');
+        if (reqId !== semanticReqId || !res.ok) return;
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.hits)) return;
+        semanticHitsMap = new Map(data.hits.map((h) => [h.slug, h]));
+        applyFilterAndRank(activeFilter, true);
+        if (telemetryMode && q === (searchInput ? searchInput.value.trim() : '')) {
+          telemetryMode.textContent =
+            data.elapsedMs + ' ms · ' + (data.mode === 'hybrid' ? 'Workers AI semantic (' + data.vectorCount + ' vectors)' : 'edge lexical');
+        }
+      } catch {
+        // local bitmask results already shown
+      }
     }
 
     chips.forEach((btn) => {
-      btn.addEventListener('click', () => applyFilter(btn.getAttribute('data-filter') || 'all'));
+      btn.addEventListener('click', () => applyFilterAndRank(btn.getAttribute('data-filter') || 'all', semanticHitsMap.size > 0));
     });
 
     if (searchInput) {
-      searchInput.addEventListener('input', () => applyFilter(activeFilter));
+      searchInput.addEventListener('input', () => {
+        const val = searchInput.value;
+        applyFilterAndRank(activeFilter, false);
+        window.clearTimeout(semanticTimer);
+        if (val.trim().length >= 3) {
+          semanticTimer = window.setTimeout(() => runSemanticEdgeSearch(val), 150);
+        }
+      });
+      if (searchInput.value.trim().length > 0) {
+        applyFilterAndRank('all', false);
+        runSemanticEdgeSearch(searchInput.value);
+      }
     }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement !== searchInput && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')) {
+        e.preventDefault();
+        searchInput?.focus();
+      }
+    });
 
     const resetBtn = document.getElementById('reset-filter');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
         if (searchInput) searchInput.value = '';
-        applyFilter('all');
+        semanticHitsMap.clear();
+        applyFilterAndRank('all', false);
       });
     }
 
+    // --- 2. Clay.now Account Modal, Seamless clay.now Auto-SSO & Taste Shelf ---
+    const CLAY_STORAGE_KEY = 'capslock.clayAccount.v1';
+    const CLAY_SIGNOUT_KEY = 'capslock.claySignedOut.v1';
+    const clayBtn = document.getElementById('clay-account-btn');
+    const clayBtnLabel = document.getElementById('clay-btn-label');
+    const clayBackdrop = document.getElementById('clay-modal-backdrop');
+    const clayClose = document.getElementById('clay-panel-close');
+    const clayForm = document.getElementById('clay-handle-form');
+    const clayHandleInput = document.getElementById('clay-handle-input');
+    const clayAnalyzeBtn = document.getElementById('clay-analyze-btn');
+    const clayStatus = document.getElementById('clay-status');
+    const tasteShelf = document.getElementById('taste-shelf');
+    const tasteTitle = document.getElementById('taste-title');
+    const tasteSummary = document.getElementById('taste-summary');
+    const tasteAxes = document.getElementById('taste-axes');
+    const tasteGrid = document.getElementById('taste-grid');
+    const tasteRefreshBtn = document.getElementById('taste-refresh-btn');
+    const tasteSwitchBtn = document.getElementById('taste-switch-btn');
+    const tasteSignoutBtn = document.getElementById('taste-signout-btn');
+
+    function setClayModalOpen(open) {
+      if (!clayBackdrop) return;
+      clayBackdrop.setAttribute('data-open', open ? '1' : '0');
+      clayBackdrop.setAttribute('aria-hidden', open ? 'false' : 'true');
+      clayBtn?.setAttribute('aria-expanded', String(open));
+      if (open && clayHandleInput) setTimeout(() => clayHandleInput.focus(), 80);
+    }
+
+    function readClaySession() {
+      try {
+        const raw = localStorage.getItem(CLAY_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+    function writeClaySession(val) {
+      try {
+        if (!val) localStorage.removeItem(CLAY_STORAGE_KEY);
+        else {
+          localStorage.setItem(CLAY_STORAGE_KEY, JSON.stringify(val));
+          sessionStorage.removeItem(CLAY_SIGNOUT_KEY);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    function escapeInline(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function presetForRec(rec) {
+      const hay = (rec.slug + ' ' + rec.title + ' ' + rec.tagline).toLowerCase();
+      if (hay.includes('flight') || hay.includes('slipstream') || hay.includes('swing')) return 'flight';
+      if (hay.includes('sand') || hay.includes('swarm') || hay.includes('automata')) return 'automaton';
+      if (hay.includes('fluid') || hay.includes('ocean') || hay.includes('jelly')) return 'jelly';
+      if (hay.includes('prism') || hay.includes('crystal') || hay.includes('isles')) return 'prism';
+      if (hay.includes('neon') || hay.includes('dash') || hay.includes('runner')) return 'runner';
+      return 'sanctuary';
+    }
+    function seedForSlug(s) {
+      let h = 2166136261;
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return h >>> 0;
+    }
+
+    function renderTasteShelf(data) {
+      if (!tasteShelf || !tasteTitle || !tasteSummary || !tasteAxes || !tasteGrid) return;
+      tasteTitle.textContent = 'Next games for @' + data.profile.handle + ' · from your Clay taste';
+      tasteSummary.textContent = data.tasteSummary;
+      tasteAxes.innerHTML = (data.tasteAxes || [])
+        .map((a) => '<span class="tag tag-accent">' + escapeInline(a) + '</span>')
+        .join('');
+      tasteGrid.innerHTML = (data.recommendations || [])
+        .map((rec) => {
+          const preset = presetForRec(rec);
+          const seed = seedForSlug(rec.slug || rec.title);
+          const img = rec.thumbnailUrl
+            ? '<img src="' + escapeInline(rec.thumbnailUrl) + '" alt="" loading="lazy" onload="this.parentElement&&this.parentElement.setAttribute(\'data-has-photo\',\'1\')" onerror="this.remove()" />'
+            : '';
+          return (
+            '<a class="taste-card" href="' + escapeInline(rec.playPageUrl) + '">' +
+              '<div class="taste-thumb">' +
+                '<canvas class="live-preview-canvas" width="164" height="124" data-preset="' + preset + '" data-seed="' + seed + '" aria-hidden="true"></canvas>' +
+                img +
+              '</div>' +
+              '<div class="taste-meta">' +
+                '<div class="taste-card-top">' +
+                  '<span class="taste-card-title">' + escapeInline(rec.title) + '</span>' +
+                  '<span class="taste-match tabular">' + rec.matchPct + '% match</span>' +
+                '</div>' +
+                '<p class="taste-reason">' + escapeInline(rec.reason) + '</p>' +
+              '</div>' +
+            '</a>'
+          );
+        })
+        .join('');
+      tasteShelf.hidden = false;
+      if (clayBtnLabel) clayBtnLabel.textContent = '@' + data.profile.handle + ' · Clay';
+      if (window.__registerCapslockCanvas) {
+        tasteGrid.querySelectorAll('.live-preview-canvas').forEach((c) => window.__registerCapslockCanvas(c));
+      }
+    }
+
+    async function loadClayTaste(session, refresh) {
+      if (!session) return;
+      if (clayStatus) {
+        clayStatus.style.color = '#a4aebc';
+        clayStatus.textContent = 'Analyzing Clay.now taste profile...';
+      }
+      const headers = {};
+      let url = '/api/v1/taste/recommend';
+      const params = new URLSearchParams();
+      if (session.handle) params.set('handle', session.handle);
+      if (refresh) params.set('refresh', '1');
+      if (params.toString()) url += '?' + params.toString();
+      if (session.token) headers['Authorization'] = 'Bearer ' + session.token;
+
+      try {
+        const res = await fetch(url, { headers });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          if (clayStatus) {
+            clayStatus.style.color = '#f87171';
+            clayStatus.textContent = data.error || 'Could not load Clay taste profile.';
+          }
+          return;
+        }
+        writeClaySession({ ...session, handle: data.profile.handle });
+        renderTasteShelf(data);
+        setClayModalOpen(false);
+        if (clayStatus) clayStatus.textContent = '';
+      } catch {
+        if (clayStatus) {
+          clayStatus.style.color = '#f87171';
+          clayStatus.textContent = 'Could not reach Clay taste engine. Try again.';
+        }
+      }
+    }
+
+    if (clayBtn) {
+      clayBtn.addEventListener('click', () => {
+        const isOpen = clayBackdrop?.getAttribute('data-open') === '1';
+        setClayModalOpen(!isOpen);
+      });
+    }
+    if (clayClose) clayClose.addEventListener('click', () => setClayModalOpen(false));
+    if (clayBackdrop) {
+      clayBackdrop.addEventListener('click', (e) => {
+        if (e.target === clayBackdrop) setClayModalOpen(false);
+      });
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && clayBackdrop?.getAttribute('data-open') === '1') {
+        setClayModalOpen(false);
+      }
+    });
+    if (clayForm && clayHandleInput) {
+      clayForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const handle = clayHandleInput.value.trim().replace(/^@/, '');
+        if (!handle) return;
+        if (clayAnalyzeBtn) clayAnalyzeBtn.disabled = true;
+        await loadClayTaste({ handle }, false);
+        if (clayAnalyzeBtn) clayAnalyzeBtn.disabled = false;
+      });
+    }
+    if (tasteRefreshBtn) {
+      tasteRefreshBtn.addEventListener('click', () => loadClayTaste(readClaySession(), true));
+    }
+    if (tasteSwitchBtn) {
+      tasteSwitchBtn.addEventListener('click', () => setClayModalOpen(true));
+    }
+    if (tasteSignoutBtn) {
+      tasteSignoutBtn.addEventListener('click', () => {
+        writeClaySession(null);
+        try { sessionStorage.setItem(CLAY_SIGNOUT_KEY, '1'); } catch {}
+        if (tasteShelf) tasteShelf.hidden = true;
+        if (clayBtnLabel) clayBtnLabel.textContent = 'Sign in with Clay';
+      });
+    }
+
+    // Complete Clay OAuth redirect (?auth_code=...), restore local session, or auto-detect active clay.now sign-in
+    (async function bootClayAccount() {
+      const params = new URLSearchParams(window.location.search);
+      const authCode = params.get('auth_code');
+      const clayHandleParam = params.get('clay');
+      if (params.has('clay_sso')) {
+        params.delete('clay_sso');
+        const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+        window.history.replaceState({}, '', clean);
+      }
+      if (authCode) {
+        params.delete('auth_code');
+        const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+        window.history.replaceState({}, '', cleanUrl);
+        try {
+          const exRes = await fetch('/api/v1/clay/exchange', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ code: authCode }),
+          });
+          const ex = await exRes.json();
+          if (ex.ok && ex.sessionToken && ex.user?.handle) {
+            const sess = { token: ex.sessionToken, handle: ex.user.handle };
+            writeClaySession(sess);
+            await loadClayTaste(sess, false);
+            return;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (clayHandleParam) {
+        await loadClayTaste({ handle: clayHandleParam.replace(/^@/, '') }, false);
+        return;
+      }
+      const existing = readClaySession();
+      if (existing && (existing.token || existing.handle)) {
+        await loadClayTaste(existing, false);
+        return;
+      }
+      // Seamless SSO: if the user is already signed in on clay.now, sign them in silently!
+      let signedOutManually = false;
+      try { signedOutManually = sessionStorage.getItem(CLAY_SIGNOUT_KEY) === '1'; } catch {}
+      if (!signedOutManually) {
+        try {
+          const ssoRes = await fetch('${CLAY_API_ORIGIN}/api/v1/auth/sso', {
+            credentials: 'include',
+          });
+          if (ssoRes.ok) {
+            const sso = await ssoRes.json();
+            if (sso.authenticated && sso.sessionToken && sso.user?.handle) {
+              const sess = { token: sso.sessionToken, handle: sso.user.handle };
+              writeClaySession(sess);
+              await loadClayTaste(sess, false);
+            }
+          }
+        } catch {
+          // silent fallback when third-party cookies are blocked or Clay API is offline
+        }
+      }
+    })();
+
+    // --- 3. Add a game panel ---
     const toggleBtn = document.getElementById('toggle-submit');
     const panel = document.getElementById('submit-panel');
     const urlInput = document.getElementById('publish-url');
@@ -1000,7 +1877,7 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
         submitBtn.disabled = true;
         submitBtn.textContent = 'Adding...';
         msg.style.color = '#a4aebc';
-        msg.textContent = 'Reading game metadata...';
+        msg.textContent = 'Reading game metadata and computing search embedding...';
         try {
           const res = await fetch('/api/v1/publish/url', {
             method: 'POST',
@@ -1030,11 +1907,100 @@ export function renderGamesDirectoryHtml(games: FeedGameItem[], today: string): 
 </html>`;
 }
 
-export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today: string): string {
+export function renderPlayPageHtml(
+  game: FeedGameItem,
+  ghosts: GhostRow[],
+  today: string,
+  opts: PlayPageRenderOptions = {}
+): string {
+  const origin = (opts.origin || 'https://capslock.run').replace(/\/+$/, '');
+  const categories = opts.categories ?? [];
+  const relatedGames = opts.relatedGames ?? [];
+  const canonicalUrl = `${origin}/play/${encodeURIComponent(game.slug)}`;
+  const markdownUrl = `${origin}/play/${encodeURIComponent(game.slug)}.md`;
   const readableDay = formatReadableDate(today);
   const palette = buildBackdropPalette(game.slug, game.sourceKind);
   const preset = classifyPreviewPreset(game);
   const seed = hashSlug(game.slug);
+
+  const pageTitle = `Play ${game.title} Free Online (No Download) | CAPSLOCK`;
+  const pageDescription = `${game.tagline} Play ${game.title} free in your browser with zero download, or open in CAPSLOCK for daily ghost splits and squad voice.`;
+
+  const jsonLdGraph = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${origin}/#org`,
+        name: 'CAPSLOCK',
+        url: origin,
+        logo: `${origin}/images/capslock-icon.webp`,
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${origin}/#website`,
+        url: origin,
+        name: 'CAPSLOCK',
+        publisher: { '@id': `${origin}/#org` },
+      },
+      {
+        '@type': ['VideoGame', 'WebApplication'],
+        '@id': `${canonicalUrl}#game`,
+        name: game.title,
+        description: game.tagline,
+        url: canonicalUrl,
+        image: game.thumbnailUrl || `${origin}/images/ui-play.webp`,
+        genre: [game.genre, ...categories.map((c) => c.label)],
+        applicationCategory: 'Game',
+        operatingSystem: 'Web Browser, macOS, Windows, Linux',
+        gamePlatform: ['Web Browser', 'macOS', 'Windows', 'Linux'],
+        playMode: game.tags.some((t) => /multi|party|coop|pvp|io/i.test(t)) ? ['MultiPlayer', 'SinglePlayer'] : ['SinglePlayer'],
+        author: {
+          '@type': 'Person',
+          name: `@${game.authorHandle}`,
+        },
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+          availability: 'https://schema.org/InStock',
+        },
+        isPartOf: { '@id': `${origin}/#website` },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'CAPSLOCK', item: origin },
+          { '@type': 'ListItem', position: 2, name: 'Games', item: `${origin}/games` },
+          ...(categories[0]
+            ? [{ '@type': 'ListItem', position: 3, name: categories[0].label, item: `${origin}/games/${categories[0].slug}` }]
+            : []),
+          { '@type': 'ListItem', position: categories[0] ? 4 : 3, name: game.title, item: canonicalUrl },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: `Does ${game.title} require a download?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: `No. ${game.title} runs directly in your web browser for free with zero download. You can also open it via ${game.portalUri} inside the native CAPSLOCK overlay for full-screen focus, squad voice, and daily ghost splits.`,
+            },
+          },
+          {
+            '@type': 'Question',
+            name: `Can I remix ${game.title} or race daily ghosts?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: `${game.title} supports shared daily seeds (${today}) on CAPSLOCK and one-click remixing via Clay.now.`,
+            },
+          },
+        ],
+      },
+    ],
+  };
 
   const ghostRowsHtml =
     ghosts.length > 0
@@ -1052,22 +2018,64 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
           .join('')
       : `<p class="ghost-empty">No runs posted yet today. Launch a seeded run in CAPSLOCK to set the first time.</p>`;
 
-  const secondaryLabel = game.sourceKind === 'bundle' ? 'Play in browser' : 'Race today’s seed';
+  const secondaryLabel = 'Play in browser';
   const canInlineEmbed = game.sourceKind === 'bundle';
+
+  const relatedHtml =
+    relatedGames.length > 0
+      ? `
+    <section class="related-panel" aria-labelledby="related-heading">
+      <div class="related-head">
+        <h2 id="related-heading">More games like ${escapeHtml(game.title)}</h2>
+        <a href="${categories[0] ? `/games/${encodeURIComponent(categories[0].slug)}` : '/games'}">Explore ${escapeHtml(categories[0]?.shortLabel || 'all')} →</a>
+      </div>
+      <div class="related-grid">
+        ${relatedGames
+          .map(
+            (r, idx) => `
+          <a class="related-card" style="--stagger:${idx}" href="${escapeHtml(r.game.playPageUrl)}">
+            <div class="related-thumb">
+              <canvas class="live-preview-canvas" width="128" height="96" data-preset="${classifyPreviewPreset(r.game)}" data-seed="${hashSlug(r.game.slug)}" aria-hidden="true"></canvas>
+              ${
+                r.game.thumbnailUrl
+                  ? `<img src="${escapeHtml(r.game.thumbnailUrl)}" alt="${escapeHtml(r.game.title)}" loading="lazy" decoding="async" onload="this.parentElement&&this.parentElement.setAttribute('data-has-photo','1')" onerror="this.remove()" />`
+                  : ''
+              }
+            </div>
+            <div class="related-body">
+              <div class="related-top">
+                <span class="related-title">${escapeHtml(r.game.title)}</span>
+                <span class="related-pct tabular">${r.matchPct}%</span>
+              </div>
+              <span class="related-reason">${escapeHtml(r.reason)}</span>
+            </div>
+          </a>`
+          )
+          .join('')}
+      </div>
+    </section>`
+      : '';
 
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${escapeHtml(game.title)} · CAPSLOCK Play</title>
-  <meta property="og:title" content="${escapeHtml(game.title)} on CAPSLOCK" />
-  <meta property="og:description" content="${escapeHtml(game.tagline)}" />
+  <title>${escapeHtml(pageTitle)}</title>
+  <meta name="description" content="${escapeHtml(pageDescription)}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <link rel="alternate" type="text/markdown" href="${escapeHtml(markdownUrl)}" title="${escapeHtml(game.title)} Markdown" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:title" content="${escapeHtml(pageTitle)}" />
+  <meta property="og:description" content="${escapeHtml(pageDescription)}" />
   ${game.thumbnailUrl ? `<meta property="og:image" content="${escapeHtml(game.thumbnailUrl)}" />` : ''}
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/images/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script type="application/ld+json">${safeJsonLd(jsonLdGraph)}</script>
   <style>
     ${SHARED_BASE_CSS}
 
@@ -1125,6 +2133,15 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
         linear-gradient(180deg, rgba(9, 11, 14, 0.22) 0%, rgba(9, 11, 14, 0.72) 100%);
     }
 
+    @keyframes modalEnter {
+      from { opacity: 0; transform: translateY(12px) scale(0.978); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.84); }
+    }
+
     .modal-wrap {
       position: relative;
       z-index: 2;
@@ -1133,16 +2150,31 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
     }
     .modal-card {
       position: relative;
-      border-radius: 20px;
+      border-radius: 22px;
       overflow: hidden;
-      background: rgba(16, 19, 24, 0.80);
-      backdrop-filter: blur(26px) saturate(165%);
+      background: rgba(15, 18, 23, 0.82);
+      backdrop-filter: blur(28px) saturate(165%);
       border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow:
-        0 32px 90px rgba(0, 0, 0, 0.58),
+        0 34px 96px rgba(0, 0, 0, 0.60),
         0 10px 28px rgba(0, 0, 0, 0.36),
-        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      animation: modalEnter 320ms var(--ease-out) both;
+      --mx: 50%;
+      --my: 0%;
     }
+    .modal-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(460px circle at var(--mx) var(--my), rgba(74, 222, 128, 0.11), transparent 62%);
+      transition: opacity 260ms ease;
+    }
+    .modal-card[data-glare="1"]::before { opacity: 1; }
+    .modal-card:hover .cover-media { transform: scale(1.022); }
 
     .top-crumb {
       position: absolute;
@@ -1240,21 +2272,43 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
       max-width: 58ch;
     }
 
-    .actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 999px; background: var(--accent); margin-right: 6px;
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+      animation: pulseDot 2.2s ease-in-out infinite;
+    }
+
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      height: 44px; padding: 0 18px; border-radius: 999px; text-decoration: none;
-      font-weight: 700; font-size: 0.88rem; cursor: pointer; font-family: inherit;
-      transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      height: 42px; padding: 0 16px; border-radius: 999px; text-decoration: none;
+      font-weight: 700; font-size: 0.85rem; cursor: pointer; font-family: inherit; white-space: nowrap;
+      transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, box-shadow 180ms ease, color 150ms ease;
     }
     .btn:active { transform: scale(0.97); }
-    .btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; }
+    .btn-primary {
+      background: var(--accent); color: var(--accent-ink); border: 0; padding: 0 18px;
+      box-shadow: 0 6px 20px rgba(74, 222, 128, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .btn-primary svg { transition: transform 180ms var(--ease-out); }
     .btn-secondary { background: rgba(255, 255, 255, 0.10); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.16); }
-    .btn-subtle { background: rgba(255, 255, 255, 0.04); color: var(--ink-secondary); border: 1px solid rgba(255, 255, 255, 0.10); }
+    .btn-subtle { background: rgba(255, 255, 255, 0.045); color: var(--ink-secondary); border: 1px solid rgba(255, 255, 255, 0.11); padding: 0 14px; }
+    .btn-copy[data-copied="1"] {
+      color: var(--accent); border-color: rgba(74, 222, 128, 0.5); background: rgba(74, 222, 128, 0.12);
+    }
+    .icon-swap { position: relative; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; }
+    .icon-swap svg {
+      position: absolute; inset: 0;
+      transition: transform 180ms var(--ease-out), opacity 150ms ease;
+    }
+    .icon-swap .ic-check { opacity: 0; transform: scale(0.6); }
+    .btn-copy[data-copied="1"] .ic-copy { opacity: 0; transform: scale(0.6); }
+    .btn-copy[data-copied="1"] .ic-check { opacity: 1; transform: scale(1); }
     @media (hover: hover) and (pointer: fine) {
-      .btn-primary:hover { background: #60e893; }
-      .btn-secondary:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.24); }
-      .btn-subtle:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.20); }
+      .btn-primary:hover { background: #60e893; box-shadow: 0 8px 26px rgba(74, 222, 128, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+      .btn-primary:hover svg { transform: translateX(2px); }
+      .btn-secondary:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.25); }
+      .btn-subtle:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08); }
     }
 
     .ghost-box {
@@ -1285,6 +2339,55 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
       .foot a:hover { color: var(--ink); }
     }
 
+    .badge-link { text-decoration: none; transition: border-color 140ms ease, color 140ms ease; }
+    .badge-link:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.25); }
+
+    .geo-summary {
+      margin-top: 16px; padding: 12px 14px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 0.8rem; line-height: 1.5; color: var(--ink-secondary);
+    }
+    .geo-summary strong { color: var(--ink); }
+
+    .related-panel {
+      margin-top: 16px; padding: 18px 20px; border-radius: 18px;
+      background: rgba(15, 18, 23, 0.78);
+      backdrop-filter: blur(22px) saturate(155%);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      animation: modalEnter 360ms var(--ease-out) 60ms both;
+    }
+    .related-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;
+    }
+    .related-head h2 { margin: 0; font-size: 0.96rem; font-weight: 700; letter-spacing: -0.015em; }
+    .related-head a { color: var(--accent); text-decoration: none; font-size: 0.8rem; font-weight: 600; }
+    .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .related-card {
+      display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 12px;
+      background: rgba(9, 11, 14, 0.56); border: 1px solid rgba(255, 255, 255, 0.08);
+      text-decoration: none; color: inherit;
+      transition: border-color 150ms ease, transform 180ms var(--ease-out), background-color 150ms ease;
+      animation: modalEnter 300ms var(--ease-out) calc(90ms + var(--stagger, 0) * 35ms) both;
+    }
+    .related-card:active { transform: scale(0.985); }
+    @media (hover: hover) and (pointer: fine) {
+      .related-card:hover { border-color: rgba(74, 222, 128, 0.42); background: rgba(14, 20, 18, 0.76); transform: translateY(-2px); }
+    }
+    .related-thumb {
+      width: 64px; height: 48px; border-radius: 8px; overflow: hidden; flex: 0 0 64px;
+      background: #0d1218; position: relative;
+    }
+    .related-thumb canvas, .related-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .related-thumb img { z-index: 2; }
+    .related-body { min-width: 0; flex: 1; }
+    .related-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
+    .related-title { font-size: 0.84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .related-pct { font-family: var(--font-mono); font-size: 0.68rem; color: var(--accent); flex: 0 0 auto; }
+    .related-reason { display: block; font-size: 0.74rem; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 560px) {
+      .related-grid { grid-template-columns: 1fr; }
+    }
+
     @media (prefers-reduced-transparency: reduce) {
       .modal-card { background: #14171c; backdrop-filter: none; }
       .top-crumb { background: #0e1014; backdrop-filter: none; }
@@ -1312,7 +2415,7 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
   </div>
 
   <main class="modal-wrap">
-    <article class="modal-card">
+    <article class="modal-card" id="play-modal-card">
       <a class="top-crumb" href="/games">← All games</a>
       <div class="cover-wrap" id="hero-cover-wrap">
         ${renderGamePreviewStack(game, true)}
@@ -1327,8 +2430,14 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
       <div class="body">
         <div class="badges">
           <span class="badge">${escapeHtml(sourceLabel(game))}</span>
-          ${game.hasLiveControls ? '<span class="badge badge-live">Live sliders</span>' : ''}
-          ${game.hasDailySeed ? `<span class="badge tabular">Daily seed · ${escapeHtml(readableDay)}</span>` : ''}
+          ${categories
+            .map(
+              (c) =>
+                `<a class="badge badge-link" href="/games/${encodeURIComponent(c.slug)}">${escapeHtml(c.shortLabel)}</a>`
+            )
+            .join('')}
+          ${game.hasLiveControls ? '<span class="badge badge-live"><span class="live-dot" aria-hidden="true"></span>Live sliders</span>' : ''}
+          ${game.hasDailySeed ? `<span class="badge tabular">${!game.hasLiveControls ? '<span class="live-dot" aria-hidden="true"></span>' : ''}Daily seed · ${escapeHtml(readableDay)}</span>` : ''}
           <span class="badge">@${escapeHtml(game.authorHandle)}</span>
         </div>
 
@@ -1341,8 +2450,17 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
             <span>Open in CAPSLOCK</span>
           </a>
           <a class="btn btn-secondary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">${secondaryLabel}</a>
-          <a class="btn btn-subtle" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener">Remix in Clay</a>
-          <button type="button" class="btn btn-subtle" id="copy-portal-btn" data-uri="${escapeHtml(game.portalUri)}">Copy invite link</button>
+          <a class="btn btn-subtle" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+            <span>Remix</span>
+          </a>
+          <button type="button" class="btn btn-subtle btn-copy" id="copy-portal-btn" data-copied="0" data-uri="${escapeHtml(game.portalUri)}">
+            <span class="icon-swap" aria-hidden="true">
+              <svg class="ic-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <svg class="ic-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </span>
+            <span id="copy-portal-label">Copy link</span>
+          </button>
         </div>
 
         <div class="ghost-box">
@@ -1353,12 +2471,17 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
           ${ghostRowsHtml}
         </div>
 
+        <div class="geo-summary">
+          <strong>Quick play:</strong> ${escapeHtml(game.title)} runs free in your browser with zero download. Press Caps Lock in the native <a href="/#download" style="color:var(--accent);text-decoration:none">CAPSLOCK overlay</a> on macOS, Windows, or Linux/Omarchy to launch full-screen with encrypted squad voice and daily ghost splits.
+        </div>
+
         <div class="foot">
           <span>One key for games, agents, and your friends.</span>
           <a href="/#download">Download CAPSLOCK →</a>
         </div>
       </div>
     </article>
+    ${relatedHtml}
   </main>
 
   <script>
@@ -1424,16 +2547,37 @@ export function renderPlayPageHtml(game: FeedGameItem, ghosts: GhostRow[], today
       });
     }
 
+    // Subtle interactive specular sheen tracking pointer across the frosted modal
+    const modalCard = document.getElementById('play-modal-card');
+    if (modalCard && window.matchMedia && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      modalCard.addEventListener('pointermove', (e) => {
+        const rect = modalCard.getBoundingClientRect();
+        modalCard.style.setProperty('--mx', (e.clientX - rect.left).toFixed(1) + 'px');
+        modalCard.style.setProperty('--my', (e.clientY - rect.top).toFixed(1) + 'px');
+        modalCard.setAttribute('data-glare', '1');
+      }, { passive: true });
+      modalCard.addEventListener('pointerleave', () => {
+        modalCard.setAttribute('data-glare', '0');
+      });
+    }
+
     const copyBtn = document.getElementById('copy-portal-btn');
-    if (copyBtn) {
+    const copyLabel = document.getElementById('copy-portal-label');
+    if (copyBtn && copyLabel) {
+      let resetTimer = 0;
       copyBtn.addEventListener('click', async () => {
         const uri = copyBtn.getAttribute('data-uri') || '';
         try {
           await navigator.clipboard.writeText(uri);
-          copyBtn.textContent = 'Link copied';
-          setTimeout(() => { copyBtn.textContent = 'Copy invite link'; }, 1800);
+          copyBtn.setAttribute('data-copied', '1');
+          copyLabel.textContent = 'Copied';
+          window.clearTimeout(resetTimer);
+          resetTimer = window.setTimeout(() => {
+            copyBtn.setAttribute('data-copied', '0');
+            copyLabel.textContent = 'Copy link';
+          }, 1800);
         } catch {
-          copyBtn.textContent = uri;
+          copyLabel.textContent = uri;
         }
       });
     }
