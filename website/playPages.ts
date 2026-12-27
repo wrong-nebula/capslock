@@ -2660,29 +2660,53 @@ export function renderPlayPageHtml(
     @media (hover: hover) and (pointer: fine) {
       .theater-pill:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
     }
-    .theater-pill-accent { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .theater-pill-accent {
+      background: rgba(74, 222, 128, 0.14);
+      color: var(--accent);
+      border-color: rgba(74, 222, 128, 0.36);
+    }
     @media (hover: hover) and (pointer: fine) {
-      .theater-pill-accent:hover { color: var(--accent-ink); background: #60e893; }
+      .theater-pill-accent:hover {
+        color: #86efac;
+        background: rgba(74, 222, 128, 0.22);
+        border-color: rgba(74, 222, 128, 0.52);
+      }
     }
 
+    @keyframes bannerIn {
+      from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
     .squad-banner {
-      margin-bottom: 16px; padding: 12px 14px; border-radius: 13px;
-      background: rgba(74, 222, 128, 0.10); border: 1px solid rgba(74, 222, 128, 0.36);
+      margin-bottom: 16px; padding: 11px 12px 11px 14px; border-radius: 13px;
+      background: rgba(74, 222, 128, 0.08); border: 1px solid rgba(74, 222, 128, 0.28);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      animation: bannerIn 180ms var(--ease-out) both;
     }
     .squad-banner[hidden] { display: none; }
-    .squad-info { display: flex; flex-direction: column; gap: 2px; }
-    .squad-code { font-family: var(--font-mono); font-size: 0.76rem; font-weight: 600; color: var(--accent); }
-    .squad-sub { font-size: 0.82rem; color: var(--ink-secondary); }
-    .squad-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .squad-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .squad-code { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600; color: var(--accent); letter-spacing: 0.02em; }
+    .squad-sub { font-size: 0.8rem; color: var(--ink-secondary); }
+    .squad-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .squad-close {
+      width: 28px; height: 28px; padding: 0; border-radius: 999px;
+      border: 1px solid transparent; background: transparent; color: var(--ink-muted);
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      transition: background-color 130ms ease, color 130ms ease, transform 130ms var(--ease-out);
+    }
+    .squad-close:active { transform: scale(0.92); }
+    @media (hover: hover) and (pointer: fine) {
+      .squad-close:hover { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
+    }
     .modal-card {
       position: relative;
       border-radius: 20px;
       overflow: visible;
-      background: rgba(15, 18, 23, 0.84);
+      background: rgba(15, 18, 23, 0.85);
       backdrop-filter: blur(26px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.13);
       box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
         0 28px 80px rgba(0, 0, 0, 0.56),
         0 8px 24px rgba(0, 0, 0, 0.34);
       animation: modalEnter 160ms var(--ease-out) both;
@@ -2723,6 +2747,11 @@ export function renderPlayPageHtml(
       background: #0a0c0f;
     }
     .cover-wrap[data-embeddable="1"] { cursor: pointer; }
+    .cover-wrap .cover-media,
+    .cover-wrap .live-preview-canvas {
+      transition: transform 420ms var(--ease-out);
+      will-change: transform;
+    }
     .cover-melt {
       position: absolute;
       inset: 0;
@@ -2745,19 +2774,48 @@ export function renderPlayPageHtml(
       border-radius: 999px;
       display: grid;
       place-items: center;
-      background: rgba(11, 13, 16, 0.72);
+      background: rgba(11, 13, 16, 0.74);
       border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
       color: var(--ink);
       backdrop-filter: blur(12px);
       transform: scale(0.92);
-      transition: transform 180ms var(--ease-out), background-color 150ms ease;
+      transition: transform 180ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
     }
     @media (hover: hover) and (pointer: fine) {
-      .cover-wrap[data-embeddable="1"]:hover .cover-media { transform: scale(1.022); }
+      .cover-wrap[data-embeddable="1"]:hover .cover-media,
+      .cover-wrap[data-embeddable="1"]:hover .live-preview-canvas { transform: scale(1.022); }
       .cover-wrap[data-embeddable="1"]:hover .cover-play-affordance { opacity: 1; }
-      .cover-wrap[data-embeddable="1"]:hover .cover-play-disc { transform: scale(1); }
+      .cover-wrap[data-embeddable="1"]:hover .cover-play-disc { transform: scale(1); border-color: rgba(255, 255, 255, 0.34); }
     }
     .cover-wrap[data-embeddable="1"]:active .cover-play-disc { transform: scale(0.95); }
+    .cover-wrap[data-embeddable="1"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .embed-loader {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(9, 11, 14, 0.72);
+      backdrop-filter: blur(10px);
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      pointer-events: none;
+    }
+    .modal-wrap[data-theater="1"] .embed-loader[data-loading="1"] { display: flex; }
+    .embed-spinner {
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-top-color: var(--accent);
+      animation: spin 680ms linear infinite;
+    }
     .inline-embed {
       position: absolute;
       inset: 0;
@@ -2766,9 +2824,12 @@ export function renderPlayPageHtml(
       height: 100%;
       border: 0;
       background: #090b0e;
+      opacity: 0;
+      transition: opacity 220ms ease;
     }
+    .inline-embed[data-ready="1"] { opacity: 1; }
 
-    .body { padding: 20px 26px 22px; }
+    .body { padding: 20px 26px 24px; }
     .meta-line {
       display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px;
       font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-muted);
@@ -2795,6 +2856,7 @@ export function renderPlayPageHtml(
       line-height: 1.55;
       color: var(--ink-secondary);
       max-width: 58ch;
+      text-wrap: pretty;
     }
 
     .actions {
@@ -2853,7 +2915,15 @@ export function renderPlayPageHtml(
       border-color: rgba(74, 222, 128, 0.45);
       background: rgba(74, 222, 128, 0.12);
     }
-    .icon-btn[aria-pressed="true"] svg.ic-heart { fill: currentColor; }
+    @keyframes heartPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+    .icon-btn[aria-pressed="true"] svg.ic-heart {
+      fill: currentColor;
+      animation: heartPop 240ms var(--ease-out);
+    }
     .icon-btn .ic-swap {
       position: relative; width: 16px; height: 16px;
       display: inline-flex; align-items: center; justify-content: center;
@@ -2906,12 +2976,15 @@ export function renderPlayPageHtml(
       right: 0;
       bottom: calc(100% + 8px);
       z-index: 30;
-      min-width: 192px;
+      min-width: 196px;
       padding: 6px;
       border-radius: 14px;
-      background: #13171d;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58);
+      background: rgba(19, 23, 29, 0.95);
+      backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07),
+        0 18px 46px rgba(0, 0, 0, 0.60);
       transform-origin: bottom right;
       opacity: 0;
       transform: scale(0.96) translateY(4px);
@@ -2925,6 +2998,11 @@ export function renderPlayPageHtml(
       pointer-events: auto;
       visibility: visible;
       transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s;
+    }
+    .more-sep {
+      height: 1px;
+      margin: 4px 6px;
+      background: rgba(255, 255, 255, 0.08);
     }
     .more-item {
       width: 100%;
@@ -2945,9 +3023,27 @@ export function renderPlayPageHtml(
       transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out);
     }
     .more-item:active { transform: scale(0.98); }
+    .more-item:focus-visible { outline: none; background: rgba(255, 255, 255, 0.09); color: var(--ink); }
     @media (hover: hover) and (pointer: fine) {
       .more-item:hover { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
     }
+    .more-ic-swap {
+      position: relative;
+      width: 15px;
+      height: 15px;
+      flex: 0 0 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .more-ic-swap svg {
+      position: absolute;
+      inset: 0;
+      transition: transform 180ms var(--ease-out), opacity 180ms ease, filter 180ms ease;
+    }
+    .more-ic-swap .ic-done { opacity: 0; transform: scale(0.84); filter: blur(2px); }
+    .more-item[data-copied="1"] .more-ic-swap .ic-base { opacity: 0; transform: scale(0.84); filter: blur(2px); }
+    .more-item[data-copied="1"] .more-ic-swap .ic-done { opacity: 1; transform: scale(1); filter: blur(0); }
     @keyframes labelBlurIn {
       from { filter: blur(2.5px); opacity: 0.45; transform: translateY(2px); }
       to { filter: blur(0); opacity: 1; transform: translateY(0); }
@@ -2976,24 +3072,26 @@ export function renderPlayPageHtml(
     .ghost-row .score { color: var(--ink); font-weight: 700; }
     .ghost-row .time { color: var(--ink-secondary); }
     .ghost-line {
-      margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.08);
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
       font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-muted);
     }
-    .ghost-line a { color: var(--ink-secondary); text-decoration: none; font-family: var(--font-sans); font-weight: 600; }
+    .ghost-line a { color: var(--ink-secondary); text-decoration: none; font-family: var(--font-sans); font-weight: 600; transition: color 140ms ease; }
     .ghost-line a:hover { color: var(--ink); }
 
     .related-panel {
-      margin-top: 14px; padding: 16px 18px; border-radius: 18px;
-      background: rgba(15, 18, 23, 0.78);
+      margin-top: 14px; padding: 18px 20px; border-radius: 20px;
+      background: rgba(15, 18, 23, 0.80);
       backdrop-filter: blur(22px) saturate(155%);
       border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .related-head {
       display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;
     }
     .related-head h2 { margin: 0; font-size: 0.94rem; font-weight: 700; letter-spacing: -0.015em; }
-    .related-head a { color: var(--accent); text-decoration: none; font-size: 0.8rem; font-weight: 600; }
+    .related-head a { color: var(--accent); text-decoration: none; font-size: 0.8rem; font-weight: 600; transition: opacity 140ms ease; }
+    .related-head a:hover { opacity: 0.85; }
     .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .related-card {
       display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 12px;
@@ -3004,12 +3102,17 @@ export function renderPlayPageHtml(
     .related-card:active { transform: scale(0.985); }
     @media (hover: hover) and (pointer: fine) {
       .related-card:hover { border-color: rgba(255, 255, 255, 0.24); background: rgba(20, 24, 30, 0.80); transform: translateY(-1px); }
+      .related-card:hover .related-thumb img,
+      .related-card:hover .related-thumb canvas { transform: scale(1.05); }
     }
     .related-thumb {
       width: 64px; height: 48px; border-radius: 8px; overflow: hidden; flex: 0 0 64px;
       background: #0d1218; position: relative;
     }
-    .related-thumb canvas, .related-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .related-thumb canvas, .related-thumb img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      transition: transform 280ms var(--ease-out);
+    }
     .related-thumb img { z-index: 2; }
     .related-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
     .related-title { font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3019,15 +3122,23 @@ export function renderPlayPageHtml(
     }
 
     @media (prefers-reduced-transparency: reduce) {
-      .modal-card { background: #14171c; backdrop-filter: none; }
+      .modal-card, .related-panel, .more-popover { background: #14171c; backdrop-filter: none; }
       .top-crumb { background: #0e1014; backdrop-filter: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       .parallax-layer { transform: scale(1.04) !important; }
+      .modal-card, .modal-wrap[data-theater="1"] .modal-card, .squad-banner,
+      .icon-btn[aria-pressed="true"] svg.ic-heart, .more-item[data-copied="1"] .more-item-label {
+        animation: none !important;
+      }
+      .cover-wrap .cover-media, .cover-wrap .live-preview-canvas,
+      .related-thumb img, .related-thumb canvas { transition: none !important; }
     }
     @media (max-width: 560px) {
-      .body { padding: 18px 18px 20px; }
-      .actions .btn { flex: 1 1 auto; }
+      .body { padding: 18px 18px 22px; }
+      .actions-main { width: 100%; }
+      .actions-main .btn { flex: 1 1 auto; }
+      .actions-utils { margin-left: auto; }
     }
   </style>
 </head>
@@ -3062,7 +3173,7 @@ export function renderPlayPageHtml(
         <div class="cover-melt" aria-hidden="true"></div>
         ${
           canInlineEmbed
-            ? `<div class="cover-play-affordance" aria-hidden="true"><span class="cover-play-disc"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg></span></div>`
+            ? `<div class="embed-loader" id="embed-loader" data-loading="0" aria-live="polite"><span class="embed-spinner" aria-hidden="true"></span><span>Loading ${escapeHtml(game.title)}…</span></div><div class="cover-play-affordance" aria-hidden="true"><span class="cover-play-disc"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg></span></div>`
             : ''
         }
       </div>
@@ -3076,6 +3187,9 @@ export function renderPlayPageHtml(
           <div class="squad-actions">
             <a class="theater-pill theater-pill-accent" id="squad-join-app" href="${escapeHtml(game.portalUri)}">Join in CAPSLOCK</a>
             <a class="theater-pill" id="squad-join-web" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">Open in new tab</a>
+            <button type="button" class="squad-close" id="squad-close-btn" aria-label="Dismiss squad room">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
           </div>
         </div>
 
@@ -3141,8 +3255,12 @@ export function renderPlayPageHtml(
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
                 <span>Open in new tab</span>
               </a>
+              <div class="more-sep" role="separator"></div>
               <button type="button" class="more-item" role="menuitem" id="copy-portal-btn" data-copied="0" data-uri="${escapeHtml(canonicalUrl)}" data-cl-track="copy_link" data-cl-target="${escapeHtml(game.slug)}">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="more-ic-swap" aria-hidden="true">
+                  <svg class="ic-base" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <svg class="ic-done" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </span>
                 <span class="more-item-label" id="copy-portal-label">Copy link</span>
               </button>
             </div>
@@ -3265,24 +3383,36 @@ export function renderPlayPageHtml(
     const heroWrap = document.getElementById('hero-cover-wrap');
     const theaterExit = document.getElementById('theater-exit-btn');
     const theaterFs = document.getElementById('theater-fs-btn');
+    const embedLoader = document.getElementById('embed-loader');
     let activeFrame = null;
+    let loadFallbackTimer = 0;
 
     function startInlinePlay() {
       if (!heroWrap || activeFrame) return;
       const src = (playNowBtn && playNowBtn.getAttribute('data-src')) || heroWrap.getAttribute('data-src');
       if (!src) return;
+      if (embedLoader) embedLoader.setAttribute('data-loading', '1');
       const frame = document.createElement('iframe');
       frame.className = 'inline-embed';
       frame.src = src;
       frame.title = PLAY_GAME_META.title + ' live game';
       frame.allow = 'fullscreen; autoplay; gamepad; pointer-lock; microphone';
       frame.setAttribute('allowfullscreen', '');
+      const markReady = () => {
+        window.clearTimeout(loadFallbackTimer);
+        frame.setAttribute('data-ready', '1');
+        if (embedLoader) embedLoader.setAttribute('data-loading', '0');
+      };
+      frame.addEventListener('load', markReady, { once: true });
+      loadFallbackTimer = window.setTimeout(markReady, 2600);
       heroWrap.appendChild(frame);
       activeFrame = frame;
       if (modalWrap) modalWrap.setAttribute('data-theater', '1');
       if (window.__capslockTrack) window.__capslockTrack('browser_play', PLAY_GAME_META.slug, 'inline');
     }
     function stopInlinePlay() {
+      window.clearTimeout(loadFallbackTimer);
+      if (embedLoader) embedLoader.setAttribute('data-loading', '0');
       if (activeFrame) {
         activeFrame.remove();
         activeFrame = null;
@@ -3313,6 +3443,18 @@ export function renderPlayPageHtml(
     const squadJoinWeb = document.getElementById('squad-join-web');
     const squadBtn = document.getElementById('squad-invite-btn');
     const squadTip = document.getElementById('squad-tip');
+    const squadCloseBtn = document.getElementById('squad-close-btn');
+
+    if (squadCloseBtn && squadBanner) {
+      squadCloseBtn.addEventListener('click', () => {
+        squadBanner.hidden = true;
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete('squad');
+          window.history.replaceState({}, '', u.pathname + u.search + u.hash);
+        } catch {}
+      });
+    }
 
     function showSquadBanner(code) {
       if (!squadBanner || !squadBannerCode) return;
@@ -3380,16 +3522,37 @@ export function renderPlayPageHtml(
       moreBtn.setAttribute('aria-expanded', String(open));
     }
     if (moreBtn && morePopover) {
+      const menuItems = () => Array.from(morePopover.querySelectorAll('[role="menuitem"]'));
       moreBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         setMoreOpen(morePopover.getAttribute('data-open') !== '1');
+      });
+      morePopover.addEventListener('keydown', (e) => {
+        const items = menuItems();
+        if (!items.length) return;
+        const idx = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          items[(idx + 1 + items.length) % items.length].focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          items[(idx - 1 + items.length) % items.length].focus();
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          items[0].focus();
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          items[items.length - 1].focus();
+        }
       });
       document.addEventListener('click', (e) => {
         if (!morePopover.contains(e.target) && !moreBtn.contains(e.target)) setMoreOpen(false);
       });
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          const wasOpen = morePopover.getAttribute('data-open') === '1';
           setMoreOpen(false);
+          if (wasOpen) moreBtn.focus();
           if (activeFrame) stopInlinePlay();
         }
       });
