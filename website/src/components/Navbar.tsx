@@ -7,9 +7,10 @@ interface NavbarProps {
   onSelectMode: (id: 'play' | 'squad' | 'ship') => void;
   onOpenEarlyAccess: () => void;
   earlyAccessPass: EarlyAccessPass | null;
+  gamesCount: number;
 }
 
-export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: NavbarProps) {
+export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass, gamesCount }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -70,7 +71,7 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: Nav
                   fontWeight: 700,
                 }}
               >
-                119
+                {gamesCount.toLocaleString()}
               </span>
             </a>
             <button
@@ -146,7 +147,7 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass }: Nav
           </div>
 
           <a href="/games" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
-            Games Directory (119)
+            Games Directory ({gamesCount.toLocaleString()})
           </a>
           <button type="button" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => jumpMode('play')}>
             Play

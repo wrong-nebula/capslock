@@ -122,6 +122,7 @@ export function App() {
         onSelectMode={setModeId}
         onOpenEarlyAccess={() => setEarlyAccessOpen(true)}
         earlyAccessPass={earlyAccessPass}
+        gamesCount={gamesCount}
       />
 
       <main>
