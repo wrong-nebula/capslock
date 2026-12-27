@@ -1,6 +1,17 @@
 import type { FeedGameItem, GhostRow } from './registry';
 import { CATEGORY_HUBS, type CategoryHub } from './categories';
 import { CLAY_API_ORIGIN } from './clayTaste';
+import {
+  CHALLENGE_CSS,
+  CHALLENGE_JS,
+  challengePlayLabel,
+  renderChallengeBanner,
+  renderChallengeDialog,
+  renderRecentRuns,
+  renderTheaterTarget,
+} from './challengeUi';
+import { challengeHeadline, type Challenge } from './challenges';
+import { SHEET_CSS, SHEET_JS } from './sheet';
 import { INSTALL_DRAWER_CSS, INSTALL_DRAWER_JS, renderInstallDrawer } from './installDrawer';
 
 function escapeHtml(input: string): string {
@@ -565,6 +576,9 @@ export interface RelatedGameCard {
 
 export interface PlayPageRenderOptions {
   origin?: string;
+  /** Set when the page is opened through a /r/<id> challenge link. */
+  challenge?: Challenge | null;
+  recentRuns?: Challenge[];
   relatedGames?: RelatedGameCard[];
   categories?: CategoryHub[];
 }
@@ -2371,8 +2385,14 @@ export function renderPlayPageHtml(
   const preset = classifyPreviewPreset(game);
   const seed = hashSlug(game.slug);
 
-  const pageTitle = `Play ${game.title} Free Online (No Download) | CAPSLOCK`;
-  const pageDescription = `${game.tagline} Play ${game.title} free in your browser with zero download, or open in CAPSLOCK for daily ghost splits and squad voice.`;
+  const challenge = opts.challenge ?? null;
+  const shareTitle = challenge ? `${challengeHeadline(challenge)} in ${game.title}. Beat it.` : null;
+  const shareImage = challenge ? `${origin}/r/${challenge.id}/card.png` : game.thumbnailUrl;
+
+  const pageTitle = shareTitle ?? `Play ${game.title} Free Online (No Download) | CAPSLOCK`;
+  const pageDescription = challenge
+    ? `Play ${game.title} free in your browser and send your own score back. No download, no login.`
+    : `${game.tagline} Play ${game.title} free in your browser with zero download, or open in CAPSLOCK for daily ghost splits and squad voice.`;
 
   const jsonLdGraph = {
     '@context': 'https://schema.org',
@@ -2471,39 +2491,22 @@ export function renderPlayPageHtml(
             )
             .join('')}
         </div>`
-      : `
-        <div class="ghost-line tabular">
-          <span>Daily seed ${escapeHtml(today)} · No ghosts yet</span>
-          <a href="/#download">Get CAPSLOCK →</a>
-        </div>`;
+      : '';
 
+  // Only sites that allow framing. Clay, Spawn, and most portals refuse it
+  // (X-Frame-Options or frame-ancestors) and would show a blank box, so they open in a tab.
   const EMBEDDABLE_SLUGS = new Set([
-    'slow-roads',
-    'polytrack',
-    '2048',
     'sandspiel',
-    'hextris',
     'hexgl',
     'suika-web',
     'bruno-simon',
-    'coastal-world',
     'lusion-labs',
     'universal-paperclips',
     'a-dark-room',
     'townscaper-web',
-    'skytop',
-    'rattle-boom',
-    'kurczoker',
     'zubspace',
-    'shramko-gsfpv',
-    'final-drop',
-    'swingverse',
   ]);
-  const canInlineEmbed =
-    game.sourceKind === 'bundle' ||
-    game.sourceKind === 'clay' ||
-    game.platform === 'spawn' ||
-    EMBEDDABLE_SLUGS.has(game.slug);
+  const canInlineEmbed = game.sourceKind === 'bundle' || EMBEDDABLE_SLUGS.has(game.slug);
 
   const relatedHtml =
     relatedGames.length > 0
@@ -2547,10 +2550,17 @@ export function renderPlayPageHtml(
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <link rel="alternate" type="text/markdown" href="${escapeHtml(markdownUrl)}" title="${escapeHtml(game.title)} Markdown" />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:url" content="${escapeHtml(challenge ? `${origin}/r/${challenge.id}` : canonicalUrl)}" />
   <meta property="og:title" content="${escapeHtml(pageTitle)}" />
   <meta property="og:description" content="${escapeHtml(pageDescription)}" />
-  ${game.thumbnailUrl ? `<meta property="og:image" content="${escapeHtml(game.thumbnailUrl)}" />` : ''}
+  ${shareImage ? `<meta property="og:image" content="${escapeHtml(shareImage)}" />` : ''}
+  ${
+    challenge
+      ? `<meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="robots" content="noindex, follow" />`
+      : ''
+  }
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/images/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -3143,7 +3153,9 @@ export function renderPlayPageHtml(
       .actions-main .btn { flex: 1 1 auto; }
       .actions-utils { margin-left: auto; }
     }
+    ${SHEET_CSS}
     ${INSTALL_DRAWER_CSS}
+    ${CHALLENGE_CSS}
   </style>
 </head>
 <body>
@@ -3165,8 +3177,10 @@ export function renderPlayPageHtml(
         <div class="theater-left">
           <button type="button" class="theater-pill" id="theater-exit-btn">← Back</button>
           <span class="theater-title">${escapeHtml(game.title)}</span>
+          ${renderTheaterTarget(challenge, escapeHtml)}
         </div>
         <div class="theater-right">
+          <button type="button" class="theater-pill theater-pill-accent" data-post-score>Post score</button>
           <button type="button" class="theater-pill" id="theater-fs-btn">Fullscreen</button>
           <a class="theater-pill" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">↗ New tab</a>
         </div>
@@ -3183,6 +3197,7 @@ export function renderPlayPageHtml(
       </div>
 
       <div class="body">
+        ${challenge ? renderChallengeBanner(challenge, escapeHtml) : ''}
         <div class="squad-banner" id="squad-banner" hidden>
           <div class="squad-info">
             <span class="squad-code" id="squad-banner-code"></span>
@@ -3217,11 +3232,11 @@ export function renderPlayPageHtml(
               canInlineEmbed
                 ? `<button type="button" class="btn btn-primary" id="play-now-btn" data-src="${escapeHtml(game.dailySeedUrl)}" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="inline">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
-                    <span>Play now</span>
+                    <span>${challengePlayLabel(challenge)}</span>
                   </button>`
                 : `<a class="btn btn-primary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
-                    <span>Play now</span>
+                    <span>${challengePlayLabel(challenge)}</span>
                   </a>`
             }
             <a class="btn btn-secondary" href="${escapeHtml(game.portalUri)}" data-cl-track="portal_launch" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">Open in CAPSLOCK</a>
@@ -3272,12 +3287,14 @@ export function renderPlayPageHtml(
         </div>
 
         ${ghostSectionHtml}
+        ${challenge && !opts.recentRuns?.length ? '' : renderRecentRuns(opts.recentRuns ?? [], escapeHtml)}
       </div>
     </article>
     ${relatedHtml}
   </main>
 
   ${renderInstallDrawer(game, escapeHtml)}
+  ${renderChallengeDialog(game, challenge, categories.some((c) => c.slug === 'racing') ? 'time' : 'score', escapeHtml)}
 
   <script>
     ${LIVE_PREVIEW_ENGINE_JS}
@@ -3581,7 +3598,9 @@ export function renderPlayPageHtml(
         }, 1800);
       });
     }
+    ${SHEET_JS}
     ${INSTALL_DRAWER_JS}
+    ${CHALLENGE_JS}
   </script>
   <script src="/sdk/capslock-analytics.js" defer data-area="GamePage" data-game-slug="${escapeHtml(game.slug)}" data-game-platform="${escapeHtml(game.platform)}"></script>
 </body>

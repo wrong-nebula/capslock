@@ -23,6 +23,7 @@
       "/install.ps1",
       "/play",
       "/play/*",
+      "/r/*",
       "/games",
       "/games/*",
       "/analytics",
@@ -35,6 +36,13 @@
       "/llms.txt"
     ]
   },
+  "rules": [
+    {
+      "type": "Data",
+      "globs": ["**/*.ttf"],
+      "fallthrough": true
+    }
+  ],
   "ai": {
     "binding": "AI"
   },

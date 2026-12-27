@@ -354,7 +354,8 @@ export default {
       (url.pathname === '/' ||
         url.pathname === '/games' ||
         url.pathname.startsWith('/games/') ||
-        url.pathname.startsWith('/play/'));
+        url.pathname.startsWith('/play/') ||
+        url.pathname.startsWith('/r/'));
     if (isPageReq) {
       bg(recordTrafficHit(env, request));
     }

@@ -48,6 +48,8 @@ export const ANALYTICS_EVENT_KINDS = new Set([
   'clay_signin',
   'game_publish',
   'waitlist',
+  'challenge_post',
+  'challenge_open',
 ]);
 
 export const AUTOMATED_AGENT_RE =
@@ -752,6 +754,8 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
         searches: actionsMap.search || 0,
         publishes: actionsMap.game_publish || 0,
         waitlist: actionsMap.waitlist || 0,
+        challengePosts: actionsMap.challenge_post || 0,
+        challengeOpens: actionsMap.challenge_open || 0,
       },
     },
     catalog: {

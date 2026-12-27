@@ -963,6 +963,8 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           ...(report.acquisition?.unlocks || []).map((r) => ({ label: 'Early access · ' + r.label, value: r.value })),
           ...(acq.claySignins > 0 ? [{ label: 'Clay sign-ins', value: acq.claySignins }] : []),
           ...(acq.publishes > 0 ? [{ label: 'Game publishes', value: acq.publishes }] : []),
+          ...(acq.challengePosts > 0 ? [{ label: 'Challenges posted', value: acq.challengePosts }] : []),
+          ...(acq.challengeOpens > 0 ? [{ label: 'Challenge links opened', value: acq.challengeOpens }] : []),
           ...(acq.waitlist > 0 ? [{ label: 'Waitlist', value: acq.waitlist }] : []),
         ].sort((x, y) => y.value - x.value);
         renderClayRanking(document.getElementById('downloads-list'), 'Downloads & unlocks', combinedAcq, 0);

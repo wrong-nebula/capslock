@@ -1,4 +1,8 @@
 import { resolveShowcase } from './src/data/homeShowcase';
+import { CHALLENGE_PATH, createChallenge, loadChallenge, loadRecentChallenges, type Challenge } from './challenges';
+import { renderChallengeCard } from './challengeCard';
+import { checkPlayerName } from './playerName';
+import { claimPostSlot } from './postLimit';
 import { renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
 import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
 import {
@@ -104,7 +108,7 @@ export interface FeedGameItem {
   updatedAt: number;
 }
 
-const RESERVED_SLUGS = new Set(['api', 'i', 'play', 'hosted', 'downloads', 'sdk', 'admin', 'analytics', 'www', 'health']);
+const RESERVED_SLUGS = new Set(['api', 'i', 'r', 'play', 'hosted', 'downloads', 'sdk', 'admin', 'analytics', 'www', 'health']);
 
 function jsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
@@ -605,6 +609,45 @@ export async function getHomepageSnapshot(
   const showcase = resolveShowcase(feed.games.map((g) => g.slug)).map((g) => g.slug);
   cachedTotalGames = { day: today, count, showcase, expiresAt: now + 60_000 };
   return cachedTotalGames;
+}
+
+async function findGameBySlug(
+  env: RegistryEnv,
+  slug: string,
+  origin: string,
+  today: string
+): Promise<FeedGameItem | null> {
+  const row = await env.REGISTRY_DB?.prepare('SELECT * FROM games WHERE slug = ?').bind(slug).first<GameRow>();
+  if (row) return rowToFeedItem(row, origin, today);
+  return (await fetchClayLiveGames(origin, today)).find((g) => g.slug === slug) ?? null;
+}
+
+/** Renders once per edge location, then serves from cache. Falls back to the game cover if rendering fails. */
+async function serveChallengeCard(
+  request: Request,
+  env: RegistryEnv,
+  challenge: Challenge,
+  origin: string,
+  today: string
+): Promise<Response> {
+  const cache = (caches as unknown as { default: Cache }).default;
+  const cacheKey = new Request(`${origin}/r/${challenge.id}/card.png`);
+  const cached = await cache.match(cacheKey);
+  if (cached) return new Response(request.method === 'HEAD' ? null : cached.body, cached);
+
+  const game = await findGameBySlug(env, challenge.slug, origin, today);
+  if (!game) return new Response('Not found', { status: 404 });
+  try {
+    const png = await renderChallengeCard(challenge, game, origin, env.ASSETS);
+    const response = new Response(png, {
+      headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' },
+    });
+    await cache.put(cacheKey, response.clone());
+    return request.method === 'HEAD' ? new Response(null, response) : response;
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'challenge_card_error', message: String(err) }));
+    return Response.redirect(game.thumbnailUrl || `${origin}/images/ui-play.webp`, 302);
+  }
 }
 
 export async function handleRegistryRoutes(request: Request, env: RegistryEnv): Promise<Response | null> {
@@ -1349,25 +1392,30 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
           checkpoints?: number[];
         };
         const runSeed = (body.seed || today).slice(0, 64);
-        const player = (body.playerHandle || 'player').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 32) || 'player';
-        const score = Math.max(0, Math.round(Number(body.score) || 0));
-        const elapsedMs = Math.max(1, Math.round(Number(body.elapsedMs) || 1000));
+        const name = checkPlayerName(body.playerHandle || 'player');
+        if (!name.ok) return jsonResponse({ ok: false, error: name.error }, 422);
+        const player = name.name;
+        const score = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(Number(body.score) || 0)));
+        const elapsedMs = Math.min(86_400_000, Math.max(1, Math.round(Number(body.elapsedMs) || 1000)));
         const ghostHash =
           (body.ghostHash || `gh_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`).slice(0, 48);
-        const checkpoints = Array.isArray(body.checkpoints) ? body.checkpoints.slice(0, 32) : [];
+        const checkpoints = Array.isArray(body.checkpoints) ? body.checkpoints.slice(0, 32).map((n) => Number(n) || 0) : [];
         const id = `${slug}-${runSeed}-${ghostHash}`;
         const now = Date.now();
+        if (!(await claimPostSlot(env.REGISTRY_DB, request))) {
+          return jsonResponse({ ok: false, error: 'Too many runs posted. Try again in 10 minutes.' }, 429, { 'retry-after': '600' });
+        }
 
         await env.REGISTRY_DB.prepare(
-          `INSERT OR REPLACE INTO ghost_runs (id, slug, seed, player_handle, score, elapsed_ms, ghost_hash, checkpoints_json, created_at)
+          `INSERT OR IGNORE INTO ghost_runs (id, slug, seed, player_handle, score, elapsed_ms, ghost_hash, checkpoints_json, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
           .bind(id, slug, runSeed, player, score, elapsedMs, ghostHash, JSON.stringify(checkpoints), now)
           .run();
 
         return jsonResponse({ ok: true, id, slug, seed: runSeed, score, elapsedMs, ghostHash });
-      } catch (err) {
-        return jsonResponse({ ok: false, error: `Ghost save failed: ${String(err)}` }, 400);
+      } catch {
+        return jsonResponse({ ok: false, error: 'Ghost save failed.' }, 400);
       }
     }
   }
@@ -1423,9 +1471,22 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     });
   }
 
-  // 7. Playable Landing Card (/play/:slug) + GEO Markdown Twin (/play/:slug.md)
-  if (path.startsWith('/play/') && request.method === 'GET') {
-    const rawSegment = decodeURIComponent(path.slice('/play/'.length).replace(/\/+$/, ''));
+  // 6b. Player challenges: post a run, share it as /r/:id, and preview it as /r/:id/card.png
+  if (path === '/api/v1/challenges' && request.method === 'POST') {
+    return createChallenge(request, env.REGISTRY_DB, url.origin, today, (slug) => findGameBySlug(env, slug, url.origin, today));
+  }
+
+  let challenge: Challenge | null = null;
+  if (path.startsWith('/r/') && (request.method === 'GET' || request.method === 'HEAD')) {
+    const match = CHALLENGE_PATH.exec(path);
+    challenge = match ? await loadChallenge(env.REGISTRY_DB, match[1]).catch(() => null) : null;
+    if (!challenge) return match?.[2] ? new Response('Not found', { status: 404 }) : Response.redirect(`${url.origin}/games`, 302);
+    if (match?.[2]) return serveChallengeCard(request, env, challenge, url.origin, today);
+  }
+
+  // 7. Playable Landing Card (/play/:slug, or /r/:id for a challenge) + GEO Markdown Twin (/play/:slug.md)
+  if ((path.startsWith('/play/') && request.method === 'GET') || challenge) {
+    const rawSegment = challenge ? challenge.slug : decodeURIComponent(path.slice('/play/'.length).replace(/\/+$/, ''));
     const isMarkdown = rawSegment.endsWith('.md');
     const cleanRaw = isMarkdown ? rawSegment.slice(0, -3) : rawSegment;
     const slug = slugify(cleanRaw);
@@ -1458,8 +1519,15 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       return new Response('Game not found on CAPSLOCK Play', { status: 404 });
     }
 
+    if (challenge && challenge.seed !== today) {
+      game = { ...game, dailySeedUrl: buildDailySeedUrl(game.playUrl, game.sourceKind, game.slug, challenge.seed) };
+    }
+
     const categories = inferGameCategories(game);
-    const relatedGames = await findRelatedGames(env, game, feed.games, 6);
+    const [relatedGames, recentRuns] = await Promise.all([
+      findRelatedGames(env, game, feed.games, 6),
+      loadRecentChallenges(env.REGISTRY_DB, game.slug),
+    ]);
 
     if (isMarkdown) {
       return new Response(renderPlayMarkdown(game, url.origin, today, categories, relatedGames), {
@@ -1476,6 +1544,8 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         origin: url.origin,
         relatedGames,
         categories,
+        challenge,
+        recentRuns: recentRuns.filter((run) => run.id !== challenge?.id),
       }),
       {
         status: 200,
