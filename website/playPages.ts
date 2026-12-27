@@ -633,7 +633,7 @@ export function renderGamesDirectoryHtml(
       ? category.title
       : `Play ${allCount}+ Free Browser Games (No Download) | CAPSLOCK`;
   const pageDescription = similarTo
-    ? `Play ${games.length} free browser games similar to ${similarTo.anchor.title} with zero download. Semantically matched by gameplay, engine, and vibe on CAPSLOCK.`
+    ? `Play ${games.length} free browser games like ${similarTo.anchor.title} with no download on CAPSLOCK.`
     : category
       ? category.description
       : `Play ${allCount}+ free browser, 3D WebGPU, itch.io, Spawn, and Clay games with no download. Ultra-fast semantic search, daily ghost seeds, and Clay.now taste recommendations.`;
@@ -643,7 +643,7 @@ export function renderGamesDirectoryHtml(
       ? category.h1
       : 'Play right now.';
   const heroLead = similarTo
-    ? `Semantically matched from ${allCount} playable browser games by gameplay feel, engine, and genre.`
+    ? ''
     : category
       ? category.answerSummary
       : 'Launch any web, Spawn, itch.io, or Clay game with zero download. Search by vibe or title, race today’s daily seed, or press R for a surprise.';
@@ -1455,11 +1455,14 @@ export function renderGamesDirectoryHtml(
               : ''
         }
         <h1>${escapeHtml(heroHeading)}</h1>
-        <p class="hero-lead">${escapeHtml(heroLead)}</p>
+        ${heroLead ? `<p class="hero-lead">${escapeHtml(heroLead)}</p>` : ''}
       </div>
     </section>
 
-    <section class="resume-shelf" id="resume-shelf" hidden aria-label="Continue playing and saved games">
+    ${
+      similarTo
+        ? ''
+        : `<section class="resume-shelf" id="resume-shelf" hidden aria-label="Continue playing and saved games">
       <div class="resume-head">
         <div class="resume-tabs" role="group" aria-label="Library shelf">
           <button type="button" class="resume-tab" id="resume-tab-recent" aria-pressed="true">Continue playing</button>
@@ -1467,7 +1470,8 @@ export function renderGamesDirectoryHtml(
         </div>
       </div>
       <div class="resume-rail" id="resume-rail"></div>
-    </section>
+    </section>`
+    }
 
     <div class="controls-row">
       ${categoryNavHtml}
