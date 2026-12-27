@@ -95,7 +95,11 @@ struct RecommendationAndLibraryTests {
         ("https://www.spatial.io/s/hub", WebGamePlatform.spatial),
         ("https://huggingface.co/spaces/foo/bar", WebGamePlatform.hfSpaces),
         ("https://www.xbox.com/play", WebGamePlatform.cloud),
-        ("https://play.geforcenow.com/mall", WebGamePlatform.cloud)
+        ("https://play.geforcenow.com/mall", WebGamePlatform.cloud),
+        ("https://swingverse.app/", WebGamePlatform.web),
+        ("https://claude.ai/artifact/abc", WebGamePlatform.web),
+        ("http://localhost:5173/", WebGamePlatform.local),
+        ("file:///tmp/demo.html", WebGamePlatform.local)
     ])
     func platformInference(url: String, expected: WebGamePlatform) {
         #expect(PlayableWebDiscoveryService.inferPlatform(from: url) == expected)

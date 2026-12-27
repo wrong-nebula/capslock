@@ -1106,10 +1106,7 @@ struct PlayWebCoverTileView: View {
                     if isRunning {
                         PlayTileChrome.runningBadge(palette: palette)
                     } else {
-                        PlayTileChrome.glassTag(
-                            entry.catalogSlug != nil && entry.platform == .local
-                                ? "WEB" : entry.platform.displayName.uppercased()
-                        )
+                        PlayTileChrome.glassTag(entry.platform.displayName.uppercased())
                     }
 
                     if entry.hasDailySeed && entry.catalogSlug == nil && !store.compactGridMode {

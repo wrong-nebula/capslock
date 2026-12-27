@@ -28,6 +28,27 @@ struct GameLibraryCatalogTests {
         #expect(CapslockCatalogService.entries(from: Data("nonsense".utf8)).isEmpty)
     }
 
+    @Test("Games on any website are web games, never the built-in demo")
+    func otherWebsitesAreNotLocal() {
+        let games = CapslockCatalogService.entries(from: Self.feed)
+        #expect(games.map(\.platform) == [.web, .web, .clay])
+        for game in games {
+            let url = URL(string: game.urlString)
+            #expect(url?.isFileURL == false)
+            #expect(url.flatMap(WebBrowserLauncherService.appModeArgument(for:)) == "--app=\(game.urlString)")
+        }
+    }
+
+    @Test("The demo keeps its full address when the app folder is a relative URL")
+    @MainActor
+    func demoAddressIsComplete() {
+        let page = URL(fileURLWithPath: "Contents/Resources", relativeTo: URL(fileURLWithPath: "/Applications/Some App.app/"))
+            .appendingPathComponent("web-sdk/demo.html")
+        let url = ShiftStore.demoURL(page, seed: "7", rival: "A B")
+        #expect(url.absoluteString == "file:///Applications/Some%20App.app/Contents/Resources/web-sdk/demo.html?seed=7&rival=A%20B")
+        #expect(WebBrowserLauncherService.appModeArgument(for: URL(string: "Contents/demo.html?seed=7")!) == nil)
+    }
+
     @Test("Title matches rank above description matches, and every word must match")
     func ranksSearch() {
         let games = CapslockCatalogService.entries(from: Self.feed)

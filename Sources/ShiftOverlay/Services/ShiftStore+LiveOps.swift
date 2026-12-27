@@ -311,11 +311,12 @@ extension ShiftStore {
     }
 
     func launchPlayableWeb(_ entry: PlayableWebEntry, preferAppWindowOverride: Bool? = nil) {
-        if entry.platform == .local {
+        guard let url = URL(string: entry.urlString) else { return }
+        // Go by the address, not the platform label: only the built-in demo is a file.
+        if url.isFileURL {
             launchLocalDemoGame()
             return
         }
-        guard let url = URL(string: entry.urlString) else { return }
         recordCatalogPlay(entry, searchQuery: isBrowsingLibrary ? catalogQuery : "")
         let useAppWindow = webAppModeEnabled && (preferAppWindowOverride ?? stats(for: entry.id).preferAppWindow)
         let launchedVia = browserLauncher.launch(
@@ -411,20 +412,22 @@ extension ShiftStore {
     func launchLocalDemoGame(seed: String? = nil, rival: String? = nil) {
         let s = seed ?? activeLiveSession.seed
         let r = rival ?? activeLiveSession.rivalName
-        var comps = URLComponents(url: localDemoGameURL, resolvingAgainstBaseURL: false)
-        comps?.queryItems = [
-            URLQueryItem(name: "seed", value: s),
-            URLQueryItem(name: "rival", value: r)
-        ]
-        if let targetURL = comps?.url ?? Optional(localDemoGameURL) {
-            let launchedVia = browserLauncher.launch(
-                url: targetURL,
-                useAppMode: webAppModeEnabled,
-                preferredBrowserID: preferredBrowserID,
-                chromeProfileDir: preferredChromeProfile
-            )
-            postBanner("Launched Neon Dash (Seed #\(s)) in \(launchedVia) · capslock-live.js → :\(daemonPort)")
-        }
+        let launchedVia = browserLauncher.launch(
+            url: Self.demoURL(localDemoGameURL, seed: s, rival: r),
+            useAppMode: webAppModeEnabled,
+            preferredBrowserID: preferredBrowserID,
+            chromeProfileDir: preferredChromeProfile
+        )
+        postBanner("Launched Neon Dash (Seed #\(s)) in \(launchedVia) · capslock-live.js → :\(daemonPort)")
+    }
+
+    /// `Bundle.resourceURL` is relative to the app, so resolve it first. Without its `file://` part
+    /// Chrome ignores the address and opens an empty tab.
+    static func demoURL(_ page: URL, seed: String, rival: String) -> URL {
+        page.absoluteURL.appending(queryItems: [
+            URLQueryItem(name: "seed", value: seed),
+            URLQueryItem(name: "rival", value: rival)
+        ])
     }
 
     var formattedGhostDelta: String {

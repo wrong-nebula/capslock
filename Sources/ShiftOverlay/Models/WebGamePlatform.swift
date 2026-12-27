@@ -13,6 +13,9 @@ enum WebGamePlatform: String, CaseIterable, Identifiable, Codable, Sendable {
     case spatial
     case hfSpaces
     case cloud
+    /// A normal website that is not one of the hosts above.
+    case web
+    /// The built-in demo, or a page served from this Mac.
     case local
 
     var id: String { rawValue }
@@ -31,6 +34,7 @@ enum WebGamePlatform: String, CaseIterable, Identifiable, Codable, Sendable {
         case .spatial: "Spatial.io"
         case .hfSpaces: "HF Spaces"
         case .cloud: "Cloud Play"
+        case .web: "Web"
         case .local: "Local"
         }
     }
@@ -49,6 +53,7 @@ enum WebGamePlatform: String, CaseIterable, Identifiable, Codable, Sendable {
         case .spatial: "spatial.io"
         case .hfSpaces: "huggingface.co/spaces"
         case .cloud: "xbox / gfn"
+        case .web: "web"
         case .local: "127.0.0.1"
         }
     }
@@ -67,6 +72,7 @@ enum WebGamePlatform: String, CaseIterable, Identifiable, Codable, Sendable {
         case .spatial: "Spatial Creator Toolkit"
         case .hfSpaces: "HF Space · WebGPU/Gradio"
         case .cloud: "Cloud Stream + Gamepad"
+        case .web: "Browser game"
         case .local: "capslock-live.js native"
         }
     }

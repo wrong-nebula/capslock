@@ -73,7 +73,8 @@ struct WebBrowserLauncherService: Sendable {
         preferredBrowserID: String?,
         chromeProfileDir: String?
     ) -> String {
-        guard useAppMode else {
+        let url = url.absoluteURL
+        guard useAppMode, let appArgument = Self.appModeArgument(for: url) else {
             NSWorkspace.shared.open(url)
             return "Default Browser"
         }
@@ -86,7 +87,7 @@ struct WebBrowserLauncherService: Sendable {
             return "Default Browser"
         }
 
-        var args = ["--app=\(url.absoluteString)"]
+        var args = [appArgument]
         if browser.id == "chrome", let profile = chromeProfileDir, !profile.isEmpty {
             args.append("--profile-directory=\(profile)")
         }
@@ -101,6 +102,12 @@ struct WebBrowserLauncherService: Sendable {
             NSWorkspace.shared.open(url)
             return "Default Browser"
         }
+    }
+
+    /// Chrome opens an empty tab, with no error, when `--app` gets an address without a scheme.
+    static func appModeArgument(for url: URL) -> String? {
+        guard let scheme = url.scheme, !scheme.isEmpty else { return nil }
+        return "--app=\(url.absoluteString)"
     }
 
     var chromeExtensionPath: String {

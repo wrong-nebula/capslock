@@ -403,7 +403,7 @@ struct WorldRecommendationEngine: Sendable {
 
     private func artworkStyle(for platform: WebGamePlatform) -> WorldArtworkBannerView.Style {
         switch platform {
-        case .local: .neonDash
+        case .local, .web: .neonDash
         case .clay: .clay
         case .spawn: .spawn
         case .opengame: .opengame

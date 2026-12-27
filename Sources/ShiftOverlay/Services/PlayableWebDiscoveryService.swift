@@ -267,7 +267,10 @@ struct PlayableWebDiscoveryService: Sendable {
         if lower.contains("spatial.io") { return .spatial }
         if lower.contains("huggingface.co/spaces") || lower.contains(".hf.space") { return .hfSpaces }
         if lower.contains("xbox.com/play") || lower.contains("geforcenow.com") || lower.contains("boosteroid") { return .cloud }
-        return .local
+        if let url = URL(string: lower), url.isFileURL || ["localhost", "127.0.0.1", "[::1]", "::1"].contains(url.host ?? "") {
+            return .local
+        }
+        return .web
     }
 
     private static func curatedEntries(localDemoURL: URL) -> [PlayableWebEntry] {
