@@ -1,6 +1,7 @@
 import type { D1DatabaseLike } from './registry';
 import { CLAY_API_ORIGIN } from './clayTaste';
 import { renderAnalyticsDashboardHtml } from './analyticsPage';
+import { searchConsoleReport } from './searchConsole';
 
 export const ANALYTICS_AREAS = [
   'Home',
@@ -61,6 +62,8 @@ export interface AnalyticsEnv {
   REGISTRY_DB?: D1DatabaseLike;
   ANALYTICS_ADMIN_GITHUB?: string;
   INVITE_SECRET?: string;
+  CAPSLOCK_SEARCH_CONSOLE?: string;
+  CLAY_SEARCH_CONSOLE?: string;
 }
 
 type RequestWithCf = Request & {
@@ -921,7 +924,29 @@ export async function handleAnalyticsRoutes(
     });
   }
 
-  // 5. Create 1-Hour Read-Only Share Link (Admin only)
+  // 5. Google Search Console API (mirrors clay.now/analytics/data/search)
+  if (
+    path === '/api/v1/analytics/search' &&
+    (request.method === 'GET' || request.method === 'POST')
+  ) {
+    const auth = await verifyAnalyticsAccess(request, env, true);
+    if (!auth.ok) {
+      return jsonResp({ ok: false, error: auth.error, signedInAs: auth.signedInAs }, auth.status);
+    }
+    const secret = (env.CAPSLOCK_SEARCH_CONSOLE || env.CLAY_SEARCH_CONSOLE || '').trim();
+    if (!secret) {
+      return jsonResp({ ok: true, configured: false });
+    }
+    try {
+      const result = await searchConsoleReport(secret, request, url.searchParams);
+      if (!result) return jsonResp({ ok: false, error: 'Invalid Search Console query parameters.' }, 400);
+      return jsonResp({ ok: true, configured: true, ...result });
+    } catch {
+      return jsonResp({ ok: false, configured: true, error: 'Search Console temporarily unavailable.' }, 503);
+    }
+  }
+
+  // 6. Create 1-Hour Read-Only Share Link (Admin only)
   if (path === '/api/v1/analytics/share' && request.method === 'POST') {
     const auth = await verifyAnalyticsAccess(request, env, false);
     if (!auth.ok) {

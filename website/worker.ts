@@ -22,6 +22,8 @@ interface Env {
   AI?: WorkersAiLike;
   INVITE_SECRET?: string;
   ANALYTICS_ADMIN_GITHUB?: string;
+  CAPSLOCK_SEARCH_CONSOLE?: string;
+  CLAY_SEARCH_CONSOLE?: string;
 }
 
 interface ExecutionContextLike {

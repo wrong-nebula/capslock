@@ -19,329 +19,615 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0b0d10;
-      --surface: #12151a;
-      --surface-raised: #181c23;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.17);
-      --ink: #f4f6f8;
-      --ink-secondary: #a4aebc;
-      --ink-muted: #7b8696;
-      --accent: #4ade80;
-      --accent-ink: #04190c;
-      --accent-soft: rgba(74, 222, 128, 0.14);
-      --accent-border: rgba(74, 222, 128, 0.42);
-      --sky: #38bdf8;
-      --warn: #fbbf24;
-      --danger: #f87171;
+      --bg: #0c0d0c;
+      --surface: #141614;
+      --surface-2: #1c1f1c;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f2;
+      --muted: #a6aaa7;
+      --accent: #59ff94;
+      --accent-ink: #07190e;
+      --danger: #fca5a5;
       --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
       --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
       --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-    .tabular { font-variant-numeric: tabular-nums; }
-    a { color: inherit; }
-    button { font-family: inherit; cursor: pointer; }
+    html, body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 400 14px/1.5 var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background: rgba(89, 255, 148, 0.25); color: #fff; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    [hidden] { display: none !important; }
 
-    .shell { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
-    .topbar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
-      margin-bottom: 24px;
+    .clay-stats {
+      width: min(1040px, 92%);
+      margin: auto;
+      padding: 30px 0 80px;
+      color: var(--text);
     }
-    .brand-group { display: flex; align-items: center; gap: 12px; }
-    .brand {
-      display: inline-flex; align-items: center; gap: 9px; text-decoration: none;
-      font-weight: 700; letter-spacing: -0.02em; font-size: 0.96rem;
+    .clay-stats :is(nav, header, .stats-time, .search-views) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
     }
-    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-    .sep { color: var(--ink-muted); font-size: 0.85rem; }
-    .page-label { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-secondary); }
+    .clay-stats a { color: inherit; text-underline-offset: 4px; }
+    .clay-stats nav {
+      color: var(--muted);
+      font: 12px var(--font-mono);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 44px;
+    }
+    .stats-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+    }
+    .stats-home:hover { opacity: 0.82; }
+    .stats-brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .nav-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .nav-right a { text-decoration: none; }
+    .nav-right a:hover { color: var(--text); }
 
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .seg {
-      display: inline-flex; padding: 3px; border-radius: 10px;
-      background: var(--surface); border: 1px solid var(--border);
+    .clay-stats :is(h1, h2, h3, dd) {
+      margin: 0;
+      font-weight: 600;
+      letter-spacing: -0.035em;
     }
-    .seg button {
-      border: 0; background: transparent; color: var(--ink-secondary);
-      padding: 6px 12px; border-radius: 7px; font-size: 0.8rem; font-weight: 600;
-      transition: background-color 140ms ease, color 140ms ease;
-    }
-    .seg button[aria-pressed="true"] { background: var(--surface-raised); color: var(--ink); }
-    .seg button:hover { color: var(--ink); }
+    .clay-stats h1 { font-size: clamp(32px, 5vw, 54px); line-height: 1.05; }
+    .clay-stats h2 { font-size: 24px; line-height: 1.2; }
+    .clay-stats h3 { font-size: 16px; margin-bottom: 10px; }
+    .clay-stats :is(p, dt, .stats-time) { font-size: 13px; color: var(--muted); }
+    .clay-stats p { margin: 8px 0 0; }
 
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      height: 34px; padding: 0 13px; border-radius: 9px; font-size: 0.8rem; font-weight: 600;
-      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-      text-decoration: none; transition: border-color 140ms ease, background-color 140ms ease, transform 140ms var(--ease-out);
+    .clay-stats button {
+      font: inherit;
+      padding: 8px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      color: inherit;
+      background: transparent;
+      border: none;
+      transition: transform 150ms var(--ease-out), opacity 150ms ease, background-color 150ms ease, color 140ms ease;
     }
-    .btn:hover { border-color: var(--border-strong); background: var(--surface-raised); }
-    .btn:active { transform: scale(0.98); }
-    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-    .btn-primary:hover { background: #6ee79a; border-color: transparent; }
-    .viewer-chip {
-      height: 34px; padding: 0 11px; border-radius: 9px;
-      display: inline-flex; align-items: center; gap: 7px;
-      background: var(--surface); border: 1px solid var(--border);
-      font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-secondary);
+    .clay-stats button:active:not(:focus-visible) { transform: scale(0.97); }
+    .clay-stats button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .clay-stats .stats-share {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .clay-stats .stats-share:hover { background: var(--surface-2); border-color: var(--border-strong); }
+
+    .stats-range {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+    }
+    .stats-range button {
+      position: relative;
+      font-weight: 500;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 9px;
+    }
+    .stats-range button[aria-pressed="true"] {
+      background: var(--text);
+      color: var(--bg);
     }
 
-    /* Auth Gate */
-    .gate-wrap {
-      min-height: calc(100vh - 180px); display: flex; align-items: center; justify-content: center;
+    .seg-pills {
+      display: inline-flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      flex-wrap: wrap;
     }
-    .gate-card {
-      width: 100%; max-width: 420px; padding: 28px; border-radius: 16px;
-      background: var(--surface); border: 1px solid var(--border);
+    .clay-stats .seg-pills button {
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
     }
-    .gate-kicker {
-      font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent);
-      text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 10px;
+    .clay-stats .seg-pills button[aria-pressed="true"] {
+      background: var(--surface-2);
+      color: var(--text);
     }
-    .gate-card h1 { margin: 0 0 8px; font-size: 1.35rem; letter-spacing: -0.025em; }
-    .gate-card p { margin: 0 0 20px; font-size: 0.88rem; line-height: 1.55; color: var(--ink-secondary); }
-    .gate-actions { display: flex; flex-direction: column; gap: 10px; }
-    .gate-actions .btn { height: 42px; font-size: 0.86rem; width: 100%; }
-    .gate-error {
-      margin: 0 0 16px; padding: 10px 12px; border-radius: 10px;
-      background: rgba(248, 113, 113, 0.10); border: 1px solid rgba(248, 113, 113, 0.28);
-      color: #fca5a5; font-size: 0.82rem; line-height: 1.45;
-    }
+    .clay-stats .seg-pills button:hover { color: var(--text); }
 
-    /* Status / Share Banner */
-    .status-strip {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 10px; margin-bottom: 18px; font-size: 0.78rem; color: var(--ink-muted);
+    .stats-meta-bar {
+      margin-top: 14px;
+      margin-bottom: 6px;
+    }
+    .stats-link {
+      flex-basis: 100%;
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .stats-link code {
       font-family: var(--font-mono);
-    }
-    .share-banner {
-      margin-bottom: 18px; padding: 11px 14px; border-radius: 11px;
-      background: var(--accent-soft); border: 1px solid var(--accent-border);
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      font-size: 0.8rem; color: var(--ink);
-    }
-    .share-banner code {
-      font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent);
+      color: var(--accent);
       word-break: break-all;
     }
 
-    /* KPI Grid */
-    .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px; margin-bottom: 16px;
+    .clay-stats article {
+      margin-top: 20px;
+      padding: clamp(16px, 3vw, 32px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
     }
-    .kpi {
-      padding: 15px 16px; border-radius: 13px; background: var(--surface); border: 1px solid var(--border);
+    .clay-stats article header > span {
+      font-size: 13px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
     }
-    .kpi dt { font-size: 0.76rem; color: var(--ink-muted); margin: 0 0 6px; font-weight: 500; }
-    .kpi dd { margin: 0; font-size: 1.55rem; font-weight: 700; letter-spacing: -0.025em; }
-    .kpi .sub { margin-top: 5px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-secondary); }
-
-    /* Cards & Layout */
-    .panel {
-      padding: 18px 20px; border-radius: 14px; background: var(--surface);
-      border: 1px solid var(--border); margin-bottom: 16px;
-    }
-    .panel-head {
-      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
-      gap: 10px; margin-bottom: 14px;
-    }
-    .panel-head h2 { margin: 0; font-size: 0.98rem; font-weight: 700; letter-spacing: -0.015em; }
-    .panel-head .meta { font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-muted); }
-
-    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-
-    /* Chart */
-    .chart-wrap { position: relative; width: 100%; height: 220px; }
-    .chart-svg { width: 100%; height: 100%; display: block; overflow: visible; }
-    .chart-legend {
-      display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.76rem; color: var(--ink-secondary);
-    }
-    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-    .legend-swatch { width: 10px; height: 3px; border-radius: 2px; }
-    .chart-tip {
-      position: absolute; top: 8px; right: 8px; pointer-events: none;
-      padding: 8px 10px; border-radius: 9px; background: rgba(11, 13, 16, 0.92);
-      border: 1px solid var(--border-strong); font-family: var(--font-mono);
-      font-size: 0.74rem; color: var(--ink); line-height: 1.5;
-    }
-    .chart-note { margin: 12px 0 0; font-size: 0.78rem; color: var(--ink-muted); line-height: 1.5; }
-
-    /* Ranking Bars */
-    .rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-    .rank-row { position: relative; border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, 0.025); }
-    .rank-bar {
-      position: absolute; inset: 0 auto 0 0; background: rgba(74, 222, 128, 0.13);
-      pointer-events: none; transition: width 260ms var(--ease-out);
-    }
-    .rank-bar-sky { background: rgba(56, 189, 248, 0.13); }
-    .rank-content {
-      position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between;
-      gap: 10px; padding: 7px 10px; font-size: 0.82rem;
-    }
-    .rank-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .rank-label a { text-decoration: none; }
-    .rank-label a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-    .rank-val { font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-secondary); flex-shrink: 0; }
-    .empty-note { margin: 4px 0 0; font-size: 0.8rem; color: var(--ink-muted); }
-
-    .mini-tabs { display: inline-flex; gap: 4px; }
-    .mini-tabs button {
-      border: 1px solid var(--border); background: transparent; color: var(--ink-secondary);
-      padding: 4px 9px; border-radius: 7px; font-size: 0.74rem; font-weight: 600;
-    }
-    .mini-tabs button[aria-pressed="true"] {
-      background: var(--surface-raised); color: var(--ink); border-color: var(--border-strong);
+    .clay-stats article header > span::before {
+      content: "";
+      display: inline-block;
+      background: var(--accent);
+      border-radius: 100%;
+      width: 9px;
+      height: 9px;
+      margin-right: 7px;
     }
 
-    [hidden] { display: none !important; }
-    @media (max-width: 900px) {
-      .two-col, .three-col { grid-template-columns: 1fr; }
+    .clay-stats dl {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(42%, 165px), 1fr));
+      gap: 18px;
+      margin: 24px 0;
+    }
+    .clay-stats dd { font-size: clamp(20px, 3vw, 32px); margin-top: 2px; }
+    .clay-stats .stats-users {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-bottom: 8px;
+    }
+    .stats-users > div {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-wrap: anywhere;
+    }
+    .stats-users > div:nth-child(2) dd { color: var(--accent); }
+    .stats-users[data-accent="first"] > div:nth-child(2) dd { color: inherit; }
+    .stats-users[data-accent="first"] > div:first-child dd { color: var(--accent); }
+
+    .stats-chart { margin: 24px 0; }
+    .stats-chart figcaption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 18px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .stats-plot {
+      position: relative;
+      height: clamp(190px, 24vw, 250px);
+      cursor: crosshair;
+      touch-action: pan-y;
+    }
+    .stats-plot svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+    .plot-readout {
+      position: absolute;
+      right: 0;
+      top: 0;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font: 12px var(--font-mono);
+      color: var(--text);
+      background: rgba(20, 22, 20, 0.92);
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+    .stats-chart details {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 10px;
+    }
+    .stats-chart summary { cursor: pointer; width: fit-content; }
+    .stats-chart table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-block: 8px;
+    }
+    .stats-chart th, .stats-chart td {
+      text-align: left;
+      padding-block: 5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .stats-chart td { text-align: right; }
+
+    .stats-breakdowns {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+      gap: 32px;
+      margin-top: 30px;
+    }
+    .stats-ranking > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      position: relative;
+      padding: 8px;
+      isolation: isolate;
+      font-size: 13px;
+    }
+    .stats-ranking span { overflow-wrap: anywhere; }
+    .stats-ranking strong { font-weight: 600; flex-shrink: 0; }
+    .stats-ranking i {
+      position: absolute;
+      inset: 2px auto 2px 0;
+      border-radius: 5px;
+      background: var(--accent);
+      opacity: 0.17;
+      z-index: -1;
+    }
+
+    .stats-counts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px 5%;
+      margin-top: 24px;
+    }
+    .stats-counts table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+    }
+    .stats-counts :is(th, td) {
+      padding: 8px 0 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .stats-counts th { font-weight: 400; }
+    .stats-counts th:first-child { text-align: left; padding-left: 0; }
+    .stats-counts thead th:first-child { font-size: 16px; font-weight: 600; letter-spacing: -0.025em; }
+    .stats-counts thead th:not(:first-child) { color: var(--muted); font-size: 12px; }
+    .stats-counts td { font-weight: 500; }
+    .stats-counts td:last-child:not([colspan]) { color: var(--accent); }
+    .stats-counts a { text-decoration: none; }
+    .stats-counts a:hover { color: var(--accent); text-decoration: underline; }
+
+    /* Search Console Panel (matches clay.now/analytics SearchPanel.tsx + dashboard.css) */
+    .search-delta {
+      display: block;
+      font: 400 12px/1.4 var(--font-mono);
+      color: var(--muted);
+      letter-spacing: normal;
+      margin-top: 2px;
+    }
+    .search-trend .search-impressions { color: var(--accent); font-size: 12px; font-weight: 500; }
+    .search-trend .search-clicks { color: var(--text); font-size: 12px; font-weight: 500; }
+    .search-trend .legend-line::before {
+      content: "";
+      display: inline-block;
+      width: 18px;
+      margin-right: 6px;
+      vertical-align: middle;
+      border-top: 2px solid;
+    }
+    .search-trend .search-clicks::before { border-top-style: dashed; }
+    .search-dates, .search-target {
+      justify-content: flex-start;
+      align-items: end;
+      gap: 12px;
+      margin-block: 14px;
+    }
+    .search-dates label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .text-input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font: 13px var(--font-sans);
+      min-width: 140px;
+    }
+    .text-input:focus { outline: none; border-color: var(--border-strong); }
+    .search-views { gap: 12px; margin-block: 16px; }
+    .stats-search { display: block; overflow-x: auto; margin-top: 10px; }
+    .stats-search th:first-child { overflow-wrap: anywhere; }
+    .stats-search td, .stats-search th:not(:first-child) { white-space: nowrap; }
+    .clay-stats .stats-search th button { padding: 0; font-size: 12px; color: var(--muted); }
+    .clay-stats .stats-search th button:hover { color: var(--text); }
+    .clay-stats .stats-search .search-drill {
+      padding: 0;
+      text-align: left;
+      overflow-wrap: anywhere;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .clay-stats .search-drill:hover { color: var(--accent); }
+    .search-index {
+      margin-top: 20px;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+    .search-index summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+    .search-index .stats-search td { white-space: normal; }
+    .search-index .stats-search td:last-child { color: var(--muted); }
+    .search-setup-hint {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font: 12px/1.6 var(--font-mono);
+      color: var(--muted);
+    }
+    .search-setup-hint code { color: var(--text); }
+
+    /* Auth Gate (matches clay.now/analytics .stats-gate + .stats-access) */
+    .stats-gate {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100svh - 140px);
+    }
+    .stats-access {
+      margin: auto;
+      text-align: center;
+      max-width: 440px;
+      padding: 24px 0;
+    }
+    .stats-access h1 {
+      font-size: clamp(30px, 4.5vw, 44px);
+      margin-bottom: 12px;
+    }
+    .stats-access p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--muted);
+      margin: 0 0 22px;
+    }
+    .gate-error {
+      margin: 0 0 18px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(248, 113, 113, 0.10);
+      border: 1px solid rgba(248, 113, 113, 0.28);
+      color: var(--danger);
+      font-size: 13px;
+    }
+    .stats-login {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+      font-size: 14px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+    }
+    .stats-login:hover { background: #7dffaa; }
+    .gate-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 760px) {
+      .stats-counts { grid-template-columns: 1fr; }
+      .clay-stats .stats-users { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 580px) {
+      .clay-stats .stats-time { font-size: 12px; }
+      .stats-range button { font-size: 12px; padding: 7px 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <header class="topbar">
-      <div class="brand-group">
-        <a class="brand" href="/">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span>CAPSLOCK</span>
-        </a>
-        <span class="sep">/</span>
-        <span class="page-label">analytics</span>
+  <div class="clay-stats">
+    <nav>
+      <a class="stats-home" href="/">
+        <span class="stats-brand-dot" aria-hidden="true"></span>
+        <span>CAPSLOCK</span>
+      </a>
+      <div class="nav-right">
+        <a href="/games">Games</a>
+        <span id="viewer-chip" hidden></span>
+        <button type="button" class="stats-share" id="signout-btn" hidden>Sign out</button>
       </div>
-      <div class="toolbar" id="dash-toolbar" hidden>
-        <div class="seg" role="group" aria-label="Date range">
-          <button type="button" data-range="today" aria-pressed="false">Today</button>
-          <button type="button" data-range="7d" aria-pressed="true">7 days</button>
-          <button type="button" data-range="30d" aria-pressed="false">30 days</button>
-        </div>
-        <button type="button" class="btn" id="refresh-btn">Refresh</button>
-        <button type="button" class="btn" id="share-btn" hidden>Share for 1 hour</button>
-        <span class="viewer-chip" id="viewer-chip"></span>
-        <button type="button" class="btn" id="signout-btn" hidden>Sign out</button>
-      </div>
-    </header>
+    </nav>
 
-    <section class="gate-wrap" id="gate-view">
-      <div class="gate-card">
-        <p class="gate-kicker">Private telemetry</p>
-        <h1 id="gate-title">CAPSLOCK Analytics</h1>
-        <p id="gate-desc">Privacy-first audience, search, game launch, and download telemetry. Restricted to project owners via GitHub Connect.</p>
+    <section class="stats-gate" id="gate-view">
+      <div class="stats-access">
+        <h1 id="gate-title">Analytics</h1>
+        <p id="gate-desc">Private traffic, game telemetry, and Search Console performance for capslock.run.</p>
         <div class="gate-error" id="gate-error" hidden></div>
-        <div class="gate-actions">
-          <a class="btn btn-primary" id="github-connect-btn" href="${githubLoginUrl}">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
-            <span>Connect with GitHub</span>
-          </a>
-          <button type="button" class="btn" id="gate-switch-btn" hidden>Switch GitHub account</button>
-          <a class="btn" href="/games">Back to CAPSLOCK Games</a>
+        <a class="stats-login" id="github-connect-btn" href="${githubLoginUrl}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
+          <span>Using Github</span>
+        </a>
+        <div class="gate-secondary">
+          <button type="button" class="stats-share" id="gate-switch-btn" hidden>Switch GitHub account</button>
+          <a href="/games" style="font-size:13px;color:var(--muted)">Back to Games</a>
         </div>
       </div>
     </section>
 
     <main id="dash-view" hidden>
-      <div class="share-banner" id="share-banner" hidden>
-        <span id="share-banner-text">1-hour read-only link copied:</span>
-        <code id="share-banner-url"></code>
-      </div>
+      <header>
+        <h1>Analytics</h1>
+        <div class="stats-range" role="group" aria-label="Date range">
+          <button type="button" data-range="today" aria-pressed="false">Today</button>
+          <button type="button" data-range="7d" aria-pressed="true">7 days</button>
+          <button type="button" data-range="30d" aria-pressed="false">30 days</button>
+        </div>
+      </header>
 
-      <div class="status-strip tabular">
+      <div class="stats-time stats-meta-bar">
         <span id="range-window"></span>
-        <span id="updated-at"></span>
-      </div>
-
-      <dl class="kpi-grid tabular" id="kpi-primary"></dl>
-
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Audience &amp; traffic</h2>
-          <div class="chart-legend">
-            <span class="legend-item"><span class="legend-swatch" style="background:#4ade80"></span>Unique visitors</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8"></span>Pageviews</span>
-          </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span id="updated-at"></span>
+          <button type="button" class="stats-share" id="refresh-btn">Refresh</button>
+          <button type="button" class="stats-share" id="share-btn" hidden>Share for 1 hour</button>
         </div>
-        <div class="chart-wrap" id="chart-wrap">
-          <svg class="chart-svg" id="main-chart" viewBox="0 0 960 220" preserveAspectRatio="none" aria-label="Visitors and pageviews chart"></svg>
-          <div class="chart-tip tabular" id="chart-tip" hidden></div>
+        <div class="stats-link" id="share-banner" hidden>
+          <span>1-hour read-only link copied:</span>
+          <code id="share-banner-url"></code>
         </div>
-        <p class="chart-note" id="traffic-note"></p>
-      </section>
-
-      <div class="two-col">
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Sources &amp; AI referrers</h2>
-            <span class="meta">Sessions</span>
-          </div>
-          <ul class="rank-list" id="sources-list"></ul>
-        </section>
-
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Areas used</h2>
-            <span class="meta">Sessions with trusted input</span>
-          </div>
-          <ul class="rank-list" id="areas-list"></ul>
-        </section>
       </div>
 
-      <div class="two-col">
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Top games</h2>
-            <div class="mini-tabs" role="group" aria-label="Game metric">
-              <button type="button" data-gmetric="topViewed" aria-pressed="true">Views</button>
-              <button type="button" data-gmetric="topPortalLaunches" aria-pressed="false">CAPSLOCK</button>
-              <button type="button" data-gmetric="topBrowserPlays" aria-pressed="false">Browser</button>
-              <button type="button" data-gmetric="topRemixes" aria-pressed="false">Remix</button>
-            </div>
+      <!-- Article 1: Audience & Traffic (matches clay.now/analytics Panel) -->
+      <article data-source="capslock">
+        <header>
+          <h2>Audience</h2>
+          <span>CAPSLOCK</span>
+        </header>
+        <dl class="stats-users" id="kpi-primary"></dl>
+        <dl id="kpi-secondary"></dl>
+        <figure class="stats-chart">
+          <figcaption>
+            <span>Unique visitors · UTC</span>
+            <span id="chart-peak-note" style="font-weight:400;font-size:12px;color:var(--muted)"></span>
+          </figcaption>
+          <div class="stats-plot" id="main-plot">
+            <svg id="main-chart" viewBox="0 0 960 220" preserveAspectRatio="none" aria-label="Unique visitors chart"></svg>
+            <span class="plot-readout" id="chart-tip" hidden></span>
           </div>
-          <ul class="rank-list" id="games-list"></ul>
-        </section>
+          <details>
+            <summary id="chart-table-summary">View UTC breakdown</summary>
+            <table>
+              <tbody id="chart-table-body"></tbody>
+            </table>
+          </details>
+        </figure>
+        <p id="traffic-note"></p>
+        <div class="stats-breakdowns">
+          <section class="stats-ranking" id="countries-list"></section>
+          <section class="stats-ranking" id="devices-list"></section>
+          <section class="stats-ranking" id="sources-list"></section>
+        </div>
+      </article>
 
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Top searches</h2>
-            <span class="meta" id="search-total-meta"></span>
-          </div>
-          <ul class="rank-list" id="searches-list"></ul>
-        </section>
-      </div>
+      <!-- Article 2: Google Search Console (mirrors clay.now/analytics SearchPanel.tsx) -->
+      <article data-source="google" id="search-console-article">
+        <header>
+          <h2>Search Console</h2>
+          <span>Google</span>
+        </header>
+        <div id="sc-body">
+          <p role="status">Loading Search Console...</p>
+        </div>
+      </article>
 
-      <div class="three-col">
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Downloads &amp; unlocks</h2>
-            <span class="meta">Events</span>
-          </div>
-          <ul class="rank-list" id="downloads-list"></ul>
-        </section>
+      <!-- Article 3: Product, Games & Catalog -->
+      <article data-source="product">
+        <header>
+          <h2>Games &amp; product</h2>
+          <span id="catalog-meta">CAPSLOCK</span>
+        </header>
 
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Countries &amp; devices</h2>
-            <span class="meta">Unique visitors</span>
+        <div class="stats-time" style="margin-top:16px">
+          <div class="seg-pills" role="group" aria-label="Game metric">
+            <button type="button" data-gmetric="topViewed" aria-pressed="true">Views</button>
+            <button type="button" data-gmetric="topPortalLaunches" aria-pressed="false">CAPSLOCK</button>
+            <button type="button" data-gmetric="topBrowserPlays" aria-pressed="false">Browser</button>
+            <button type="button" data-gmetric="topRemixes" aria-pressed="false">Remix</button>
           </div>
-          <ul class="rank-list" id="countries-list"></ul>
-          <div style="height:14px"></div>
-          <ul class="rank-list" id="devices-list"></ul>
-        </section>
+          <span id="search-total-meta"></span>
+        </div>
 
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Catalog &amp; health</h2>
-            <span class="meta" id="catalog-meta"></span>
-          </div>
-          <ul class="rank-list" id="catalog-list"></ul>
-        </section>
-      </div>
+        <div class="stats-counts">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Top games</th>
+                <th scope="col" id="games-col-head">Views</th>
+              </tr>
+            </thead>
+            <tbody id="games-table-body"></tbody>
+          </table>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Top searches</th>
+                <th scope="col">Queries</th>
+              </tr>
+            </thead>
+            <tbody id="searches-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="stats-breakdowns">
+          <section class="stats-ranking" id="areas-list"></section>
+          <section class="stats-ranking" id="downloads-list"></section>
+          <section class="stats-ranking" id="catalog-list"></section>
+        </div>
+      </article>
     </main>
   </div>
 
@@ -353,6 +639,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       const SSO_URL = '${CLAY_API_ORIGIN}/api/v1/auth/sso';
       const SSO_CHECK_URL = '${ssoCheckUrl}';
       const GITHUB_LOGIN_URL = '${githubLoginUrl}';
+      const SC_EXTERNAL_URL = 'https://search.google.com/search-console/performance/search-analytics?resource_id=sc-domain%3Acapslock.run';
 
       const gateView = document.getElementById('gate-view');
       const gateTitle = document.getElementById('gate-title');
@@ -362,7 +649,6 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       const githubConnectBtn = document.getElementById('github-connect-btn');
 
       const dashView = document.getElementById('dash-view');
-      const dashToolbar = document.getElementById('dash-toolbar');
       const viewerChip = document.getElementById('viewer-chip');
       const shareBtn = document.getElementById('share-btn');
       const signoutBtn = document.getElementById('signout-btn');
@@ -375,14 +661,31 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       let lastReport = null;
       let shareToken = '';
 
+      // Search Console state (mirrors SearchPanel.tsx)
+      const scState = {
+        preset: '28',
+        start: '',
+        end: '',
+        dimension: 'query',
+        insight: 'all',
+        filter: '',
+        sort: 'clicks',
+        asc: false,
+        offset: 0,
+        target: null,
+        detailRows: null,
+        report: null,
+        indexReport: null,
+        indexLoading: false,
+      };
+
       const regions = typeof Intl !== 'undefined' && Intl.DisplayNames
         ? new Intl.DisplayNames(['en'], { type: 'region' })
         : null;
 
-      function fmtNum(n) {
-        return Number(n || 0).toLocaleString('en-US');
-      }
-
+      function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+      function fmtPct(v) { return (Number(v || 0) * 100).toFixed(1) + '%'; }
+      function fmtPos(v) { return Number(v || 0).toFixed(1); }
       function fmtDur(sec) {
         const s = Math.max(0, Math.round(Number(sec) || 0));
         if (s < 60) return s + 's';
@@ -390,9 +693,16 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         const r = s % 60;
         return m + 'm ' + (r < 10 ? '0' : '') + r + 's';
       }
-
-      function escapeText(str) {
+      function esc(str) {
         return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function stripOriginPath(urlStr) {
+        try {
+          const u = new URL(urlStr);
+          return u.pathname + u.search;
+        } catch {
+          return urlStr;
+        }
       }
 
       function readToken() {
@@ -401,24 +711,26 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           if (!raw) return '';
           const parsed = JSON.parse(raw);
           return typeof parsed?.token === 'string' ? parsed.token : '';
-        } catch {
-          return '';
-        }
+        } catch { return ''; }
       }
-
       function writeToken(token, handle) {
-        try {
-          localStorage.setItem(CLAY_STORAGE_KEY, JSON.stringify({ token, handle: handle || '' }));
-        } catch {}
+        try { localStorage.setItem(CLAY_STORAGE_KEY, JSON.stringify({ token, handle: handle || '' })); } catch {}
       }
-
       function clearToken() {
         try { localStorage.removeItem(CLAY_STORAGE_KEY); } catch {}
+      }
+      function authHeaders() {
+        const h = {};
+        const tok = readToken();
+        if (shareToken) h['x-analytics-share'] = shareToken;
+        else if (tok) h['authorization'] = 'Bearer ' + tok;
+        return h;
       }
 
       function showGate(opts) {
         dashView.hidden = true;
-        dashToolbar.hidden = true;
+        viewerChip.hidden = true;
+        signoutBtn.hidden = true;
         gateView.hidden = false;
         if (opts && opts.title) gateTitle.textContent = opts.title;
         if (opts && opts.desc) gateDesc.textContent = opts.desc;
@@ -431,67 +743,54 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         gateSwitchBtn.hidden = !(opts && opts.showSwitch);
       }
 
-      function renderRankList(el, rows, opts) {
+      function renderClayRanking(el, title, rows, total, labelFn) {
         if (!el) return;
         const clean = Array.isArray(rows) ? rows.filter((r) => r && Number(r.value) > 0) : [];
+        const denom = Math.max(1, total || Math.max(1, ...clean.map((r) => Number(r.value) || 0)));
         if (clean.length === 0) {
-          el.innerHTML = '<li class="empty-note">No data recorded in this period yet.</li>';
+          el.innerHTML = '<h3>' + esc(title) + '</h3><p>No data yet</p>';
           return;
         }
-        const max = Math.max(1, ...clean.map((r) => Number(r.value) || 0));
-        const barClass = opts && opts.sky ? 'rank-bar rank-bar-sky' : 'rank-bar';
-        el.innerHTML = clean
-          .map((r) => {
-            const pct = Math.max(3, Math.round((Number(r.value) / max) * 100));
-            const rawLabel = opts && opts.labelFn ? opts.labelFn(r.label) : r.label;
-            const labelHtml = opts && opts.gameLinks
-              ? '<a href="/play/' + encodeURIComponent(r.label) + '" target="_blank" rel="noopener">' + escapeText(rawLabel) + '</a>'
-              : escapeText(rawLabel);
-            const extra = r.visitors && opts && opts.showVisitors
-              ? ' · ' + fmtNum(r.visitors) + ' uniq'
-              : '';
-            return (
-              '<li class="rank-row">' +
-                '<div class="' + barClass + '" style="width:' + pct + '%"></div>' +
-                '<div class="rank-content">' +
-                  '<span class="rank-label">' + labelHtml + '</span>' +
-                  '<span class="rank-val tabular">' + fmtNum(r.value) + extra + '</span>' +
-                '</div>' +
-              '</li>'
-            );
-          })
-          .join('');
+        el.innerHTML =
+          '<h3>' + esc(title) + '</h3>' +
+          clean
+            .map((r) => {
+              const w = Math.min(100, Math.max(2, (Number(r.value) * 100) / denom));
+              const lbl = labelFn ? labelFn(r.label) : r.label;
+              return (
+                '<div>' +
+                  '<span>' + esc(lbl) + '</span>' +
+                  '<strong>' + fmtNum(r.value) + '</strong>' +
+                  '<i style="width:' + w.toFixed(1) + '%"></i>' +
+                '</div>'
+              );
+            })
+            .join('');
       }
 
-      function renderChart(report) {
+      function renderMainChart(report) {
         const svg = document.getElementById('main-chart');
         const tip = document.getElementById('chart-tip');
-        if (!svg) return;
+        const tbody = document.getElementById('chart-table-body');
+        const summary = document.getElementById('chart-table-summary');
         const pts = Array.isArray(report.series) ? report.series : [];
-        if (pts.length === 0) {
-          svg.innerHTML = '';
-          return;
-        }
-        const W = 960, H = 220, padL = 8, padR = 8, padT = 16, padB = 26;
+        if (!svg || pts.length === 0) return;
+
+        const W = 960, H = 220, padL = 6, padR = 6, padT = 18, padB = 26;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
-        const maxV = Math.max(1, ...pts.map((p) => Math.max(p.visitors || 0, p.pageviews || 0)));
+        const maxV = Math.max(1, ...pts.map((p) => p.visitors || 0));
 
-        function xAt(i) {
-          return pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
-        }
-        function yAt(v) {
-          return padT + plotH - (v / maxV) * plotH;
-        }
+        function xAt(i) { return pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW; }
+        function yAt(v) { return padT + plotH - (v / maxV) * plotH; }
 
-        const pvLine = pts.map((p, i) => (i === 0 ? 'M' : 'L') + xAt(i).toFixed(1) + ',' + yAt(p.pageviews || 0).toFixed(1)).join(' ');
-        const visLine = pts.map((p, i) => (i === 0 ? 'M' : 'L') + xAt(i).toFixed(1) + ',' + yAt(p.visitors || 0).toFixed(1)).join(' ');
-        const visArea = visLine + ' L' + xAt(pts.length - 1).toFixed(1) + ',' + (padT + plotH) + ' L' + xAt(0).toFixed(1) + ',' + (padT + plotH) + ' Z';
+        const line = pts.map((p, i) => (i === 0 ? 'M' : 'L') + xAt(i).toFixed(1) + ',' + yAt(p.visitors || 0).toFixed(1)).join(' ');
+        const area = line + ' L' + xAt(pts.length - 1).toFixed(1) + ',' + (padT + plotH) + ' L' + xAt(0).toFixed(1) + ',' + (padT + plotH) + ' Z';
 
-        let gridLines = '';
+        let grid = '';
         for (let g = 0; g <= 3; g++) {
           const gy = padT + (g / 3) * plotH;
-          gridLines += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + gy.toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1" />';
+          grid += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + gy.toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1" />';
         }
 
         const labelStep = Math.max(1, Math.ceil(pts.length / 7));
@@ -501,68 +800,94 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           const lbl = report.hourly
             ? String(d.getUTCHours()).padStart(2, '0') + ':00'
             : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-          xLabels += '<text x="' + xAt(i).toFixed(1) + '" y="' + (H - 6) + '" fill="#7b8696" font-size="11" font-family="IBM Plex Mono, monospace" text-anchor="middle">' + lbl + '</text>';
+          xLabels += '<text x="' + xAt(i).toFixed(1) + '" y="' + (H - 6) + '" fill="#a6aaa7" font-size="11" font-family="IBM Plex Mono, monospace" text-anchor="middle">' + lbl + '</text>';
         }
 
-        let hitRects = '';
+        let hits = '';
         const colW = plotW / Math.max(1, pts.length);
         pts.forEach((p, i) => {
           const hx = Math.max(0, xAt(i) - colW / 2);
-          hitRects += '<rect data-idx="' + i + '" x="' + hx.toFixed(1) + '" y="0" width="' + colW.toFixed(1) + '" height="' + H + '" fill="transparent" />';
+          hits += '<rect data-idx="' + i + '" x="' + hx.toFixed(1) + '" y="0" width="' + colW.toFixed(1) + '" height="' + H + '" fill="transparent" />';
         });
 
         svg.innerHTML =
-          '<defs><linearGradient id="visGrad" x1="0" y1="0" x2="0" y2="1">' +
-          '<stop offset="0%" stop-color="#4ade80" stop-opacity="0.26" />' +
-          '<stop offset="100%" stop-color="#4ade80" stop-opacity="0.01" />' +
+          '<defs><linearGradient id="clayMintGrad" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="#59ff94" stop-opacity="0.22" />' +
+          '<stop offset="100%" stop-color="#59ff94" stop-opacity="0.01" />' +
           '</linearGradient></defs>' +
-          gridLines +
-          '<path d="' + visArea + '" fill="url(#visGrad)" />' +
-          '<path d="' + pvLine + '" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round" />' +
-          '<path d="' + visLine + '" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linejoin="round" />' +
+          grid +
+          '<path d="' + area + '" fill="url(#clayMintGrad)" />' +
+          '<path d="' + line + '" fill="none" stroke="#59ff94" stroke-width="2.2" stroke-linejoin="round" />' +
           xLabels +
-          hitRects;
+          hits;
+
+        const fmtStamp = (ts) => {
+          const d = new Date(ts);
+          return report.hourly
+            ? String(d.getUTCHours()).padStart(2, '0') + ':00 UTC'
+            : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+        };
 
         svg.onmousemove = function (ev) {
-          const rect = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-idx') : null;
-          if (rect === null) return;
-          const p = pts[Number(rect)];
+          const idx = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-idx') : null;
+          if (idx === null) return;
+          const p = pts[Number(idx)];
           if (!p) return;
-          const d = new Date(p.ts);
-          const stamp = report.hourly
-            ? d.toISOString().slice(0, 13).replace('T', ' ') + ':00 UTC'
-            : d.toISOString().slice(0, 10) + ' UTC';
-          tip.innerHTML =
-            '<strong>' + stamp + '</strong><br/>' +
-            'Visitors: ' + fmtNum(p.visitors) + ' · Pageviews: ' + fmtNum(p.pageviews) + '<br/>' +
-            'Human req: ' + fmtNum(p.humanRequests) + ' · Automated: ' + fmtNum(p.automatedRequests);
+          tip.textContent = fmtStamp(p.ts) + ' · ' + fmtNum(p.visitors) + ' visitors · ' + fmtNum(p.pageviews) + ' views';
           tip.hidden = false;
         };
         svg.onmouseleave = function () { tip.hidden = true; };
+
+        if (summary) summary.textContent = 'Unique visitors · ' + fmtStamp(pts[0].ts) + ' to ' + fmtStamp(pts[pts.length - 1].ts);
+        if (tbody) {
+          tbody.innerHTML = pts
+            .slice()
+            .reverse()
+            .map((p) => '<tr><th scope="row">' + esc(fmtStamp(p.ts)) + '</th><td>' + fmtNum(p.visitors) + '</td></tr>')
+            .join('');
+        }
       }
 
-      function renderGamesPanel() {
+      function renderGamesTable() {
         if (!lastReport) return;
+        const tbody = document.getElementById('games-table-body');
+        const colHead = document.getElementById('games-col-head');
+        const labels = {
+          topViewed: 'Views',
+          topPortalLaunches: 'Launches',
+          topBrowserPlays: 'Plays',
+          topRemixes: 'Remixes',
+        };
+        if (colHead) colHead.textContent = labels[currentGameMetric] || 'Count';
         const rows = (lastReport.games && lastReport.games[currentGameMetric]) || [];
-        renderRankList(document.getElementById('games-list'), rows, {
-          gameLinks: true,
-          showVisitors: currentGameMetric === 'topViewed',
-        });
+        if (!tbody) return;
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="2" style="text-align:left;color:var(--muted)">No data yet</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows
+          .map(
+            (r) =>
+              '<tr><th scope="row"><a href="/play/' + encodeURIComponent(r.label) + '" target="_blank" rel="noopener">' +
+              esc(r.label) + '</a></th><td>' + fmtNum(r.value) + '</td></tr>'
+          )
+          .join('');
       }
 
       function renderReport(report) {
         lastReport = report;
         gateView.hidden = true;
         dashView.hidden = false;
-        dashToolbar.hidden = false;
 
         if (report.viewer?.mode === 'admin') {
-          viewerChip.textContent = 'github · @' + report.viewer.githubLogin;
+          viewerChip.textContent = '@' + report.viewer.githubLogin;
+          viewerChip.hidden = false;
           shareBtn.hidden = false;
           signoutBtn.hidden = false;
         } else if (report.viewer?.mode === 'share') {
           const exp = new Date(report.viewer.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          viewerChip.textContent = 'shared link · expires ' + exp;
+          viewerChip.textContent = 'shared · expires ' + exp;
+          viewerChip.hidden = false;
           shareBtn.hidden = true;
           signoutBtn.hidden = true;
         }
@@ -570,69 +895,514 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         const startDay = (report.start || '').slice(0, 10);
         const endDay = (report.updated || '').slice(0, 10);
         document.getElementById('range-window').textContent =
-          report.hourly ? 'UTC today (' + endDay + ')' : startDay + ' to ' + endDay + ' (UTC)';
+          report.hourly ? 'Today · ' + endDay + ' UTC' : startDay + ' to ' + endDay + ' UTC';
         document.getElementById('updated-at').textContent =
-          'Updated ' + new Date(report.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          'Updated ' + new Date(report.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
         const a = report.audience || {};
         const t = report.traffic || {};
         const acq = report.acquisition?.totals || {};
 
         document.getElementById('kpi-primary').innerHTML = [
-          { label: 'Unique visitors', val: fmtNum(a.visitors), sub: fmtNum(a.returningVisitors) + ' returning' },
-          { label: 'Sessions', val: fmtNum(a.sessions), sub: fmtNum(a.pageviews) + ' pageviews' },
-          { label: 'Avg active time', val: fmtDur(a.avgSeconds), sub: 'visible tab dwell' },
-          { label: 'Conversions', val: fmtNum(a.conversions), sub: (a.conversionRate || 0) + '% of sessions' },
-          { label: 'Downloads & launches', val: fmtNum((acq.downloads || 0) + (acq.portalLaunches || 0)), sub: fmtNum(acq.downloads) + ' dl · ' + fmtNum(acq.portalLaunches) + ' app' },
-          { label: 'Client errors', val: fmtNum(a.errorSessions), sub: fmtNum(a.crashSessions) + ' crashes' },
+          ['Unique visitors', fmtNum(a.visitors)],
+          ['Sessions', fmtNum(a.sessions)],
+          ['Pageviews', fmtNum(a.pageviews)],
+          ['Avg. active time', fmtDur(a.avgSeconds)],
         ]
-          .map(
-            (k) =>
-              '<div class="kpi"><dt>' + k.label + '</dt><dd>' + k.val + '</dd><div class="sub">' + k.sub + '</div></div>'
-          )
+          .map(([dt, dd]) => '<div><dt>' + dt + '</dt><dd>' + dd + '</dd></div>')
+          .join('');
+
+        document.getElementById('kpi-secondary').innerHTML = [
+          ['Likely human requests', fmtNum(t.humanRequests)],
+          ['Automated requests', fmtNum(t.automatedRequests)],
+          ['Conversions', fmtNum(a.conversions) + ' (' + (a.conversionRate || 0) + '%)'],
+          ['Client errors', fmtNum(a.errorSessions)],
+        ]
+          .map(([dt, dd]) => '<div><dt>' + dt + '</dt><dd>' + dd + '</dd></div>')
           .join('');
 
         document.getElementById('traffic-note').textContent =
-          'Edge traffic in period: ' +
-          fmtNum(t.humanRequests) +
-          ' likely human page requests, ' +
-          fmtNum(t.automatedRequests) +
-          ' automated/crawler requests. DNT and GPC browsers are excluded.';
+          'Edge requests include page hits and automated crawlers. Browsers with DNT or GPC enabled are excluded from session counts.';
 
-        renderChart(report);
-        renderRankList(document.getElementById('sources-list'), report.sources);
-        renderRankList(document.getElementById('areas-list'), report.areas, { sky: true });
-        renderGamesPanel();
+        renderMainChart(report);
 
-        document.getElementById('search-total-meta').textContent = fmtNum(acq.searches) + ' queries';
-        renderRankList(document.getElementById('searches-list'), report.searches, { sky: true });
+        const totalVis = Math.max(1, a.visitors || 0);
+        renderClayRanking(
+          document.getElementById('countries-list'),
+          'Countries',
+          report.countries,
+          totalVis,
+          (code) => (/^[A-Z]{2}$/.test(code) && regions ? regions.of(code) || code : code)
+        );
+        const devNames = { desktop: 'Desktop', mobile: 'Mobile', tablet: 'Tablet', other: 'Other' };
+        renderClayRanking(
+          document.getElementById('devices-list'),
+          'Devices',
+          report.devices,
+          totalVis,
+          (d) => devNames[d] || d
+        );
+        renderClayRanking(document.getElementById('sources-list'), 'Sources', report.sources, Math.max(1, a.sessions || 0));
+
+        renderGamesTable();
+
+        document.getElementById('search-total-meta').textContent = fmtNum(acq.searches) + ' searches';
+        const sBody = document.getElementById('searches-table-body');
+        if (sBody) {
+          const sRows = Array.isArray(report.searches) ? report.searches : [];
+          sBody.innerHTML =
+            sRows.length === 0
+              ? '<tr><td colspan="2" style="text-align:left;color:var(--muted)">No searches yet</td></tr>'
+              : sRows.map((r) => '<tr><th scope="row">' + esc(r.label) + '</th><td>' + fmtNum(r.value) + '</td></tr>').join('');
+        }
+
+        renderClayRanking(document.getElementById('areas-list'), 'Areas used', report.areas, Math.max(1, a.sessions || 0));
 
         const combinedAcq = [
           ...(report.acquisition?.downloads || []).map((r) => ({ label: 'Download · ' + r.label, value: r.value })),
           ...(report.acquisition?.unlocks || []).map((r) => ({ label: 'Early access · ' + r.label, value: r.value })),
-          ...(acq.claySignins > 0 ? [{ label: 'Clay account sign-ins', value: acq.claySignins }] : []),
-          ...(acq.publishes > 0 ? [{ label: 'Community game publishes', value: acq.publishes }] : []),
-          ...(acq.waitlist > 0 ? [{ label: 'Waitlist signups', value: acq.waitlist }] : []),
+          ...(acq.claySignins > 0 ? [{ label: 'Clay sign-ins', value: acq.claySignins }] : []),
+          ...(acq.publishes > 0 ? [{ label: 'Game publishes', value: acq.publishes }] : []),
+          ...(acq.waitlist > 0 ? [{ label: 'Waitlist', value: acq.waitlist }] : []),
         ].sort((x, y) => y.value - x.value);
-        renderRankList(document.getElementById('downloads-list'), combinedAcq);
-
-        renderRankList(document.getElementById('countries-list'), report.countries, {
-          labelFn: (code) => (/^[A-Z]{2}$/.test(code) && regions ? regions.of(code) || code : code),
-        });
-        const devNames = { desktop: 'Desktop', mobile: 'Mobile', tablet: 'Tablet', other: 'Other' };
-        renderRankList(document.getElementById('devices-list'), report.devices, {
-          sky: true,
-          labelFn: (d) => devNames[d] || d,
-        });
+        renderClayRanking(document.getElementById('downloads-list'), 'Downloads & unlocks', combinedAcq, 0);
 
         const cat = report.catalog || {};
         document.getElementById('catalog-meta').textContent =
           fmtNum(cat.publicGames) + ' games · ' + fmtNum(cat.embeddedVectors) + ' vectors';
         const catRows = [
           ...(cat.byPlatform || []),
-          { label: 'Verified Ghost runs', value: cat.ghostRuns || 0 },
+          { label: 'Verified ghosts', value: cat.ghostRuns || 0 },
         ];
-        renderRankList(document.getElementById('catalog-list'), catRows);
+        renderClayRanking(document.getElementById('catalog-list'), 'Catalog', catRows, cat.publicGames || 1);
+      }
+
+      // === Google Search Console Panel (exact clay.now/analytics SearchPanel behavior) ===
+      function fmtDelta(cur, prev, kind) {
+        if (prev === null || prev === undefined) return '';
+        const diff = cur - prev;
+        if (kind === 'position') {
+          if (Math.abs(diff) < 0.05) return 'no change';
+          const sign = diff < 0 ? '+' : '-';
+          return sign + Math.abs(diff).toFixed(1) + ' vs prior';
+        }
+        if (kind === 'ctr') {
+          const pts = (diff * 100).toFixed(1);
+          return (diff >= 0 ? '+' : '') + pts + ' pp vs prior';
+        }
+        if (prev === 0) return cur > 0 ? '+100% vs prior' : '';
+        const pct = Math.round((diff / prev) * 100);
+        return (pct >= 0 ? '+' : '') + pct + '% vs prior';
+      }
+
+      function renderSearchTrendSvg(rows) {
+        if (!rows || rows.length === 0) return '<p>No daily trend data yet.</p>';
+        const sorted = rows.slice().sort((a, b) => a.label.localeCompare(b.label));
+        const W = 960, H = 200, padL = 6, padR = 6, padT = 16, padB = 24;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const maxImp = Math.max(1, ...sorted.map((r) => r.impressions || 0));
+        const maxClk = Math.max(1, ...sorted.map((r) => r.clicks || 0));
+        const xAt = (i) => (sorted.length === 1 ? padL + plotW / 2 : padL + (i / (sorted.length - 1)) * plotW);
+        const yImp = (v) => padT + plotH - (v / maxImp) * plotH;
+        const yClk = (v) => padT + plotH - (v / maxClk) * plotH;
+        const impLine = sorted.map((r, i) => (i === 0 ? 'M' : 'L') + xAt(i).toFixed(1) + ',' + yImp(r.impressions).toFixed(1)).join(' ');
+        const clkLine = sorted.map((r, i) => (i === 0 ? 'M' : 'L') + xAt(i).toFixed(1) + ',' + yClk(r.clicks).toFixed(1)).join(' ');
+        const step = Math.max(1, Math.ceil(sorted.length / 7));
+        let labels = '';
+        for (let i = 0; i < sorted.length; i += step) {
+          labels += '<text x="' + xAt(i).toFixed(1) + '" y="' + (H - 4) + '" fill="#a6aaa7" font-size="11" font-family="IBM Plex Mono, monospace" text-anchor="middle">' + esc(sorted[i].label.slice(5)) + '</text>';
+        }
+        const colW = plotW / Math.max(1, sorted.length);
+        let hits = '';
+        sorted.forEach((r, i) => {
+          const hx = Math.max(0, xAt(i) - colW / 2);
+          hits += '<rect data-sc-idx="' + i + '" x="' + hx.toFixed(1) + '" y="0" width="' + colW.toFixed(1) + '" height="' + H + '" fill="transparent" />';
+        });
+        return (
+          '<figure class="stats-chart search-trend">' +
+            '<figcaption>' +
+              '<strong>Search performance</strong>' +
+              '<strong class="search-impressions legend-line">Impressions</strong>' +
+              '<strong class="search-clicks legend-line">Clicks</strong>' +
+            '</figcaption>' +
+            '<div class="stats-plot">' +
+              '<svg id="sc-trend-svg" viewBox="0 0 960 200" preserveAspectRatio="none">' +
+                '<path d="' + impLine + '" fill="none" stroke="#59ff94" stroke-width="2" stroke-linejoin="round" />' +
+                '<path d="' + clkLine + '" fill="none" stroke="#f3f4f2" stroke-width="1.8" stroke-dasharray="5 4" stroke-linejoin="round" />' +
+                labels + hits +
+              '</svg>' +
+              '<span class="plot-readout" id="sc-trend-tip" hidden></span>' +
+            '</div>' +
+          '</figure>'
+        );
+      }
+
+      function renderSearchConsolePanel() {
+        const container = document.getElementById('sc-body');
+        if (!container) return;
+        const data = scState.report;
+        if (!data) {
+          container.innerHTML = '<p role="status">Loading Search Console...</p>';
+          return;
+        }
+        if (data.configured === false) {
+          container.innerHTML =
+            '<p>Search Console is not connected.</p>' +
+            '<div class="search-setup-hint">Add your Google service-account JSON secret to <code>capslock-web</code> (same format as <code>CLAY_SEARCH_CONSOLE</code>):<br/><code>npx wrangler secret put CAPSLOCK_SEARCH_CONSOLE</code></div>';
+          return;
+        }
+        if (!data.ok) {
+          container.innerHTML = '<p>' + esc(data.error || 'Search Console data unavailable.') + '</p>';
+          return;
+        }
+
+        const totals = data.totals;
+        const prev = data.previous?.totals;
+        const dims = [
+          ['query', 'Search terms'],
+          ['page', 'Pages'],
+          ['country', 'Countries'],
+          ['device', 'Devices'],
+          ['date', 'Dates'],
+        ];
+        const insights = [
+          ['all', 'All'],
+          ['easy', 'Easy wins'],
+          ['low', 'Low CTR'],
+          ['new', 'New search terms'],
+        ];
+
+        let viewDim = scState.target ? (scState.target.dimension === 'query' ? 'page' : 'query') : scState.dimension;
+        let rows = scState.target ? scState.detailRows : (data.rows && data.rows[viewDim]);
+        const newSet = new Set(data.newTerms || []);
+        if (!scState.target && Array.isArray(rows)) {
+          if (scState.insight === 'easy') rows = rows.filter((r) => r.position >= 4 && r.position <= 20);
+          else if (scState.insight === 'low') rows = rows.filter((r) => r.impressions >= 20 && r.ctr < 0.02);
+          else if (scState.insight === 'new') rows = data.newTerms ? rows.filter((r) => newSet.has(r.label)) : null;
+        }
+
+        const fmtRowLabel = (val) => {
+          if (viewDim === 'page') return stripOriginPath(val);
+          if (viewDim === 'country') {
+            const up = String(val).toUpperCase();
+            return up.length === 2 && regions ? regions.of(up) || up : up;
+          }
+          if (viewDim === 'device') return val.slice(0, 1).toUpperCase() + val.slice(1).toLowerCase();
+          return val;
+        };
+
+        const qFilter = scState.filter.trim().toLowerCase();
+        const sortedRows = Array.isArray(rows)
+          ? rows
+              .filter((r) => !qFilter || fmtRowLabel(r.label).toLowerCase().includes(qFilter))
+              .sort((a, b) => {
+                const diff = scState.sort === 'date' ? a.label.localeCompare(b.label) : (a[scState.sort] || 0) - (b[scState.sort] || 0);
+                return (scState.asc ? diff : -diff) || (b.impressions || 0) - (a.impressions || 0);
+              })
+          : null;
+
+        const pageSize = 10;
+        const start = sortedRows && scState.offset < sortedRows.length ? scState.offset : 0;
+        const slice = sortedRows ? sortedRows.slice(start, start + pageSize) : [];
+        const sortCols = [
+          ['clicks', 'Clicks'],
+          ['impressions', 'Impressions'],
+          ['ctr', 'CTR'],
+          ['position', 'Avg. position'],
+        ];
+
+        const indexHtml = scState.indexReport
+          ? '<div class="stats-counts stats-search"><table><thead><tr><th scope="col">Page</th><th scope="col">Indexed</th><th scope="col">Coverage</th></tr></thead><tbody>' +
+            (scState.indexReport.pages || [])
+              .map(
+                (p) =>
+                  '<tr><th scope="row">' + esc(p.path) + '</th><td>' +
+                  (p.indexed === true ? 'Indexed' : p.indexed === false ? 'Not indexed' : 'Unknown') +
+                  '</td><td>' + esc(p.reason || 'Unavailable') + '</td></tr>'
+              )
+              .join('') +
+            '</tbody></table></div>'
+          : scState.indexLoading
+            ? '<p role="status">Checking index status...</p>'
+            : '<p>Open to inspect key capslock.run URLs in Google Search Console.</p>';
+
+        container.innerHTML =
+          '<div class="stats-time search-dates">' +
+            '<div class="seg-pills" role="group" aria-label="Search Console range">' +
+              ['7', '28', '90']
+                .map(
+                  (d) =>
+                    '<button type="button" data-sc-preset="' + d + '" aria-pressed="' + (scState.preset === d ? 'true' : 'false') + '">' +
+                    d + ' days</button>'
+                )
+                .join('') +
+            '</div>' +
+            '<label>Start<input type="date" class="text-input" id="sc-start" value="' + esc(scState.start || data.startDate || '') + '" /></label>' +
+            '<label>End<input type="date" class="text-input" id="sc-end" value="' + esc(scState.end || data.endDate || '') + '" /></label>' +
+            '<button type="button" class="stats-share" id="sc-apply-dates">Apply</button>' +
+            '<a href="' + SC_EXTERNAL_URL + '" target="_blank" rel="noopener" style="margin-left:auto;font-size:12px;color:var(--muted)">Open Search Console ↗</a>' +
+          '</div>' +
+          (totals
+            ? '<dl class="stats-users" data-accent="first">' +
+                '<div><dt>Clicks</dt><dd>' + fmtNum(totals.clicks) + '<span class="search-delta">' + esc(fmtDelta(totals.clicks, prev?.clicks, 'num')) + '</span></dd></div>' +
+                '<div><dt>Impressions</dt><dd>' + fmtNum(totals.impressions) + '<span class="search-delta">' + esc(fmtDelta(totals.impressions, prev?.impressions, 'num')) + '</span></dd></div>' +
+                '<div><dt>CTR</dt><dd>' + fmtPct(totals.ctr) + '<span class="search-delta">' + esc(fmtDelta(totals.ctr, prev?.ctr, 'ctr')) + '</span></dd></div>' +
+                '<div><dt>Avg. position</dt><dd>' + fmtPos(totals.position) + '<span class="search-delta">' + esc(fmtDelta(totals.position, prev?.position, 'position')) + '</span></dd></div>' +
+              '</dl>'
+            : '<p>No Search Console clicks or impressions recorded for this range yet.</p>') +
+          renderSearchTrendSvg(data.rows?.date) +
+          '<div class="search-views">' +
+            '<div class="seg-pills" role="group" aria-label="Dimension">' +
+              dims
+                .map(
+                  ([id, lbl]) =>
+                    '<button type="button" data-sc-dim="' + id + '" aria-pressed="' + (!scState.target && scState.dimension === id ? 'true' : 'false') + '">' +
+                    lbl + '</button>'
+                )
+                .join('') +
+            '</div>' +
+            '<div class="seg-pills" role="group" aria-label="Opportunities">' +
+              insights
+                .map(
+                  ([id, lbl]) =>
+                    '<button type="button" data-sc-ins="' + id + '" aria-pressed="' + (!scState.target && scState.insight === id ? 'true' : 'false') + '">' +
+                    lbl + '</button>'
+                )
+                .join('') +
+            '</div>' +
+          '</div>' +
+          (scState.target
+            ? '<div class="stats-time search-target">' +
+                '<button type="button" class="stats-share" id="sc-back">← Back</button>' +
+                '<strong>' + (scState.target.dimension === 'query' ? 'Search term' : 'Page') + ' · ' + esc(scState.target.dimension === 'page' ? stripOriginPath(scState.target.expression) : scState.target.expression) + '</strong>' +
+              '</div>'
+            : scState.insight === 'easy'
+              ? '<p>Avg. position 4 to 20</p>'
+              : scState.insight === 'low'
+                ? '<p>Impressions &ge; 20 and CTR &lt; 2%</p>'
+                : scState.insight === 'new'
+                  ? '<p>Terms Google reported this period that were not in the previous one.</p>'
+                  : '') +
+          (viewDim === 'query' || viewDim === 'page'
+            ? '<div class="stats-time" style="margin-top:10px"><input type="search" class="text-input" id="sc-filter" placeholder="Filter rows" value="' + esc(scState.filter) + '" /></div>'
+            : '') +
+          (scState.target && !scState.detailRows
+            ? '<p role="status">Loading drill-down...</p>'
+            : !sortedRows || sortedRows.length === 0
+              ? '<p>No matching Search Console rows.</p>'
+              : '<div class="stats-counts stats-search"><table><thead><tr>' +
+                  '<th scope="col">' + esc((dims.find((d) => d[0] === viewDim) || ['', 'Row'])[1]) + '</th>' +
+                  sortCols
+                    .map(([k, lbl]) => {
+                      const active = scState.sort === k;
+                      return '<th scope="col"><button type="button" data-sc-sort="' + k + '">' + lbl + (active ? (scState.asc ? ' ↑' : ' ↓') : '') + '</button></th>';
+                    })
+                    .join('') +
+                '</tr></thead><tbody>' +
+                  slice
+                    .map((r) => {
+                      const canDrill = !scState.target && (viewDim === 'query' || viewDim === 'page');
+                      const headCell = canDrill
+                        ? '<button type="button" class="search-drill" data-sc-drill-dim="' + viewDim + '" data-sc-drill-expr="' + esc(r.label) + '">' + esc(fmtRowLabel(r.label)) + '</button>'
+                        : esc(fmtRowLabel(r.label));
+                      return (
+                        '<tr>' +
+                          '<th scope="row">' + headCell + '</th>' +
+                          '<td>' + fmtNum(r.clicks) + '</td>' +
+                          '<td>' + fmtNum(r.impressions) + '</td>' +
+                          '<td>' + fmtPct(r.ctr) + '</td>' +
+                          '<td>' + fmtPos(r.position) + '</td>' +
+                        '</tr>'
+                      );
+                    })
+                    .join('') +
+                '</tbody></table></div>' +
+                (sortedRows.length > pageSize
+                  ? '<div class="stats-time" style="margin-top:12px">' +
+                      '<button type="button" class="stats-share" id="sc-prev" ' + (start === 0 ? 'disabled' : '') + '>Previous</button>' +
+                      '<span>' + (start + 1) + ' to ' + Math.min(start + pageSize, sortedRows.length) + ' / ' + sortedRows.length + '</span>' +
+                      '<button type="button" class="stats-share" id="sc-next" ' + (start + pageSize >= sortedRows.length ? 'disabled' : '') + '>Next</button>' +
+                    '</div>'
+                  : '')) +
+          '<details class="search-index" id="sc-index-details"' + (scState.indexReport || scState.indexLoading ? ' open' : '') + '>' +
+            '<summary>Indexing</summary>' +
+            indexHtml +
+          '</details>';
+
+        // Wire Search Console interactive events
+        const scSvg = document.getElementById('sc-trend-svg');
+        const scTip = document.getElementById('sc-trend-tip');
+        if (scSvg && scTip && data.rows?.date) {
+          const sortedDates = data.rows.date.slice().sort((a, b) => a.label.localeCompare(b.label));
+          scSvg.onmousemove = (ev) => {
+            const idx = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-sc-idx') : null;
+            if (idx === null) return;
+            const r = sortedDates[Number(idx)];
+            if (!r) return;
+            scTip.textContent = r.label + ' · ' + fmtNum(r.impressions) + ' imp · ' + fmtNum(r.clicks) + ' clicks';
+            scTip.hidden = false;
+          };
+          scSvg.onmouseleave = () => { scTip.hidden = true; };
+        }
+
+        container.querySelectorAll('[data-sc-preset]').forEach((b) => {
+          b.addEventListener('click', () => {
+            scState.preset = b.getAttribute('data-sc-preset') || '28';
+            scState.start = '';
+            scState.end = '';
+            scState.target = null;
+            scState.offset = 0;
+            loadSearchConsole();
+          });
+        });
+
+        const applyDates = document.getElementById('sc-apply-dates');
+        if (applyDates) {
+          applyDates.addEventListener('click', () => {
+            const s = document.getElementById('sc-start')?.value || '';
+            const e = document.getElementById('sc-end')?.value || '';
+            if (s && e) {
+              scState.preset = 'custom';
+              scState.start = s;
+              scState.end = e;
+              scState.target = null;
+              scState.offset = 0;
+              loadSearchConsole();
+            }
+          });
+        }
+
+        container.querySelectorAll('[data-sc-dim]').forEach((b) => {
+          b.addEventListener('click', () => {
+            scState.dimension = b.getAttribute('data-sc-dim') || 'query';
+            scState.target = null;
+            scState.insight = 'all';
+            scState.offset = 0;
+            scState.sort = scState.dimension === 'date' ? 'date' : 'clicks';
+            scState.asc = false;
+            renderSearchConsolePanel();
+          });
+        });
+
+        container.querySelectorAll('[data-sc-ins]').forEach((b) => {
+          b.addEventListener('click', () => {
+            scState.insight = b.getAttribute('data-sc-ins') || 'all';
+            scState.target = null;
+            scState.dimension = scState.insight === 'low' ? 'page' : 'query';
+            scState.sort = scState.insight === 'all' ? 'clicks' : 'impressions';
+            scState.asc = false;
+            scState.offset = 0;
+            renderSearchConsolePanel();
+          });
+        });
+
+        container.querySelectorAll('[data-sc-sort]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const key = b.getAttribute('data-sc-sort') || 'clicks';
+            scState.asc = scState.sort === key ? !scState.asc : key === 'position';
+            scState.sort = key;
+            scState.offset = 0;
+            renderSearchConsolePanel();
+          });
+        });
+
+        container.querySelectorAll('[data-sc-drill-dim]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const dimension = b.getAttribute('data-sc-drill-dim');
+            const expression = b.getAttribute('data-sc-drill-expr');
+            if (!dimension || !expression) return;
+            scState.target = { dimension, expression };
+            scState.detailRows = null;
+            scState.offset = 0;
+            renderSearchConsolePanel();
+            loadSearchConsoleDrill(dimension, expression);
+          });
+        });
+
+        const backBtn = document.getElementById('sc-back');
+        if (backBtn) {
+          backBtn.addEventListener('click', () => {
+            scState.target = null;
+            scState.detailRows = null;
+            scState.offset = 0;
+            renderSearchConsolePanel();
+          });
+        }
+
+        const filterInput = document.getElementById('sc-filter');
+        if (filterInput) {
+          filterInput.addEventListener('input', (ev) => {
+            scState.filter = ev.target.value || '';
+            scState.offset = 0;
+            renderSearchConsolePanel();
+            const restored = document.getElementById('sc-filter');
+            if (restored) {
+              restored.focus();
+              restored.setSelectionRange(restored.value.length, restored.value.length);
+            }
+          });
+        }
+
+        const prevBtn = document.getElementById('sc-prev');
+        if (prevBtn) prevBtn.addEventListener('click', () => { scState.offset = Math.max(0, scState.offset - 10); renderSearchConsolePanel(); });
+        const nextBtn = document.getElementById('sc-next');
+        if (nextBtn) nextBtn.addEventListener('click', () => { scState.offset += 10; renderSearchConsolePanel(); });
+
+        const idxDetails = document.getElementById('sc-index-details');
+        if (idxDetails) {
+          idxDetails.addEventListener('toggle', () => {
+            if (idxDetails.open && !scState.indexReport && !scState.indexLoading) {
+              loadSearchConsoleIndex();
+            }
+          });
+        }
+      }
+
+      async function loadSearchConsole() {
+        const qs = scState.preset === 'custom' && scState.start && scState.end
+          ? 'start=' + encodeURIComponent(scState.start) + '&end=' + encodeURIComponent(scState.end)
+          : 'days=' + encodeURIComponent(scState.preset);
+        try {
+          const r = await fetch('/api/v1/analytics/search?' + qs, { headers: authHeaders(), cache: 'no-store' });
+          scState.report = await r.json();
+        } catch {
+          scState.report = { ok: false, configured: true, error: 'Could not reach Search Console.' };
+        }
+        renderSearchConsolePanel();
+      }
+
+      async function loadSearchConsoleDrill(dimension, expression) {
+        const qs = scState.preset === 'custom' && scState.start && scState.end
+          ? 'start=' + encodeURIComponent(scState.start) + '&end=' + encodeURIComponent(scState.end)
+          : 'days=' + encodeURIComponent(scState.preset);
+        try {
+          const r = await fetch('/api/v1/analytics/search?' + qs, {
+            method: 'POST',
+            headers: { ...authHeaders(), 'content-type': 'application/json' },
+            body: JSON.stringify({ dimension, expression }),
+          });
+          const d = await r.json();
+          scState.detailRows = Array.isArray(d.rows) ? d.rows : [];
+        } catch {
+          scState.detailRows = [];
+        }
+        renderSearchConsolePanel();
+      }
+
+      async function loadSearchConsoleIndex() {
+        scState.indexLoading = true;
+        renderSearchConsolePanel();
+        try {
+          const r = await fetch('/api/v1/analytics/search?index=1', { headers: authHeaders(), cache: 'no-store' });
+          const d = await r.json();
+          scState.indexReport = d.ok ? d : { pages: [] };
+        } catch {
+          scState.indexReport = { pages: [] };
+        } finally {
+          scState.indexLoading = false;
+        }
+        renderSearchConsolePanel();
       }
 
       async function fetchReport(range) {
@@ -640,19 +1410,14 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         document.querySelectorAll('[data-range]').forEach((btn) => {
           btn.setAttribute('aria-pressed', btn.getAttribute('data-range') === currentRange ? 'true' : 'false');
         });
-
-        const headers = {};
-        const token = readToken();
-        if (shareToken) headers['x-analytics-share'] = shareToken;
-        else if (token) headers['authorization'] = 'Bearer ' + token;
-
         const res = await fetch('/api/v1/analytics/report?range=' + encodeURIComponent(currentRange), {
-          headers,
+          headers: authHeaders(),
           cache: 'no-store',
         });
         const data = await res.json().catch(() => ({ ok: false, error: 'Invalid response' }));
         if (res.ok && data.ok) {
           renderReport(data);
+          if (!scState.report) loadSearchConsole();
           return 'ok';
         }
         if (res.status === 403) {
@@ -664,12 +1429,10 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           });
           return 'forbidden';
         }
-        if (res.status === 401 && token && !shareToken) {
-          clearToken();
-        }
+        if (res.status === 401 && readToken() && !shareToken) clearToken();
         showGate({
-          title: 'CAPSLOCK Analytics',
-          desc: 'Privacy-first audience, search, game launch, and download telemetry. Restricted to project owners via GitHub Connect.',
+          title: 'Analytics',
+          desc: 'Private traffic, game telemetry, and Search Console performance for capslock.run.',
           error: shareToken ? data.error : '',
           showSwitch: false,
         });
@@ -691,9 +1454,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       }
 
       document.querySelectorAll('[data-range]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          fetchReport(btn.getAttribute('data-range') || '7d');
-        });
+        btn.addEventListener('click', () => fetchReport(btn.getAttribute('data-range') || '7d'));
       });
 
       document.querySelectorAll('[data-gmetric]').forEach((btn) => {
@@ -702,11 +1463,14 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           document.querySelectorAll('[data-gmetric]').forEach((b) => {
             b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
           });
-          renderGamesPanel();
+          renderGamesTable();
         });
       });
 
-      refreshBtn.addEventListener('click', () => fetchReport(currentRange));
+      refreshBtn.addEventListener('click', () => {
+        fetchReport(currentRange);
+        loadSearchConsole();
+      });
 
       shareBtn.addEventListener('click', async () => {
         const token = readToken();
@@ -732,14 +1496,15 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       signoutBtn.addEventListener('click', () => {
         clearToken();
         shareToken = '';
+        scState.report = null;
         try {
           sessionStorage.setItem(SIGNOUT_KEY, '1');
           sessionStorage.setItem(SSO_CHECKED_KEY, '1');
         } catch {}
         history.replaceState({}, '', '/analytics');
         showGate({
-          title: 'CAPSLOCK Analytics',
-          desc: 'Signed out. Connect with GitHub to reopen analytics.',
+          title: 'Analytics',
+          desc: 'Signed out. Sign in with GitHub to reopen analytics.',
           showSwitch: false,
         });
       });
@@ -761,7 +1526,6 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       });
 
       (async function boot() {
-        // 1. Check 1-hour share fragment (#share=...)
         const hash = location.hash || '';
         const shareMatch = /share=([^&]+)/.exec(hash);
         if (shareMatch) {
@@ -778,7 +1542,6 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           try { sessionStorage.setItem(SSO_CHECKED_KEY, '1'); } catch {}
         }
 
-        // 2. Check OAuth auth_code returned from Clay GitHub Connect or first-party SSO check
         const authCode = params.get('auth_code');
         if (authCode) {
           params.delete('auth_code');
@@ -797,13 +1560,11 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           } catch {}
         }
 
-        // 3. Existing local token
         if (readToken()) {
           const st = await fetchReport('7d');
           if (st === 'ok' || st === 'forbidden') return;
         }
 
-        // 4. Silent cross-site clay.now SSO (Chrome / Arc / Edge / Brave)
         let signedOut = false;
         let ssoChecked = false;
         try {
@@ -816,7 +1577,6 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           return;
         }
 
-        // 5. One-time top-level first-party SSO check (handles Safari ITP / blocked third-party cookies)
         if (!signedOut && !ssoChecked && navigator.cookieEnabled) {
           try {
             sessionStorage.setItem(SSO_CHECKED_KEY, '1');
@@ -829,7 +1589,6 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         showGate({});
       })();
 
-      // Auto-unlock when switching back from clay.now tab after signing in
       async function recheckOnFocus() {
         if (!gateView.hidden && !shareToken) {
           let signedOut = false;
