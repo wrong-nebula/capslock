@@ -450,7 +450,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       color: var(--danger);
       font-size: 13px;
     }
-    .stats-login {
+    .clay-stats a.stats-login {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -465,7 +465,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       border: none;
       cursor: pointer;
     }
-    .stats-login:hover { background: #7dffaa; }
+    .clay-stats a.stats-login:hover { background: #7dffaa; color: var(--accent-ink); }
     .gate-secondary {
       display: flex;
       align-items: center;
@@ -1574,15 +1574,6 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
 
         if (!signedOut && (await trySilentSso())) {
           await fetchReport('7d');
-          return;
-        }
-
-        if (!signedOut && !ssoChecked && navigator.cookieEnabled) {
-          try {
-            sessionStorage.setItem(SSO_CHECKED_KEY, '1');
-            sessionStorage.setItem('capslock.analyticsReturn', '1');
-          } catch {}
-          location.replace(SSO_CHECK_URL);
           return;
         }
 
