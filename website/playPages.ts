@@ -2948,14 +2948,16 @@ export function renderPlayPageHtml(
     @media (hover: hover) and (pointer: fine) {
       .more-item:hover { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
     }
-    .more-item-label {
-      transition: filter 180ms ease, opacity 180ms ease;
+    @keyframes labelBlurIn {
+      from { filter: blur(2.5px); opacity: 0.45; transform: translateY(2px); }
+      to { filter: blur(0); opacity: 1; transform: translateY(0); }
     }
-    .more-item[data-transitioning="1"] .more-item-label {
-      filter: blur(2px);
-      opacity: 0.7;
-    }
+    .icon-btn[aria-expanded="true"] .util-tip { opacity: 0 !important; }
+    .more-item-label { display: inline-block; }
     .more-item[data-copied="1"] { color: var(--accent); }
+    .more-item[data-copied="1"] .more-item-label {
+      animation: labelBlurIn 180ms var(--ease-out) both;
+    }
 
     .ghost-box {
       margin-top: 20px; padding: 14px 16px; border-radius: 14px;
@@ -3073,7 +3075,7 @@ export function renderPlayPageHtml(
           </div>
           <div class="squad-actions">
             <a class="theater-pill theater-pill-accent" id="squad-join-app" href="${escapeHtml(game.portalUri)}">Join in CAPSLOCK</a>
-            <a class="theater-pill" id="squad-join-web" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">Play in browser</a>
+            <a class="theater-pill" id="squad-join-web" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">Open in new tab</a>
           </div>
         </div>
 
@@ -3331,15 +3333,33 @@ export function renderPlayPageHtml(
     const urlSquad = new URLSearchParams(window.location.search).get('squad');
     if (urlSquad) showSquadBanner(urlSquad);
 
+    function writeClipboardText(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).catch(() => {});
+        return;
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      } catch {}
+    }
+
     if (squadBtn) {
       let squadTimer = 0;
-      squadBtn.addEventListener('click', async () => {
+      squadBtn.addEventListener('click', () => {
         const existing = new URLSearchParams(window.location.search).get('squad');
         const code = (existing || Math.random().toString(36).slice(2, 8)).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
         const inviteUrl = window.location.origin + window.location.pathname + '?squad=' + encodeURIComponent(code);
         window.history.replaceState({}, '', window.location.pathname + '?squad=' + encodeURIComponent(code));
         showSquadBanner(code);
-        try { await navigator.clipboard.writeText(inviteUrl); } catch {}
+        writeClipboardText(inviteUrl);
         squadBtn.setAttribute('data-active', '1');
         if (squadTip) squadTip.textContent = 'Room link copied';
         window.clearTimeout(squadTimer);
@@ -3365,7 +3385,7 @@ export function renderPlayPageHtml(
         setMoreOpen(morePopover.getAttribute('data-open') !== '1');
       });
       document.addEventListener('click', (e) => {
-        if (!morePopover.contains(e.target) && e.target !== moreBtn) setMoreOpen(false);
+        if (!morePopover.contains(e.target) && !moreBtn.contains(e.target)) setMoreOpen(false);
       });
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -3379,15 +3399,12 @@ export function renderPlayPageHtml(
     const copyLabel = document.getElementById('copy-portal-label');
     if (copyBtn && copyLabel) {
       let resetTimer = 0;
-      copyBtn.addEventListener('click', async () => {
+      copyBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const uri = copyBtn.getAttribute('data-uri') || window.location.href;
-        try { await navigator.clipboard.writeText(uri); } catch {}
-        copyBtn.setAttribute('data-transitioning', '1');
-        window.setTimeout(() => {
-          copyLabel.textContent = 'Link copied';
-          copyBtn.setAttribute('data-copied', '1');
-          copyBtn.setAttribute('data-transitioning', '0');
-        }, 90);
+        writeClipboardText(uri);
+        copyLabel.textContent = 'Link copied';
+        copyBtn.setAttribute('data-copied', '1');
         window.clearTimeout(resetTimer);
         resetTimer = window.setTimeout(() => {
           copyBtn.setAttribute('data-copied', '0');
