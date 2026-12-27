@@ -23,6 +23,8 @@
       "/play/*",
       "/games",
       "/games/*",
+      "/analytics",
+      "/analytics/*",
       "/hosted/*",
       "/sdk/*",
       "/.well-known/*",

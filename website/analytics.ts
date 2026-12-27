@@ -1,0 +1,910 @@
+import type { D1DatabaseLike } from './registry';
+import { CLAY_API_ORIGIN } from './clayTaste';
+import { renderAnalyticsDashboardHtml } from './analyticsPage';
+
+export const ANALYTICS_AREAS = [
+  'Home',
+  'Games',
+  'GamePage',
+  'Search',
+  'ClayTaste',
+  'EarlyAccess',
+  'Download',
+  'Publish',
+  'CategoryHub',
+  'PortalLaunch',
+] as const;
+
+export const ANALYTICS_SOURCES = [
+  'Direct',
+  'Google',
+  'GitHub',
+  'X',
+  'Reddit',
+  'Hacker News',
+  'YouTube',
+  'Discord',
+  'Instagram',
+  'Clay',
+  'Friend invite',
+  'ChatGPT',
+  'Perplexity',
+  'Claude',
+  'Gemini',
+  'Copilot',
+  'Other',
+] as const;
+
+export const ANALYTICS_EVENT_KINDS = new Set([
+  'game_view',
+  'portal_launch',
+  'browser_play',
+  'clay_remix',
+  'copy_link',
+  'search',
+  'download',
+  'early_access_unlock',
+  'clay_signin',
+  'game_publish',
+  'waitlist',
+]);
+
+export const AUTOMATED_AGENT_RE =
+  /headless|phantomjs|playwright|puppeteer|lighthouse|bot|crawler|spider|facebookexternalhit|preview|curl\/|wget\/|python-|go-http-client|postmanruntime|node-fetch|^node$/i;
+
+const DEFAULT_ADMIN_GITHUB = 'wrong-nebula,heyhaigh';
+const DEFAULT_SHARE_SECRET = 'capslock-early-access-hmac-v1-capslock.run';
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+
+export interface AnalyticsEnv {
+  REGISTRY_DB?: D1DatabaseLike;
+  ANALYTICS_ADMIN_GITHUB?: string;
+  INVITE_SECRET?: string;
+}
+
+type RequestWithCf = Request & {
+  cf?: {
+    country?: string;
+  };
+};
+
+function jsonResp(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex, nofollow',
+      ...extraHeaders,
+    },
+  });
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function hmacHex(secret: string, message: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function classifyDevice(ua: string): 'desktop' | 'mobile' | 'tablet' | 'other' {
+  if (!ua) return 'other';
+  if (/ipad|tablet|playbook|silk|(android(?!.*mobi))/i.test(ua)) return 'tablet';
+  if (/mobile|iphone|ipod|android|blackberry|iemobile|opera mini/i.test(ua)) return 'mobile';
+  if (/macintosh|windows|linux|cros|x11/i.test(ua)) return 'desktop';
+  return 'other';
+}
+
+function extractCountry(request: Request): string {
+  const cfCountry = (request as RequestWithCf).cf?.country;
+  if (typeof cfCountry === 'string' && /^[A-Z]{2}$/.test(cfCountry)) return cfCountry;
+  const hdr = request.headers.get('cf-ipcountry');
+  if (hdr && /^[A-Z]{2}$/.test(hdr)) return hdr;
+  return '';
+}
+
+function hasOptOut(request: Request): boolean {
+  return request.headers.get('dnt') === '1' || request.headers.get('sec-gpc') === '1';
+}
+
+function isAutomatedRequest(request: Request): boolean {
+  const ua = request.headers.get('user-agent') || '';
+  if (!ua) return true;
+  return AUTOMATED_AGENT_RE.test(ua);
+}
+
+function parseAllowedGithubLogins(env: AnalyticsEnv): Set<string> {
+  const raw = env.ANALYTICS_ADMIN_GITHUB || DEFAULT_ADMIN_GITHUB;
+  return new Set(
+    raw
+      .split(/[\s,]+/)
+      .map((s) => s.trim().toLowerCase().replace(/^@/, ''))
+      .filter(Boolean)
+  );
+}
+
+function extractGithubLogin(user: {
+  githubUrl?: string;
+  githubSuggestion?: { login?: string } | null;
+}): string | null {
+  // Strictly require GitHub OAuth identity (githubUrl is only populated on Clay when auth_identities.provider = 'github')
+  if (!user.githubUrl || !/^https:\/\/github\.com\/[A-Za-z0-9-]+$/i.test(user.githubUrl.trim())) {
+    return null;
+  }
+  const fromSuggestion = user.githubSuggestion?.login?.trim();
+  if (fromSuggestion && /^[A-Za-z0-9-]+$/.test(fromSuggestion)) {
+    return fromSuggestion.toLowerCase();
+  }
+  const fromUrl = user.githubUrl.trim().split('/').pop();
+  return fromUrl && /^[A-Za-z0-9-]+$/.test(fromUrl) ? fromUrl.toLowerCase() : null;
+}
+
+async function createShareToken(secret: string): Promise<{ token: string; expiresAt: number }> {
+  const expiresAt = Date.now() + HOUR_MS;
+  const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  const payload = `${expiresAt}.${nonce}`;
+  const sig = (await hmacHex(secret, `analytics-share:${payload}`)).slice(0, 24);
+  return { token: `${payload}.${sig}`, expiresAt };
+}
+
+async function verifyShareToken(
+  secret: string,
+  token: string
+): Promise<{ valid: boolean; expiresAt: number }> {
+  const parts = token.trim().split('.');
+  if (parts.length !== 3) return { valid: false, expiresAt: 0 };
+  const [expStr, nonce, sig] = parts;
+  const expiresAt = Number(expStr);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) {
+    return { valid: false, expiresAt: 0 };
+  }
+  if (!/^[a-f0-9]{12}$/i.test(nonce) || !/^[a-f0-9]{24}$/i.test(sig)) {
+    return { valid: false, expiresAt: 0 };
+  }
+  const expected = (await hmacHex(secret, `analytics-share:${expStr}.${nonce}`)).slice(0, 24);
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) {
+    diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
+  }
+  return { valid: diff === 0, expiresAt };
+}
+
+export type AnalyticsAuthResult =
+  | {
+      ok: true;
+      mode: 'admin';
+      githubLogin: string;
+      handle: string;
+      canShare: true;
+    }
+  | {
+      ok: true;
+      mode: 'share';
+      expiresAt: number;
+      canShare: false;
+    }
+  | {
+      ok: false;
+      status: 401 | 403;
+      error: string;
+      signedInAs?: string;
+    };
+
+export async function verifyAnalyticsAccess(
+  request: Request,
+  env: AnalyticsEnv,
+  allowShare = true
+): Promise<AnalyticsAuthResult> {
+  const url = new URL(request.url);
+  const shareSecret = env.INVITE_SECRET || DEFAULT_SHARE_SECRET;
+
+  if (allowShare) {
+    const shareParam =
+      request.headers.get('x-analytics-share') || url.searchParams.get('share') || '';
+    if (shareParam) {
+      const check = await verifyShareToken(shareSecret, shareParam);
+      if (check.valid) {
+        return { ok: true, mode: 'share', expiresAt: check.expiresAt, canShare: false };
+      }
+      return {
+        ok: false,
+        status: 401,
+        error: 'This analytics share link has expired or is invalid.',
+      };
+    }
+  }
+
+  const authHeader = request.headers.get('authorization') || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!bearer) {
+    return {
+      ok: false,
+      status: 401,
+      error: 'Connect your GitHub account to view CAPSLOCK analytics.',
+    };
+  }
+
+  try {
+    const meResp = await fetch(`${CLAY_API_ORIGIN}/api/v1/auth/me`, {
+      headers: {
+        authorization: `Bearer ${bearer}`,
+        'user-agent': 'CAPSLOCK-Analytics/1.0 (+https://capslock.run)',
+      },
+    });
+    if (!meResp.ok) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Session expired. Connect with GitHub again.',
+      };
+    }
+    const meData = (await meResp.json()) as {
+      user?: {
+        id?: string;
+        handle?: string;
+        githubUrl?: string;
+        githubSuggestion?: { login?: string } | null;
+      };
+    };
+    const user = meData.user;
+    if (!user) {
+      return { ok: false, status: 401, error: 'Invalid session.' };
+    }
+    const ghLogin = extractGithubLogin(user);
+    if (!ghLogin) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'GitHub sign-in is required for analytics access.',
+        signedInAs: user.handle ? `@${user.handle}` : undefined,
+      };
+    }
+    const allowed = parseAllowedGithubLogins(env);
+    if (!allowed.has(ghLogin)) {
+      return {
+        ok: false,
+        status: 403,
+        error: `GitHub account @${ghLogin} does not have analytics access.`,
+        signedInAs: `@${ghLogin}`,
+      };
+    }
+    return {
+      ok: true,
+      mode: 'admin',
+      githubLogin: ghLogin,
+      handle: user.handle || ghLogin,
+      canShare: true,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 401,
+      error: 'Could not verify GitHub session right now.',
+    };
+  }
+}
+
+export async function recordTrafficHit(
+  env: AnalyticsEnv,
+  request: Request
+): Promise<void> {
+  if (!env.REGISTRY_DB) return;
+  try {
+    const bucketHour = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
+    const isBot = isAutomatedRequest(request) ? 1 : 0;
+    await env.REGISTRY_DB.prepare(
+      `INSERT INTO analytics_traffic_buckets (bucket_hour, is_bot, requests)
+       VALUES (?, ?, 1)
+       ON CONFLICT(bucket_hour, is_bot) DO UPDATE SET requests = requests + 1`
+    )
+      .bind(bucketHour, isBot)
+      .run();
+  } catch {
+    // non-fatal
+  }
+}
+
+export async function recordServerAnalyticsEvent(
+  env: AnalyticsEnv,
+  request: Request,
+  kind: string,
+  target: string,
+  meta = ''
+): Promise<void> {
+  if (!env.REGISTRY_DB || !ANALYTICS_EVENT_KINDS.has(kind)) return;
+  if (hasOptOut(request) || isAutomatedRequest(request)) return;
+  try {
+    const now = Date.now();
+    const day = Math.floor(now / DAY_MS);
+    const cleanTarget = target.trim().toLowerCase().slice(0, 80);
+    if (!cleanTarget) return;
+    const country = extractCountry(request);
+    const device = classifyDevice(request.headers.get('user-agent') || '');
+    await env.REGISTRY_DB.prepare(
+      `INSERT INTO analytics_events (ts, day, kind, target, meta, visitor_key, country, device)
+       VALUES (?, ?, ?, ?, ?, '', ?, ?)`
+    )
+      .bind(now, day, kind, cleanTarget, meta.slice(0, 80), country, device)
+      .run();
+  } catch {
+    // non-fatal
+  }
+}
+
+function getRangeBounds(range: string): {
+  range: 'today' | '7d' | '30d';
+  startMs: number;
+  endMs: number;
+  hourly: boolean;
+} {
+  const now = Date.now();
+  const todayStart = Math.floor(now / DAY_MS) * DAY_MS;
+  if (range === 'today' || range === '24h') {
+    return { range: 'today', startMs: todayStart, endMs: now, hourly: true };
+  }
+  if (range === '30d') {
+    return { range: '30d', startMs: todayStart - 29 * DAY_MS, endMs: now, hourly: false };
+  }
+  return { range: '7d', startMs: todayStart - 6 * DAY_MS, endMs: now, hourly: false };
+}
+
+async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
+  const { range, startMs, endMs, hourly } = getRangeBounds(rangeParam);
+  const db = env.REGISTRY_DB!;
+
+  const bucketExpr = hourly
+    ? `CAST(started_at / ${HOUR_MS} AS INTEGER) * ${HOUR_MS}`
+    : `CAST(started_at / ${DAY_MS} AS INTEGER) * ${DAY_MS}`;
+  const trafficBucketExpr = hourly
+    ? `bucket_hour`
+    : `CAST(bucket_hour / ${DAY_MS} AS INTEGER) * ${DAY_MS}`;
+
+  const [
+    summaryRow,
+    returningRow,
+    seriesRows,
+    trafficTotalsRows,
+    trafficSeriesRows,
+    sourceRows,
+    countryRows,
+    deviceRows,
+    featureRows,
+    topViewedRows,
+    topLaunchRows,
+    topPlayRows,
+    topRemixRows,
+    topSearchRows,
+    downloadRows,
+    unlockRows,
+    actionCountsRows,
+    catalogRow,
+    platformRows,
+    embedCountRow,
+    ghostCountRow,
+  ] = await Promise.all([
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) AS sessions,
+           COUNT(DISTINCT visitor_key) AS visitors,
+           COALESCE(SUM(pageviews), 0) AS pageviews,
+           COALESCE(AVG(seconds), 0) AS avg_seconds,
+           COALESCE(SUM(error), 0) AS error_sessions,
+           COALESCE(SUM(crash), 0) AS crash_sessions,
+           COALESCE(SUM(converted), 0) AS conversions
+         FROM analytics_sessions
+         WHERE started_at >= ? AND started_at <= ?`
+      )
+      .bind(startMs, endMs)
+      .first<{
+        sessions: number;
+        visitors: number;
+        pageviews: number;
+        avg_seconds: number;
+        error_sessions: number;
+        crash_sessions: number;
+        conversions: number;
+      }>(),
+    db
+      .prepare(
+        `SELECT COUNT(DISTINCT s.visitor_key) AS returning_visitors
+         FROM analytics_sessions s
+         WHERE s.started_at >= ? AND s.started_at <= ?
+           AND EXISTS (
+             SELECT 1 FROM analytics_sessions prev
+             WHERE prev.visitor_key = s.visitor_key
+               AND CAST(prev.started_at / ${DAY_MS} AS INTEGER) < CAST(s.started_at / ${DAY_MS} AS INTEGER)
+           )`
+      )
+      .bind(startMs, endMs)
+      .first<{ returning_visitors: number }>(),
+    db
+      .prepare(
+        `SELECT ${bucketExpr} AS bucket,
+                COUNT(DISTINCT visitor_key) AS visitors,
+                COUNT(*) AS sessions,
+                COALESCE(SUM(pageviews), 0) AS pageviews
+         FROM analytics_sessions
+         WHERE started_at >= ? AND started_at <= ?
+         GROUP BY bucket
+         ORDER BY bucket ASC`
+      )
+      .bind(startMs, endMs)
+      .all<{ bucket: number; visitors: number; sessions: number; pageviews: number }>(),
+    db
+      .prepare(
+        `SELECT is_bot, COALESCE(SUM(requests), 0) AS requests
+         FROM analytics_traffic_buckets
+         WHERE bucket_hour >= ? AND bucket_hour <= ?
+         GROUP BY is_bot`
+      )
+      .bind(Math.floor(startMs / HOUR_MS) * HOUR_MS, endMs)
+      .all<{ is_bot: number; requests: number }>(),
+    db
+      .prepare(
+        `SELECT ${trafficBucketExpr} AS bucket, is_bot, COALESCE(SUM(requests), 0) AS requests
+         FROM analytics_traffic_buckets
+         WHERE bucket_hour >= ? AND bucket_hour <= ?
+         GROUP BY bucket, is_bot
+         ORDER BY bucket ASC`
+      )
+      .bind(Math.floor(startMs / HOUR_MS) * HOUR_MS, endMs)
+      .all<{ bucket: number; is_bot: number; requests: number }>(),
+    db
+      .prepare(
+        `SELECT source AS label, COUNT(DISTINCT visitor_key) AS visitors, COUNT(*) AS value
+         FROM analytics_sessions
+         WHERE started_at >= ? AND started_at <= ?
+         GROUP BY source
+         ORDER BY value DESC
+         LIMIT 16`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; visitors: number; value: number }>(),
+    db
+      .prepare(
+        `SELECT CASE WHEN country = '' THEN 'Unknown' ELSE country END AS label,
+                COUNT(DISTINCT visitor_key) AS value
+         FROM analytics_sessions
+         WHERE started_at >= ? AND started_at <= ?
+         GROUP BY label
+         ORDER BY value DESC
+         LIMIT 12`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT device AS label, COUNT(DISTINCT visitor_key) AS value
+         FROM analytics_sessions
+         WHERE started_at >= ? AND started_at <= ?
+         GROUP BY device
+         ORDER BY value DESC`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT features FROM analytics_sessions
+         WHERE started_at >= ? AND started_at <= ? AND features > 0`
+      )
+      .bind(startMs, endMs)
+      .all<{ features: number }>(),
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS value, COUNT(DISTINCT NULLIF(visitor_key, '')) AS visitors
+         FROM analytics_events
+         WHERE kind = 'game_view' AND ts >= ? AND ts <= ?
+         GROUP BY target
+         ORDER BY value DESC
+         LIMIT 12`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number; visitors: number }>(),
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS value
+         FROM analytics_events
+         WHERE kind = 'portal_launch' AND ts >= ? AND ts <= ?
+         GROUP BY target
+         ORDER BY value DESC
+         LIMIT 10`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS value
+         FROM analytics_events
+         WHERE kind = 'browser_play' AND ts >= ? AND ts <= ?
+         GROUP BY target
+         ORDER BY value DESC
+         LIMIT 10`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS value
+         FROM analytics_events
+         WHERE kind = 'clay_remix' AND ts >= ? AND ts <= ?
+         GROUP BY target
+         ORDER BY value DESC
+         LIMIT 8`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS value
+         FROM analytics_events
+         WHERE kind = 'search' AND ts >= ? AND ts <= ?
+         GROUP BY target
+         ORDER BY value DESC
+         LIMIT 12`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS value
+         FROM analytics_events
+         WHERE kind = 'download' AND ts >= ? AND ts <= ?
+         GROUP BY target
+         ORDER BY value DESC
+         LIMIT 10`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS value
+         FROM analytics_events
+         WHERE kind = 'early_access_unlock' AND ts >= ? AND ts <= ?
+         GROUP BY target
+         ORDER BY value DESC`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT kind, COUNT(*) AS value
+         FROM analytics_events
+         WHERE ts >= ? AND ts <= ?
+         GROUP BY kind`
+      )
+      .bind(startMs, endMs)
+      .all<{ kind: string; value: number }>(),
+    db
+      .prepare(`SELECT COUNT(*) AS total FROM games WHERE visibility = 'public'`)
+      .first<{ total: number }>(),
+    db
+      .prepare(
+        `SELECT
+           CASE
+             WHEN source_kind = 'clay' THEN 'Clay'
+             WHEN source_kind = 'bundle' THEN 'Hosted'
+             WHEN LOWER(play_url) LIKE '%spawn.co%' THEN 'Spawn'
+             WHEN LOWER(play_url) LIKE '%itch.io%' THEN 'itch.io'
+             ELSE 'Web'
+           END AS label,
+           COUNT(*) AS value
+         FROM games
+         WHERE visibility = 'public'
+         GROUP BY label
+         ORDER BY value DESC`
+      )
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(`SELECT COUNT(*) AS total FROM game_embeddings`)
+      .first<{ total: number }>()
+      .catch(() => ({ total: 0 })),
+    db
+      .prepare(`SELECT COUNT(*) AS total FROM ghosts`)
+      .first<{ total: number }>()
+      .catch(() => ({ total: 0 })),
+  ]);
+
+  // Compute area bitmask counts
+  const areaCounts = ANALYTICS_AREAS.map((label, idx) => {
+    const bit = 1 << idx;
+    let value = 0;
+    for (const row of featureRows.results) {
+      if ((row.features & bit) !== 0) value++;
+    }
+    return { label, value };
+  }).sort((a, b) => b.value - a.value);
+
+  // Build complete continuous time-series buckets (no gaps!)
+  const stepMs = hourly ? HOUR_MS : DAY_MS;
+  const sessionMap = new Map(seriesRows.results.map((r) => [r.bucket, r]));
+  const humanReqMap = new Map<number, number>();
+  const botReqMap = new Map<number, number>();
+  for (const r of trafficSeriesRows.results) {
+    if (r.is_bot === 1) botReqMap.set(r.bucket, (botReqMap.get(r.bucket) || 0) + r.requests);
+    else humanReqMap.set(r.bucket, (humanReqMap.get(r.bucket) || 0) + r.requests);
+  }
+
+  const series: Array<{
+    ts: number;
+    visitors: number;
+    sessions: number;
+    pageviews: number;
+    humanRequests: number;
+    automatedRequests: number;
+  }> = [];
+  const alignedEnd = Math.floor(endMs / stepMs) * stepMs;
+  for (let t = startMs; t <= alignedEnd; t += stepMs) {
+    const s = sessionMap.get(t);
+    series.push({
+      ts: t,
+      visitors: s?.visitors || 0,
+      sessions: s?.sessions || 0,
+      pageviews: s?.pageviews || 0,
+      humanRequests: humanReqMap.get(t) || 0,
+      automatedRequests: botReqMap.get(t) || 0,
+    });
+  }
+
+  let humanRequests = 0;
+  let automatedRequests = 0;
+  for (const r of trafficTotalsRows.results) {
+    if (r.is_bot === 1) automatedRequests += r.requests;
+    else humanRequests += r.requests;
+  }
+
+  const actionsMap: Record<string, number> = {};
+  for (const r of actionCountsRows.results) actionsMap[r.kind] = r.value;
+
+  const sessions = summaryRow?.sessions || 0;
+  const visitors = summaryRow?.visitors || 0;
+  const conversions = summaryRow?.conversions || 0;
+
+  return {
+    range,
+    hourly,
+    start: new Date(startMs).toISOString(),
+    updated: new Date(endMs).toISOString(),
+    audience: {
+      visitors,
+      returningVisitors: returningRow?.returning_visitors || 0,
+      sessions,
+      pageviews: summaryRow?.pageviews || 0,
+      avgSeconds: Math.round(summaryRow?.avg_seconds || 0),
+      conversions,
+      conversionRate: sessions > 0 ? Math.round((conversions / sessions) * 1000) / 10 : 0,
+      errorSessions: summaryRow?.error_sessions || 0,
+      crashSessions: summaryRow?.crash_sessions || 0,
+    },
+    traffic: {
+      humanRequests,
+      automatedRequests,
+      totalRequests: humanRequests + automatedRequests,
+    },
+    series,
+    sources: sourceRows.results,
+    countries: countryRows.results,
+    devices: deviceRows.results,
+    areas: areaCounts,
+    games: {
+      topViewed: topViewedRows.results,
+      topPortalLaunches: topLaunchRows.results,
+      topBrowserPlays: topPlayRows.results,
+      topRemixes: topRemixRows.results,
+    },
+    searches: topSearchRows.results,
+    acquisition: {
+      downloads: downloadRows.results,
+      unlocks: unlockRows.results,
+      totals: {
+        downloads: actionsMap.download || 0,
+        unlocks: actionsMap.early_access_unlock || 0,
+        claySignins: actionsMap.clay_signin || 0,
+        portalLaunches: actionsMap.portal_launch || 0,
+        browserPlays: actionsMap.browser_play || 0,
+        remixes: actionsMap.clay_remix || 0,
+        searches: actionsMap.search || 0,
+        publishes: actionsMap.game_publish || 0,
+        waitlist: actionsMap.waitlist || 0,
+      },
+    },
+    catalog: {
+      publicGames: catalogRow?.total || 0,
+      embeddedVectors: embedCountRow?.total || 0,
+      ghostRuns: ghostCountRow?.total || 0,
+      byPlatform: platformRows.results,
+    },
+  };
+}
+
+export async function handleAnalyticsRoutes(
+  request: Request,
+  env: AnalyticsEnv
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  // 1. Private Dashboard Page (/analytics)
+  if ((path === '/analytics' || path === '/analytics/') && request.method === 'GET') {
+    return new Response(renderAnalyticsDashboardHtml(url.origin), {
+      status: 200,
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-robots-tag': 'noindex, nofollow',
+      },
+    });
+  }
+
+  // 2. Session Beacon Ingest (mirrors clay.now/api/v1/project-analytics/session)
+  if (path === '/api/v1/analytics/session' && request.method === 'POST') {
+    if (!env.REGISTRY_DB || hasOptOut(request)) return new Response(null, { status: 204 });
+    if (isAutomatedRequest(request)) {
+      await recordTrafficHit(env, request);
+      return new Response(null, { status: 204 });
+    }
+    try {
+      const body = (await request.json()) as {
+        session?: string;
+        visitor?: string;
+        source?: string;
+        seconds?: number;
+        pageviews?: number;
+        features?: number;
+        error?: boolean;
+        crash?: boolean;
+        converted?: boolean;
+      };
+      const rawSession = typeof body.session === 'string' ? body.session.trim() : '';
+      const rawVisitor = typeof body.visitor === 'string' ? body.visitor.trim() : '';
+      if (rawSession.length < 8 || rawSession.length > 80 || rawVisitor.length < 8 || rawVisitor.length > 80) {
+        return new Response(null, { status: 204 });
+      }
+      const host = url.hostname.toLowerCase().replace(/^www\./, '');
+      const [sessionKey, visitorKey] = await Promise.all([
+        sha256Hex(`${host}:s:${rawSession}`),
+        sha256Hex(`${host}:v:${rawVisitor}`),
+      ]);
+      const source = (ANALYTICS_SOURCES as readonly string[]).includes(body.source || '')
+        ? (body.source as string)
+        : 'Direct';
+      const seconds = Math.max(0, Math.min(86400, Math.floor(Number(body.seconds) || 0)));
+      const pageviews = Math.max(1, Math.min(500, Math.floor(Number(body.pageviews) || 1)));
+      const maxMask = (1 << ANALYTICS_AREAS.length) - 1;
+      const features = (Number(body.features) || 0) & maxMask;
+      const error = body.error ? 1 : 0;
+      const crash = body.crash ? 1 : 0;
+      const converted = body.converted ? 1 : 0;
+      const country = extractCountry(request);
+      const device = classifyDevice(request.headers.get('user-agent') || '');
+      const now = Date.now();
+
+      await env.REGISTRY_DB.prepare(
+        `INSERT INTO analytics_sessions (
+           session_key, visitor_key, site, started_at, updated_at,
+           source, country, device, features, seconds, pageviews, error, crash, converted
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(session_key) DO UPDATE SET
+           updated_at = excluded.updated_at,
+           features = analytics_sessions.features | excluded.features,
+           seconds = MAX(analytics_sessions.seconds, excluded.seconds),
+           pageviews = MAX(analytics_sessions.pageviews, excluded.pageviews),
+           error = MAX(analytics_sessions.error, excluded.error),
+           crash = MAX(analytics_sessions.crash, excluded.crash),
+           converted = MAX(analytics_sessions.converted, excluded.converted)`
+      )
+        .bind(
+          sessionKey,
+          visitorKey,
+          host,
+          now,
+          now,
+          source,
+          country,
+          device,
+          features,
+          seconds,
+          pageviews,
+          error,
+          crash,
+          converted
+        )
+        .run();
+    } catch {
+      // swallow malformed payloads cleanly
+    }
+    return new Response(null, { status: 204 });
+  }
+
+  // 3. Lightweight Product Event Ingest
+  if (path === '/api/v1/analytics/event' && request.method === 'POST') {
+    if (!env.REGISTRY_DB || hasOptOut(request) || isAutomatedRequest(request)) {
+      return new Response(null, { status: 204 });
+    }
+    try {
+      const body = (await request.json()) as {
+        kind?: string;
+        target?: string;
+        meta?: string;
+        visitor?: string;
+      };
+      const kind = typeof body.kind === 'string' ? body.kind.trim() : '';
+      const target = typeof body.target === 'string' ? body.target.trim().toLowerCase().slice(0, 80) : '';
+      if (!ANALYTICS_EVENT_KINDS.has(kind) || !target) return new Response(null, { status: 204 });
+      const meta = typeof body.meta === 'string' ? body.meta.trim().slice(0, 80) : '';
+      const host = url.hostname.toLowerCase().replace(/^www\./, '');
+      const visitorKey =
+        typeof body.visitor === 'string' && body.visitor.length >= 8
+          ? await sha256Hex(`${host}:v:${body.visitor.trim()}`)
+          : '';
+      const now = Date.now();
+      const day = Math.floor(now / DAY_MS);
+      const country = extractCountry(request);
+      const device = classifyDevice(request.headers.get('user-agent') || '');
+
+      await env.REGISTRY_DB.prepare(
+        `INSERT INTO analytics_events (ts, day, kind, target, meta, visitor_key, country, device)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(now, day, kind, target, meta, visitorKey, country, device)
+        .run();
+    } catch {
+      // non-fatal
+    }
+    return new Response(null, { status: 204 });
+  }
+
+  // 4. Protected Report API (Owner + heyhaigh via GitHub Connect, or 1-hour share token)
+  if (path === '/api/v1/analytics/report' && request.method === 'GET') {
+    if (!env.REGISTRY_DB) {
+      return jsonResp({ ok: false, error: 'Analytics database not configured.' }, 503);
+    }
+    const auth = await verifyAnalyticsAccess(request, env, true);
+    if (!auth.ok) {
+      return jsonResp(
+        { ok: false, error: auth.error, signedInAs: auth.signedInAs },
+        auth.status
+      );
+    }
+    const range = url.searchParams.get('range') || '7d';
+    const report = await buildAnalyticsReport(env, range);
+    return jsonResp({
+      ok: true,
+      viewer:
+        auth.mode === 'admin'
+          ? { mode: 'admin', githubLogin: auth.githubLogin, handle: auth.handle, canShare: true }
+          : { mode: 'share', expiresAt: auth.expiresAt, canShare: false },
+      ...report,
+    });
+  }
+
+  // 5. Create 1-Hour Read-Only Share Link (Admin only)
+  if (path === '/api/v1/analytics/share' && request.method === 'POST') {
+    const auth = await verifyAnalyticsAccess(request, env, false);
+    if (!auth.ok) {
+      return jsonResp({ ok: false, error: auth.error }, auth.status);
+    }
+    const shareSecret = env.INVITE_SECRET || DEFAULT_SHARE_SECRET;
+    const share = await createShareToken(shareSecret);
+    return jsonResp({ ok: true, ...share });
+  }
+
+  return null;
+}

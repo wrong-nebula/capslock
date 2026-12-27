@@ -27,11 +27,11 @@ const FEATURED_GAMES: FeaturedGamePreview[] = [
     accent: '#15803d',
   },
   {
-    slug: 'slow-roads',
-    title: 'Slow Roads',
-    tagline: 'Endless scenic procedural driving with weather, day/night cycles, and live sliders.',
-    author: '@anslo',
-    image: 'https://slowroads.io/images/og.jpg',
+    slug: 'earth-modded',
+    title: 'earth (modded)',
+    tagline: 'Wander the real planet street by street, race Earth GT circuits, or surf breaks on Spawn.',
+    author: '@spawn',
+    image: 'https://www.spawn.co/api/og/box?owner=spawn&game=earth-modded&pic=face&k=jm5xbu',
     accent: '#0369a1',
   },
   {
@@ -43,12 +43,12 @@ const FEATURED_GAMES: FeaturedGamePreview[] = [
     accent: '#b45309',
   },
   {
-    slug: 'tetr-io',
-    title: 'TETR.IO',
-    tagline: 'Competitive browser stacker with instant matchmaking, sprint ghosts, and custom rooms.',
-    author: '@osk',
-    image: 'https://tetr.io/res/banner.png',
-    accent: '#6d28d9',
+    slug: 'slow-roads',
+    title: 'Slow Roads',
+    tagline: 'Endless scenic procedural driving with weather, day/night cycles, and live sliders.',
+    author: '@anslo',
+    image: 'https://slowroads.io/images/og.jpg',
+    accent: '#0284c7',
   },
   {
     slug: 'pocket-isles',
@@ -71,11 +71,11 @@ export function GamesShowcaseBand() {
               className="section-heading"
               style={{ fontSize: 'clamp(1.65rem, 3vw, 2.3rem)', maxWidth: '24ch' }}
             >
-              Play 119 browser games right now.
+              Play 140+ browser games right now.
             </h2>
 
             <a href="/games" className="btn-primary games-band-cta">
-              <span>Browse all 119 games</span>
+              <span>Browse all games</span>
               <ArrowUpRight size={16} strokeWidth={2.2} />
             </a>
           </div>

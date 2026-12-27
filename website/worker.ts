@@ -1,5 +1,6 @@
 import { handleRegistryRoutes, type D1DatabaseLike, type R2BucketRWLike } from './registry';
 import type { WorkersAiLike } from './embeddings';
+import { handleAnalyticsRoutes, recordServerAnalyticsEvent, recordTrafficHit } from './analytics';
 
 interface R2ObjectBodyLike {
   body: ReadableStream | null;
@@ -20,6 +21,11 @@ interface Env {
   REGISTRY_DB?: D1DatabaseLike;
   AI?: WorkersAiLike;
   INVITE_SECRET?: string;
+  ANALYTICS_ADMIN_GITHUB?: string;
+}
+
+interface ExecutionContextLike {
+  waitUntil(promise: Promise<unknown>): void;
 }
 
 const RELEASE_VERSION = '0.2.0';
@@ -282,9 +288,13 @@ function parseXStatusURL(raw: string): { normalizedUrl: string; handle: string; 
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContextLike): Promise<Response> {
     const url = new URL(request.url);
     const secret = env.INVITE_SECRET || DEFAULT_SECRET;
+    const bg = (p: Promise<unknown>) => {
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p);
+      else p.catch(() => {});
+    };
 
     if (url.pathname === '/api/health') {
       return json({
@@ -310,8 +320,11 @@ export default {
       });
     }
 
-    // Serve canonical capslock-live.js SDK from static assets with open CORS + COEP-friendly CORP
-    if (url.pathname === '/sdk/capslock-live.js' && (request.method === 'GET' || request.method === 'HEAD')) {
+    // Serve CAPSLOCK SDK scripts (/sdk/capslock-live.js and /sdk/capslock-analytics.js)
+    if (
+      (url.pathname === '/sdk/capslock-live.js' || url.pathname === '/sdk/capslock-analytics.js') &&
+      (request.method === 'GET' || request.method === 'HEAD')
+    ) {
       const assetResp = await env.ASSETS.fetch(request);
       if (assetResp.ok) {
         const headers = new Headers(assetResp.headers);
@@ -326,10 +339,33 @@ export default {
       }
     }
 
+    const analyticsResp = await handleAnalyticsRoutes(request, env);
+    if (analyticsResp) return analyticsResp;
+
+    const isPageReq =
+      request.method === 'GET' &&
+      (url.pathname === '/' ||
+        url.pathname === '/games' ||
+        url.pathname.startsWith('/games/') ||
+        url.pathname.startsWith('/play/'));
+    if (isPageReq) {
+      bg(recordTrafficHit(env, request));
+    }
+
     const registryResp = await handleRegistryRoutes(request, env);
-    if (registryResp) return registryResp;
+    if (registryResp) {
+      if (url.pathname === '/api/v1/publish/url' && request.method === 'POST' && registryResp.ok) {
+        bg(recordServerAnalyticsEvent(env, request, 'game_publish', 'url'));
+      } else if (url.pathname === '/api/v1/publish/bundle' && request.method === 'POST' && registryResp.ok) {
+        bg(recordServerAnalyticsEvent(env, request, 'game_publish', 'bundle'));
+      } else if (url.pathname === '/api/v1/clay/exchange' && request.method === 'POST' && registryResp.ok) {
+        bg(recordServerAnalyticsEvent(env, request, 'clay_signin', 'oauth'));
+      }
+      return registryResp;
+    }
 
     if (url.pathname === '/install.sh' && (request.method === 'GET' || request.method === 'HEAD')) {
+      if (request.method === 'GET') bg(recordServerAnalyticsEvent(env, request, 'download', 'install.sh'));
       const script = buildInstallScript(url.origin);
       return new Response(request.method === 'HEAD' ? null : script, {
         status: 200,
@@ -342,6 +378,7 @@ export default {
     }
 
     if (url.pathname === '/install.ps1' && (request.method === 'GET' || request.method === 'HEAD')) {
+      if (request.method === 'GET') bg(recordServerAnalyticsEvent(env, request, 'download', 'install.ps1'));
       const script = buildWindowsInstallScript(url.origin);
       return new Response(request.method === 'HEAD' ? null : script, {
         status: 200,
@@ -374,6 +411,18 @@ export default {
       });
       if (!filename.endsWith('.txt')) {
         headers.set('content-disposition', `attachment; filename="${filename}"`);
+        if (request.method === 'GET') {
+          const dlTarget = filename.includes('.dmg')
+            ? 'macos-dmg'
+            : filename.includes('arm64.zip')
+              ? 'macos-zip'
+              : filename.includes('windows')
+                ? 'windows-zip'
+                : filename.includes('linux')
+                  ? 'linux-omarchy'
+                  : filename;
+          bg(recordServerAnalyticsEvent(env, request, 'download', dlTarget, filename));
+        }
       }
       const body = request.method === 'HEAD' ? null : (obj as R2ObjectBodyLike).body;
       return new Response(body, { status: 200, headers });
@@ -442,6 +491,7 @@ export default {
             passNumber,
           })
         );
+        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'x-post'));
 
         return json({
           ok: true,
@@ -483,6 +533,7 @@ export default {
             passNumber,
           })
         );
+        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'invite'));
 
         return json({
           ok: true,
@@ -504,6 +555,7 @@ export default {
           return json({ ok: false, error: 'Enter a valid email address.' }, 400);
         }
         console.log(JSON.stringify({ event: 'waitlist_joined', domain: email.split('@')[1] }));
+        bg(recordServerAnalyticsEvent(env, request, 'waitlist', 'signup'));
         return json({ ok: true, message: 'Added to the CAPSLOCK waitlist.' });
       } catch {
         return json({ ok: false, error: 'Invalid request.' }, 400);

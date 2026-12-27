@@ -69,6 +69,7 @@ function formatReadableDate(isoDay: string): string {
 function sourceLabel(game: FeedGameItem): string {
   if (game.sourceKind === 'clay') return 'Clay';
   if (game.sourceKind === 'bundle') return 'Hosted';
+  if (game.platform === 'spawn') return 'Spawn';
   if (game.platform === 'itch') return 'itch.io';
   if (game.platform === 'swingverse') return 'WebGL';
   return 'Web';
@@ -641,8 +642,9 @@ export function renderGamesDirectoryHtml(
   const restGames = featured ? games.filter((g) => g.slug !== featured.slug) : games;
 
   const clayCount = games.filter((g) => g.sourceKind === 'clay').length;
+  const spawnCount = games.filter((g) => g.platform === 'spawn').length;
   const itchCount = games.filter((g) => g.platform === 'itch').length;
-  const webCount = games.filter((g) => g.sourceKind === 'url' && g.platform !== 'itch').length;
+  const webCount = games.filter((g) => g.sourceKind === 'url' && g.platform !== 'itch' && g.platform !== 'spawn').length;
   const liveCount = games.filter((g) => g.hasLiveControls).length;
   const hostedCount = games.filter((g) => g.sourceKind === 'bundle').length;
 
@@ -1318,8 +1320,9 @@ export function renderGamesDirectoryHtml(
       <div class="controls-right">
         <select id="source-filter" class="source-select" aria-label="Filter by source">
           <option value="all">All sources (${games.length})</option>
-          ${itchCount > 0 ? `<option value="itch">itch.io (${itchCount})</option>` : ''}
           ${webCount > 0 ? `<option value="web">Web (${webCount})</option>` : ''}
+          ${spawnCount > 0 ? `<option value="spawn">Spawn (${spawnCount})</option>` : ''}
+          ${itchCount > 0 ? `<option value="itch">itch.io (${itchCount})</option>` : ''}
           ${clayCount > 0 ? `<option value="clay">Clay (${clayCount})</option>` : ''}
           ${liveCount > 0 ? `<option value="live">Live sliders (${liveCount})</option>` : ''}
           ${hostedCount > 0 ? `<option value="bundle">Hosted (${hostedCount})</option>` : ''}
@@ -1431,8 +1434,9 @@ export function renderGamesDirectoryHtml(
     function passesFilter(item, filter) {
       if (filter === 'all') return true;
       if (filter === 'live') return item.live;
+      if (filter === 'spawn') return item.plat === 'spawn';
       if (filter === 'itch') return item.plat === 'itch';
-      if (filter === 'web') return item.src === 'url' && item.plat !== 'itch';
+      if (filter === 'web') return item.src === 'url' && item.plat !== 'itch' && item.plat !== 'spawn';
       return item.src === filter;
     }
 
@@ -1551,6 +1555,9 @@ export function renderGamesDirectoryHtml(
         if (telemetryMode && q === (searchInput ? searchInput.value.trim() : '')) {
           telemetryMode.textContent =
             data.elapsedMs + ' ms · ' + (data.mode === 'hybrid' ? 'Workers AI semantic (' + data.vectorCount + ' vectors)' : 'edge lexical');
+        }
+        if (window.__capslockTrack) {
+          window.__capslockTrack('search', q.slice(0, 64), String(data.hits.length));
         }
       } catch {
         // local bitmask results already shown
@@ -1841,6 +1848,13 @@ export function renderGamesDirectoryHtml(
         }
       }
       if (authCode) {
+        try {
+          if (sessionStorage.getItem('capslock.analyticsReturn') === '1') {
+            sessionStorage.removeItem('capslock.analyticsReturn');
+            window.location.replace('/analytics?auth_code=' + encodeURIComponent(authCode));
+            return;
+          }
+        } catch {}
         params.delete('auth_code');
         const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
         window.history.replaceState({}, '', cleanUrl);
@@ -1941,6 +1955,7 @@ export function renderGamesDirectoryHtml(
       });
     }
   </script>
+  <script src="/sdk/capslock-analytics.js" defer data-area="${category ? 'CategoryHub' : 'Games'}"></script>
 </body>
 </html>`;
 }
@@ -2448,16 +2463,16 @@ export function renderPlayPageHtml(
         <p class="tagline">${escapeHtml(game.tagline)}</p>
 
         <div class="actions">
-          <a class="btn btn-primary" href="${escapeHtml(game.portalUri)}">
+          <a class="btn btn-primary" href="${escapeHtml(game.portalUri)}" data-cl-track="portal_launch" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
             <span>Open in CAPSLOCK</span>
           </a>
-          <a class="btn btn-secondary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">${secondaryLabel}</a>
-          <a class="btn btn-subtle" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener">
+          <a class="btn btn-secondary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">${secondaryLabel}</a>
+          <a class="btn btn-subtle" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(game.slug)}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
             <span>Remix</span>
           </a>
-          <button type="button" class="btn btn-subtle btn-copy" id="copy-portal-btn" data-copied="0" data-uri="${escapeHtml(game.portalUri)}">
+          <button type="button" class="btn btn-subtle btn-copy" id="copy-portal-btn" data-copied="0" data-uri="${escapeHtml(game.portalUri)}" data-cl-track="copy_link" data-cl-target="${escapeHtml(game.slug)}">
             <span class="icon-swap" aria-hidden="true">
               <svg class="ic-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <svg class="ic-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -2556,6 +2571,7 @@ export function renderPlayPageHtml(
       });
     }
   </script>
+  <script src="/sdk/capslock-analytics.js" defer data-area="GamePage" data-game-slug="${escapeHtml(game.slug)}" data-game-platform="${escapeHtml(game.platform)}"></script>
 </body>
 </html>`;
 }
