@@ -624,7 +624,7 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
       .bind(startMs, endMs)
       .all<{ kind: string; value: number }>(),
     db
-      .prepare(`SELECT COUNT(*) AS total FROM games WHERE visibility = 'public'`)
+      .prepare(`SELECT COUNT(*) AS total FROM games WHERE visibility = 'public' AND removed_at IS NULL`)
       .first<{ total: number }>(),
     db
       .prepare(
@@ -638,7 +638,7 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
            END AS label,
            COUNT(*) AS value
          FROM games
-         WHERE visibility = 'public'
+         WHERE visibility = 'public' AND removed_at IS NULL
          GROUP BY label
          ORDER BY value DESC`
       )

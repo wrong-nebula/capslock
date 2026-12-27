@@ -359,28 +359,6 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
     });
     const clayFlagships: FeedGameItem[] = [
       {
-        id: 'clay-slipstream',
-        slug: 'slipstream',
-        title: 'Slipstream',
-        tagline: 'High-speed aerial ribbon racer with live WebGPU wind trails and daily seeds.',
-        authorHandle: 'clay',
-        sourceKind: 'clay',
-        platform: 'clay',
-        genre: 'WebGPU · Clay',
-        playUrl: 'https://clay.now/slipstream',
-        dailySeedUrl: buildDailySeedUrl('https://clay.now/slipstream', 'clay', 'slipstream', today),
-        playPageUrl: `${origin}/play/slipstream`,
-        portalUri: 'capslock://launch/slipstream',
-        pinUri: 'capslock://pin/slipstream',
-        remixUrl: 'https://clay.now/slipstream',
-        thumbnailUrl: null,
-        hasDailySeed: true,
-        hasLiveControls: true,
-        visibility: 'public',
-        tags: ['clay', 'webgpu', 'racing', 'live-sliders'],
-        updatedAt: Date.now() - 1000,
-      },
-      {
         id: 'clay-isles',
         slug: 'pocket-isles',
         title: 'Pocket Isles',
@@ -423,28 +401,6 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         visibility: 'public',
         tags: ['clay', 'webgpu', 'fluid', 'live-sliders'],
         updatedAt: Date.now() - 3000,
-      },
-      {
-        id: 'clay-swarm',
-        slug: 'swarm',
-        title: 'Swarm',
-        tagline: 'Real-time flocking simulation with live cohesion, separation, and turbulence knobs.',
-        authorHandle: 'clay',
-        sourceKind: 'clay',
-        platform: 'clay',
-        genre: 'WebGPU · Clay',
-        playUrl: 'https://clay.now/swarm',
-        dailySeedUrl: buildDailySeedUrl('https://clay.now/swarm', 'clay', 'swarm', today),
-        playPageUrl: `${origin}/play/swarm`,
-        portalUri: 'capslock://launch/swarm',
-        pinUri: 'capslock://pin/swarm',
-        remixUrl: 'https://clay.now/swarm',
-        thumbnailUrl: null,
-        hasDailySeed: true,
-        hasLiveControls: true,
-        visibility: 'public',
-        tags: ['clay', 'webgpu', 'simulation', 'live-sliders'],
-        updatedAt: Date.now() - 4000,
       },
     ];
     if (!expResp.ok) {
@@ -514,8 +470,6 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
 const CLAY_FLAGSHIP_POPULARITY: Record<string, number> = {
   'pocket-isles': 95.5,
   fluid: 92.1,
-  slipstream: 88.5,
-  swarm: 84.4,
 };
 
 async function fetchMergedFeed(
@@ -533,13 +487,13 @@ async function fetchMergedFeed(
     let rows: { results: GameRow[] };
     try {
       rows = await env.REGISTRY_DB.prepare(
-        `SELECT * FROM games WHERE visibility = 'public' ORDER BY popularity_score DESC, updated_at DESC LIMIT ?`
+        `SELECT * FROM games WHERE visibility = 'public' AND removed_at IS NULL ORDER BY popularity_score DESC, updated_at DESC LIMIT ?`
       )
         .bind(dbLimit)
         .all<GameRow>();
     } catch {
       rows = await env.REGISTRY_DB.prepare(
-        `SELECT * FROM games WHERE visibility = 'public' ORDER BY updated_at DESC LIMIT ?`
+        `SELECT * FROM games WHERE visibility = 'public' AND removed_at IS NULL ORDER BY updated_at DESC LIMIT ?`
       )
         .bind(dbLimit)
         .all<GameRow>();
@@ -617,7 +571,7 @@ async function findGameBySlug(
   origin: string,
   today: string
 ): Promise<FeedGameItem | null> {
-  const row = await env.REGISTRY_DB?.prepare('SELECT * FROM games WHERE slug = ?').bind(slug).first<GameRow>();
+  const row = await env.REGISTRY_DB?.prepare('SELECT * FROM games WHERE slug = ? AND removed_at IS NULL').bind(slug).first<GameRow>();
   if (row) return rowToFeedItem(row, origin, today);
   return (await fetchClayLiveGames(origin, today)).find((g) => g.slug === slug) ?? null;
 }
@@ -911,12 +865,10 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       'swingverse',
       'low-sun',
       'polytrack',
-      'skytop',
       'slow-roads',
       'earth-modded',
       'tetrio',
       'pocket-isles',
-      'slipstream',
     ];
     const dayIndex = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
     const preferredSlug = dailyPool[((dayIndex % dailyPool.length) + dailyPool.length) % dailyPool.length];
@@ -1497,7 +1449,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
 
     if (env.REGISTRY_DB) {
-      const row = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ?')
+      const row = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ? AND removed_at IS NULL')
         .bind(slug)
         .first<GameRow>();
       if (row) {
