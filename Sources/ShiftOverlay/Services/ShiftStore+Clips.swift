@@ -3,6 +3,7 @@ import Foundation
 
 extension ShiftStore {
     private static let clipsDefaultsKey = "gg.capslock.overlay.clips"
+    static let screenRecordingHint = "Allow Screen Recording for CAPSLOCK, then reopen it"
 
     /// Turns clips back on at launch if they were on before.
     func restoreClipSetting() {
@@ -17,7 +18,7 @@ extension ShiftStore {
         if !enabled {
             postBanner("Clips are off")
         } else if clipState == .needsPermission {
-            postBanner("Allow Screen Recording for CAPSLOCK, then reopen it")
+            postBanner(Self.screenRecordingHint)
         } else {
             postBanner("Clips are on. They start with the next game you open")
         }
@@ -54,6 +55,7 @@ extension ShiftStore {
             launchedAt: Date(),
             windowsBeforeLaunch: isWeb ? ClipRecorderService.openBrowserWindowIDs() : []
         ))
+        if clipState == .needsPermission { postBanner("Not recording. \(Self.screenRecordingHint)") }
     }
 
     /// Saves the last 30 seconds. A sound confirms it, because the player is usually looking at the game.
@@ -61,7 +63,7 @@ extension ShiftStore {
         guard clipsEnabled, !isSavingClip else { return }
         guard let game = clipRecorder.game else {
             NSSound(named: "Basso")?.play()
-            postBanner("No game is being recorded")
+            postBanner(clipState == .needsPermission ? Self.screenRecordingHint : "No game is being recorded")
             return
         }
         isSavingClip = true

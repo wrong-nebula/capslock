@@ -461,6 +461,12 @@ extension ShiftStore {
     }
 
     func captureScreenshotForGame(_ target: GameDetailTarget) {
+        // Without permission macOS still hands over a picture, but only of the empty desktop.
+        guard clipRecorder.hasPermission else {
+            CGRequestScreenCaptureAccess()
+            postBanner(Self.screenRecordingHint)
+            return
+        }
         let service = mediaGallery
         Task {
             let path = await Task.detached(priority: .userInitiated) {

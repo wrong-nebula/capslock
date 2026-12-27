@@ -639,7 +639,7 @@ struct GameDetailDrawerView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "camera.fill").font(.system(size: 10))
-                        Text("Capture")
+                        Text("Screenshot")
                     }
                 }
                 .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
@@ -653,7 +653,7 @@ struct GameDetailDrawerView: View {
                     Text("No Captures Yet")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.primaryText)
-                    Text("Take a screenshot with Capture, or record clips while you play.")
+                    Text("Take a screenshot, or record clips while you play.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(palette.secondaryText)
                         .multilineTextAlignment(.center)
