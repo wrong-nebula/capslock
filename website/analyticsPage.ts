@@ -2,8 +2,8 @@ import { CLAY_API_ORIGIN } from './clayTaste';
 
 export function renderAnalyticsDashboardHtml(originInput: string): string {
   const origin = originInput.replace(/\/+$/, '');
-  const githubLoginUrl = `${CLAY_API_ORIGIN}/api/v1/auth/github/login?returnTo=${encodeURIComponent(`${origin}/games`)}`;
-  const ssoCheckUrl = `${CLAY_API_ORIGIN}/api/v1/auth/sso/check?returnTo=${encodeURIComponent(`${origin}/games`)}`;
+  const githubLoginUrl = `${CLAY_API_ORIGIN}/api/v1/auth/github/login?returnTo=${encodeURIComponent(`${origin}/analytics`)}`;
+  const ssoCheckUrl = `${CLAY_API_ORIGIN}/api/v1/auth/sso/check?returnTo=${encodeURIComponent(`${origin}/analytics`)}`;
 
   return `<!doctype html>
 <html lang="en">
