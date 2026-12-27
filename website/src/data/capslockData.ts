@@ -415,9 +415,9 @@ export const INSTALL_TARGETS: InstallTarget[] = [
   {
     id: 'macos',
     label: 'macOS',
-    downloadUrl: '/downloads/Capslock-0.3.0-arm64.dmg',
-    downloadLabel: 'Download Capslock.dmg (v0.3.0 · 15 MB)',
-    downloadFilename: 'Capslock-0.3.0-arm64.dmg',
+    downloadUrl: '/downloads/Capslock-0.3.1-arm64.dmg',
+    downloadLabel: 'Download Capslock.dmg (v0.3.1 · 15 MB)',
+    downloadFilename: 'Capslock-0.3.1-arm64.dmg',
     commandLabel: 'Or install via Terminal (skips Gatekeeper):',
     command: 'curl -fsSL https://capslock.run/install.sh | sh',
     meta: 'Native Swift 6 · macOS 15+ Apple Silicon · 0.16 ms p50 search · SHA-256 verified',
