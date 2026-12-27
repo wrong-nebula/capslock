@@ -778,6 +778,10 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
 
   // 1d. Batch Reindex Embeddings into D1 (runs Workers AI in 32-item batches)
   if (path === '/api/v1/embeddings/reindex' && request.method === 'POST') {
+    // Spends paid Workers AI quota.
+    if (!(await isCatalogOwner(request, env))) {
+      return jsonResponse({ ok: false, error: 'Only the CAPSLOCK owner can rebuild the search index.' }, 403);
+    }
     const force = url.searchParams.get('force') === '1';
     const feed = await fetchMergedFeed(env, url.origin, today, 320, true);
     const stats = await reindexGameEmbeddings(env, feed.games, force);
