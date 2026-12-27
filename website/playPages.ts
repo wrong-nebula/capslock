@@ -1833,6 +1833,13 @@ export function renderGamesDirectoryHtml(
       const clayHandleParam = params.get('clay');
       if (params.has('clay_sso')) {
         const ssoState = params.get('clay_sso');
+        try {
+          if (sessionStorage.getItem('capslock.analyticsReturn') === '1') {
+            sessionStorage.removeItem('capslock.analyticsReturn');
+            window.location.replace('/analytics?clay_sso=' + encodeURIComponent(ssoState || 'none'));
+            return;
+          }
+        } catch {}
         params.delete('clay_sso');
         const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
         window.history.replaceState({}, '', clean);

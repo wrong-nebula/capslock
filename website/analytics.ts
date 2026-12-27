@@ -145,15 +145,29 @@ function extractGithubLogin(user: {
   githubSuggestion?: { login?: string } | null;
 }): string | null {
   // Strictly require GitHub OAuth identity (githubUrl is only populated on Clay when auth_identities.provider = 'github')
-  if (!user.githubUrl || !/^https:\/\/github\.com\/[A-Za-z0-9-]+$/i.test(user.githubUrl.trim())) {
+  if (!user.githubUrl || !/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/?$/i.test(user.githubUrl.trim())) {
     return null;
   }
   const fromSuggestion = user.githubSuggestion?.login?.trim();
-  if (fromSuggestion && /^[A-Za-z0-9-]+$/.test(fromSuggestion)) {
+  if (fromSuggestion && /^[A-Za-z0-9_.-]+$/.test(fromSuggestion)) {
     return fromSuggestion.toLowerCase();
   }
-  const fromUrl = user.githubUrl.trim().split('/').pop();
-  return fromUrl && /^[A-Za-z0-9-]+$/.test(fromUrl) ? fromUrl.toLowerCase() : null;
+  const fromUrl = user.githubUrl.trim().replace(/\/+$/, '').split('/').pop();
+  return fromUrl && /^[A-Za-z0-9_.-]+$/.test(fromUrl) ? fromUrl.toLowerCase() : null;
+}
+
+async function verifyClayAnalyticsOwner(bearer: string): Promise<boolean> {
+  try {
+    const resp = await fetch(`${CLAY_API_ORIGIN}/analytics/data/launch`, {
+      headers: {
+        authorization: `Bearer ${bearer}`,
+        'user-agent': 'CAPSLOCK-Analytics/1.0 (+https://capslock.run)',
+      },
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function createShareToken(secret: string): Promise<{ token: string; expiresAt: number }> {
@@ -268,6 +282,28 @@ export async function verifyAnalyticsAccess(
       return { ok: false, status: 401, error: 'Invalid session.' };
     }
     const ghLogin = extractGithubLogin(user);
+    const allowed = parseAllowedGithubLogins(env);
+    if (ghLogin && allowed.has(ghLogin)) {
+      return {
+        ok: true,
+        mode: 'admin',
+        githubLogin: ghLogin,
+        handle: user.handle || ghLogin,
+        canShare: true,
+      };
+    }
+
+    // Fallback: verify against clay.now/analytics owner & GitHub contributor gate directly
+    if (await verifyClayAnalyticsOwner(bearer)) {
+      return {
+        ok: true,
+        mode: 'admin',
+        githubLogin: ghLogin || user.handle || 'owner',
+        handle: user.handle || ghLogin || 'owner',
+        canShare: true,
+      };
+    }
+
     if (!ghLogin) {
       return {
         ok: false,
@@ -276,21 +312,11 @@ export async function verifyAnalyticsAccess(
         signedInAs: user.handle ? `@${user.handle}` : undefined,
       };
     }
-    const allowed = parseAllowedGithubLogins(env);
-    if (!allowed.has(ghLogin)) {
-      return {
-        ok: false,
-        status: 403,
-        error: `GitHub account @${ghLogin} does not have analytics access.`,
-        signedInAs: `@${ghLogin}`,
-      };
-    }
     return {
-      ok: true,
-      mode: 'admin',
-      githubLogin: ghLogin,
-      handle: user.handle || ghLogin,
-      canShare: true,
+      ok: false,
+      status: 403,
+      error: `GitHub account @${ghLogin} does not have analytics access.`,
+      signedInAs: `@${ghLogin}`,
     };
   } catch {
     return {

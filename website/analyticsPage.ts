@@ -348,6 +348,8 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
   <script>
     (function () {
       const CLAY_STORAGE_KEY = 'capslock.clayAccount.v1';
+      const SSO_CHECKED_KEY = 'capslock.analyticsSsoChecked.v1';
+      const SIGNOUT_KEY = 'capslock.analyticsSignedOut.v1';
       const SSO_URL = '${CLAY_API_ORIGIN}/api/v1/auth/sso';
       const SSO_CHECK_URL = '${ssoCheckUrl}';
       const GITHUB_LOGIN_URL = '${githubLoginUrl}';
@@ -651,7 +653,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         const data = await res.json().catch(() => ({ ok: false, error: 'Invalid response' }));
         if (res.ok && data.ok) {
           renderReport(data);
-          return true;
+          return 'ok';
         }
         if (res.status === 403) {
           showGate({
@@ -660,7 +662,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
             error: data.error || 'Your GitHub account does not have analytics access.',
             showSwitch: true,
           });
-          return false;
+          return 'forbidden';
         }
         if (res.status === 401 && token && !shareToken) {
           clearToken();
@@ -671,7 +673,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           error: shareToken ? data.error : '',
           showSwitch: false,
         });
-        return false;
+        return 'unauth';
       }
 
       async function trySilentSso() {
@@ -679,8 +681,9 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           const r = await fetch(SSO_URL, { credentials: 'include' });
           if (!r.ok) return false;
           const d = await r.json();
-          if (d && d.ok && d.sessionToken) {
+          if (d && (d.authenticated || d.ok) && d.sessionToken) {
             writeToken(d.sessionToken, d.user?.handle || '');
+            try { sessionStorage.removeItem(SIGNOUT_KEY); } catch {}
             return true;
           }
         } catch {}
@@ -729,6 +732,10 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       signoutBtn.addEventListener('click', () => {
         clearToken();
         shareToken = '';
+        try {
+          sessionStorage.setItem(SIGNOUT_KEY, '1');
+          sessionStorage.setItem(SSO_CHECKED_KEY, '1');
+        } catch {}
         history.replaceState({}, '', '/analytics');
         showGate({
           title: 'CAPSLOCK Analytics',
@@ -738,12 +745,18 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       });
 
       githubConnectBtn.addEventListener('click', () => {
-        try { sessionStorage.setItem('capslock.analyticsReturn', '1'); } catch {}
+        try {
+          sessionStorage.removeItem(SIGNOUT_KEY);
+          sessionStorage.setItem('capslock.analyticsReturn', '1');
+        } catch {}
       });
 
       gateSwitchBtn.addEventListener('click', () => {
         clearToken();
-        try { sessionStorage.setItem('capslock.analyticsReturn', '1'); } catch {}
+        try {
+          sessionStorage.removeItem(SIGNOUT_KEY);
+          sessionStorage.setItem('capslock.analyticsReturn', '1');
+        } catch {}
         location.href = GITHUB_LOGIN_URL;
       });
 
@@ -757,8 +770,15 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           return;
         }
 
-        // 2. Check OAuth auth_code returned from Clay GitHub Connect
         const params = new URLSearchParams(location.search);
+        const ssoParam = params.get('clay_sso');
+        if (ssoParam) {
+          params.delete('clay_sso');
+          history.replaceState({}, '', '/analytics' + (params.toString() ? '?' + params.toString() : ''));
+          try { sessionStorage.setItem(SSO_CHECKED_KEY, '1'); } catch {}
+        }
+
+        // 2. Check OAuth auth_code returned from Clay GitHub Connect or first-party SSO check
         const authCode = params.get('auth_code');
         if (authCode) {
           params.delete('auth_code');
@@ -772,21 +792,57 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
             const exData = await ex.json();
             if (ex.ok && exData.ok && exData.sessionToken) {
               writeToken(exData.sessionToken, exData.user?.handle || '');
+              try { sessionStorage.removeItem(SIGNOUT_KEY); } catch {}
             }
           } catch {}
         }
 
-        // 3. Existing local token or silent clay.now SSO
+        // 3. Existing local token
         if (readToken()) {
+          const st = await fetchReport('7d');
+          if (st === 'ok' || st === 'forbidden') return;
+        }
+
+        // 4. Silent cross-site clay.now SSO (Chrome / Arc / Edge / Brave)
+        let signedOut = false;
+        let ssoChecked = false;
+        try {
+          signedOut = sessionStorage.getItem(SIGNOUT_KEY) === '1';
+          ssoChecked = sessionStorage.getItem(SSO_CHECKED_KEY) === '1';
+        } catch {}
+
+        if (!signedOut && (await trySilentSso())) {
           await fetchReport('7d');
           return;
         }
-        if (await trySilentSso()) {
-          await fetchReport('7d');
+
+        // 5. One-time top-level first-party SSO check (handles Safari ITP / blocked third-party cookies)
+        if (!signedOut && !ssoChecked && navigator.cookieEnabled) {
+          try {
+            sessionStorage.setItem(SSO_CHECKED_KEY, '1');
+            sessionStorage.setItem('capslock.analyticsReturn', '1');
+          } catch {}
+          location.replace(SSO_CHECK_URL);
           return;
         }
+
         showGate({});
       })();
+
+      // Auto-unlock when switching back from clay.now tab after signing in
+      async function recheckOnFocus() {
+        if (!gateView.hidden && !shareToken) {
+          let signedOut = false;
+          try { signedOut = sessionStorage.getItem(SIGNOUT_KEY) === '1'; } catch {}
+          if (!signedOut && (await trySilentSso())) {
+            await fetchReport('7d');
+          }
+        }
+      }
+      window.addEventListener('focus', recheckOnFocus);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) recheckOnFocus();
+      });
     })();
   </script>
 </body>
