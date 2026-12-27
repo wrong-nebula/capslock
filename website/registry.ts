@@ -1,3 +1,4 @@
+import { resolveShowcase } from './src/data/homeShowcase';
 import { renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
 import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
 import {
@@ -575,7 +576,7 @@ async function fetchMergedFeed(
   };
 }
 
-let cachedTotalGames: { day: string; count: number; expiresAt: number } | null = null;
+let cachedTotalGames: { day: string; count: number; showcase: string[]; expiresAt: number } | null = null;
 
 export function invalidateGamesCountCache(): void {
   cachedTotalGames = null;
@@ -586,14 +587,24 @@ export async function getLiveTotalGamesCount(
   origin: string,
   today: string
 ): Promise<number> {
+  return (await getHomepageSnapshot(env, origin, today)).count;
+}
+
+/** Live catalog size plus the slugs of the top live games eligible for the homepage showcase. */
+export async function getHomepageSnapshot(
+  env: RegistryEnv,
+  origin: string,
+  today: string
+): Promise<{ count: number; showcase: string[] }> {
   const now = Date.now();
   if (cachedTotalGames && cachedTotalGames.day === today && cachedTotalGames.expiresAt > now) {
-    return cachedTotalGames.count;
+    return cachedTotalGames;
   }
   const feed = await fetchMergedFeed(env, origin, today, 1000, true);
   const count = feed.games.length;
-  cachedTotalGames = { day: today, count, expiresAt: now + 60_000 };
-  return count;
+  const showcase = resolveShowcase(feed.games.map((g) => g.slug)).map((g) => g.slug);
+  cachedTotalGames = { day: today, count, showcase, expiresAt: now + 60_000 };
+  return cachedTotalGames;
 }
 
 export async function handleRegistryRoutes(request: Request, env: RegistryEnv): Promise<Response | null> {

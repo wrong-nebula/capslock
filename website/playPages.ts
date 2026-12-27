@@ -1,6 +1,7 @@
 import type { FeedGameItem, GhostRow } from './registry';
 import { CATEGORY_HUBS, type CategoryHub } from './categories';
 import { CLAY_API_ORIGIN } from './clayTaste';
+import { INSTALL_DRAWER_CSS, INSTALL_DRAWER_JS, renderInstallDrawer } from './installDrawer';
 
 function escapeHtml(input: string): string {
   return input
@@ -3142,6 +3143,7 @@ export function renderPlayPageHtml(
       .actions-main .btn { flex: 1 1 auto; }
       .actions-utils { margin-left: auto; }
     }
+    ${INSTALL_DRAWER_CSS}
   </style>
 </head>
 <body>
@@ -3274,6 +3276,8 @@ export function renderPlayPageHtml(
     </article>
     ${relatedHtml}
   </main>
+
+  ${renderInstallDrawer(game, escapeHtml)}
 
   <script>
     ${LIVE_PREVIEW_ENGINE_JS}
@@ -3577,6 +3581,7 @@ export function renderPlayPageHtml(
         }, 1800);
       });
     }
+    ${INSTALL_DRAWER_JS}
   </script>
   <script src="/sdk/capslock-analytics.js" defer data-area="GamePage" data-game-slug="${escapeHtml(game.slug)}" data-game-platform="${escapeHtml(game.platform)}"></script>
 </body>

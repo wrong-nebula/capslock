@@ -1,5 +1,5 @@
 import {
-  getLiveTotalGamesCount,
+  getHomepageSnapshot,
   handleRegistryRoutes,
   type D1DatabaseLike,
   type R2BucketRWLike,
@@ -577,20 +577,20 @@ export default {
       }
     }
 
-    // Inject live /games catalog count into the homepage HTML (zero-flicker + fresh JSON-LD)
+    // Inject the live /games catalog count and showcase picks into the homepage HTML (zero-flicker + fresh JSON-LD)
     if ((url.pathname === '/' || url.pathname === '/index.html') && request.method === 'GET') {
       const assetRes = await env.ASSETS.fetch(request);
       const contentType = assetRes.headers.get('content-type') || '';
       if (assetRes.ok && contentType.includes('text/html')) {
         try {
           const today = new Date().toISOString().slice(0, 10);
-          const totalGames = await getLiveTotalGamesCount(env, url.origin, today);
+          const { count: totalGames, showcase } = await getHomepageSnapshot(env, url.origin, today);
           let html = await assetRes.text();
           html = html
             .replace(/Launch \d+\+? free browser/g, `Launch ${totalGames} free browser`)
             .replace(
               '</head>',
-              `  <script>window.__CAPSLOCK_GAMES_COUNT__=${totalGames};</script>\n  </head>`
+              `  <script>window.__CAPSLOCK_GAMES_COUNT__=${totalGames};window.__CAPSLOCK_SHOWCASE__=${JSON.stringify(showcase)};</script>\n  </head>`
             );
           const headers = new Headers(assetRes.headers);
           headers.delete('content-length');
