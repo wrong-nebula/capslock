@@ -552,6 +552,8 @@ export interface DirectoryRenderOptions {
   category?: CategoryHub | null;
   initialQuery?: string;
   allCount?: number;
+  dailyChallenge?: { game: FeedGameItem; ghosts: GhostRow[] } | null;
+  similarTo?: { anchor: FeedGameItem; reasons: Record<string, string> } | null;
 }
 
 export interface RelatedGameCard {
@@ -614,30 +616,48 @@ export function renderGamesDirectoryHtml(
 ): string {
   const origin = (opts.origin || 'https://capslock.run').replace(/\/+$/, '');
   const category = opts.category ?? null;
+  const similarTo = opts.similarTo ?? null;
+  const dailyChallenge = opts.dailyChallenge ?? null;
   const initialQuery = opts.initialQuery ?? '';
   const allCount = opts.allCount ?? games.length;
   const readableDay = formatReadableDate(today);
 
-  const canonicalUrl = category
-    ? `${origin}/games/${encodeURIComponent(category.slug)}`
-    : `${origin}/games`;
-  const pageTitle = category
-    ? category.title
-    : `Play ${allCount}+ Free Browser Games (No Download) | CAPSLOCK`;
-  const pageDescription = category
-    ? category.description
-    : `Play ${allCount}+ free browser, 3D WebGPU, itch.io, and Clay games with no download. Ultra-fast semantic search, daily ghost seeds, and Clay.now taste recommendations.`;
-  const heroHeading = category ? category.h1 : 'Play right now.';
-  const heroLead = category
-    ? category.answerSummary
-    : 'Launch any web, itch.io, or Clay game with zero download. Instant semantic search, live physics sliders, daily ghost splits, and next-game picks from your Clay taste profile.';
+  const canonicalUrl = similarTo
+    ? `${origin}/games/like/${encodeURIComponent(similarTo.anchor.slug)}`
+    : category
+      ? `${origin}/games/${encodeURIComponent(category.slug)}`
+      : `${origin}/games`;
+  const pageTitle = similarTo
+    ? `${games.length} Free Browser Games Like ${similarTo.anchor.title} (No Download) | CAPSLOCK`
+    : category
+      ? category.title
+      : `Play ${allCount}+ Free Browser Games (No Download) | CAPSLOCK`;
+  const pageDescription = similarTo
+    ? `Play ${games.length} free browser games similar to ${similarTo.anchor.title} with zero download. Semantically matched by gameplay, engine, and vibe on CAPSLOCK.`
+    : category
+      ? category.description
+      : `Play ${allCount}+ free browser, 3D WebGPU, itch.io, Spawn, and Clay games with no download. Ultra-fast semantic search, daily ghost seeds, and Clay.now taste recommendations.`;
+  const heroHeading = similarTo
+    ? `Games like ${similarTo.anchor.title}`
+    : category
+      ? category.h1
+      : 'Play right now.';
+  const heroLead = similarTo
+    ? `Semantically matched from ${allCount} playable browser games by gameplay feel, engine, and genre.`
+    : category
+      ? category.answerSummary
+      : 'Launch any web, Spawn, itch.io, or Clay game with zero download. Search by vibe or title, race today’s daily seed, or press R for a surprise.';
 
   const featured =
     (!category &&
-      (games.find((g) => g.slug === 'swingverse') ||
+      !similarTo &&
+      (dailyChallenge?.game ||
+        games.find((g) => g.slug === 'swingverse') ||
         games.find((g) => g.thumbnailUrl && g.sourceKind !== 'clay') ||
         games[0])) ||
     null;
+  const featuredGhosts =
+    featured && dailyChallenge && dailyChallenge.game.slug === featured.slug ? dailyChallenge.ghosts : [];
 
   const restGames = featured ? games.filter((g) => g.slug !== featured.slug) : games;
 
@@ -733,6 +753,19 @@ export function renderGamesDirectoryHtml(
       ).join('')}
     </nav>`;
 
+  const featuredGhostStrip =
+    featured && featuredGhosts.length > 0
+      ? `<div class="daily-ghosts tabular">${featuredGhosts
+          .slice(0, 3)
+          .map(
+            (g, i) =>
+              `<span class="daily-ghost-chip"><strong>#${i + 1}</strong> @${escapeHtml(g.player_handle)} · ${(g.elapsed_ms / 1000).toFixed(2)}s</span>`
+          )
+          .join('')}</div>`
+      : featured && featured.hasDailySeed
+        ? `<p class="daily-ghost-empty tabular">Seed ${escapeHtml(today)} · Be the first to post a ghost run today</p>`
+        : '';
+
   const featuredHtml = featured
     ? `
     <section class="spotlight" data-slug="${escapeHtml(featured.slug)}" data-title="${escapeHtml(featured.title.toLowerCase())}" data-source="${escapeHtml(featured.sourceKind)}" data-platform="${escapeHtml(featured.platform)}" data-live="${featured.hasLiveControls ? '1' : '0'}" data-search="${escapeHtml(`${featured.title} ${featured.tagline} ${featured.authorHandle} ${featured.tags.join(' ')}`.toLowerCase())}">
@@ -742,21 +775,21 @@ export function renderGamesDirectoryHtml(
       </a>
       <div class="spotlight-body">
         <div class="meta-row">
-          <span class="tag tag-accent">Featured</span>
+          <span class="tag tag-accent">Today’s challenge · ${escapeHtml(readableDay)}</span>
           <span class="tag">${escapeHtml(sourceLabel(featured))}</span>
-          ${featured.hasDailySeed ? `<span class="tag tabular">Daily seed · ${escapeHtml(readableDay)}</span>` : ''}
         </div>
         <h2 class="spotlight-title">
           <a href="${escapeHtml(featured.playPageUrl)}">${escapeHtml(featured.title)}</a>
         </h2>
         <p class="spotlight-desc">${escapeHtml(featured.tagline)}</p>
+        ${featuredGhostStrip}
         <div class="spotlight-actions">
-          <a class="btn btn-primary" href="${escapeHtml(featured.portalUri)}">
+          <a class="btn btn-primary" href="${escapeHtml(featured.playPageUrl)}" data-cl-track="browser_play" data-cl-target="${escapeHtml(featured.slug)}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
-            <span>Open in CAPSLOCK</span>
+            <span>Race today’s seed</span>
           </a>
-          <a class="btn btn-secondary" href="${escapeHtml(featured.playPageUrl)}">View game page</a>
-          <a class="btn btn-ghost" href="${escapeHtml(featured.remixUrl)}" target="_blank" rel="noopener">Remix in Clay</a>
+          <a class="btn btn-secondary" href="${escapeHtml(featured.portalUri)}" data-cl-track="portal_launch" data-cl-target="${escapeHtml(featured.slug)}">Open in CAPSLOCK</a>
+          <a class="btn btn-ghost" href="${escapeHtml(featured.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(featured.slug)}">Remix in Clay</a>
         </div>
       </div>
     </section>`
@@ -765,8 +798,9 @@ export function renderGamesDirectoryHtml(
   const cardsHtml = restGames
     .map((g, idx) => {
       const searchBlob = `${g.title} ${g.tagline} ${g.authorHandle} ${g.platform} ${g.genre} ${g.tags.join(' ')}`.toLowerCase();
+      const simReason = similarTo?.reasons?.[g.slug] || '';
       return `
-      <article class="card" data-idx="${idx}" data-slug="${escapeHtml(g.slug)}" data-title="${escapeHtml(g.title.toLowerCase())}" data-source="${escapeHtml(g.sourceKind)}" data-platform="${escapeHtml(g.platform)}" data-live="${g.hasLiveControls ? '1' : '0'}" data-search="${escapeHtml(searchBlob)}">
+      <article class="card" data-idx="${idx}" data-slug="${escapeHtml(g.slug)}" data-title="${escapeHtml(g.title.toLowerCase())}" data-display-title="${escapeHtml(g.title)}" data-thumb="${escapeHtml(g.thumbnailUrl || '')}" data-source="${escapeHtml(g.sourceKind)}" data-platform="${escapeHtml(g.platform)}" data-live="${g.hasLiveControls ? '1' : '0'}" data-pin="${escapeHtml(g.pinUri)}" data-search="${escapeHtml(searchBlob)}">
         <a href="${escapeHtml(g.playPageUrl)}" class="card-hit">
           <div class="card-media">
             ${renderGamePreviewStack(g, false)}
@@ -778,10 +812,15 @@ export function renderGamesDirectoryHtml(
           </div>
           <div class="card-body">
             <h3 class="card-title">${escapeHtml(g.title)}</h3>
-            <p class="card-tagline">${escapeHtml(g.tagline)}</p>
+            <p class="card-tagline">${escapeHtml(simReason || g.tagline)}</p>
           </div>
           <div class="card-foot">
             <span class="card-author">@${escapeHtml(g.authorHandle)}</span>
+            <span class="card-foot-actions">
+              <button type="button" class="card-save-btn" data-save-slug="${escapeHtml(g.slug)}" aria-label="Save ${escapeHtml(g.title)}" aria-pressed="false" title="Save game">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              </button>
+            </span>
           </div>
         </a>
       </article>`;
@@ -1108,6 +1147,106 @@ export function renderGamesDirectoryHtml(
       font-family: var(--font-mono); font-size: 0.68rem; color: var(--ink-muted);
       border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px;
     }
+    .vibe-popover {
+      position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30;
+      padding: 10px; border-radius: 14px; background: #14181e;
+      border: 1px solid var(--border-strong); box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56);
+    }
+    .vibe-popover[hidden] { display: none; }
+    .vibe-popover-label {
+      margin: 0 0 8px; font-family: var(--font-mono); font-size: 0.7rem; color: var(--ink-muted);
+    }
+    .vibe-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .vibe-chip {
+      height: 28px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04);
+      color: var(--ink-secondary); font-family: var(--font-sans); font-size: 0.76rem; font-weight: 600;
+      transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+    }
+    .vibe-chip:hover { color: var(--accent); border-color: var(--accent-border); background: var(--accent-fill); }
+
+    .surprise-btn {
+      height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink-secondary);
+      font-family: var(--font-sans); font-size: 0.8rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: color 140ms ease, border-color 140ms ease, transform 120ms var(--ease-out);
+    }
+    .surprise-btn:active { transform: scale(0.96); }
+    .surprise-btn:hover { color: var(--ink); border-color: var(--border-strong); }
+    .surprise-kbd {
+      font-family: var(--font-mono); font-size: 0.68rem; color: var(--ink-muted);
+      border: 1px solid var(--border); border-radius: 4px; padding: 0 4px;
+    }
+
+    .resume-shelf { margin: 0 0 22px; }
+    .resume-shelf[hidden] { display: none; }
+    .resume-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;
+    }
+    .resume-tabs { display: inline-flex; gap: 6px; }
+    .resume-tab {
+      height: 28px; padding: 0 11px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border); background: transparent; color: var(--ink-muted);
+      font-family: var(--font-sans); font-size: 0.78rem; font-weight: 600;
+    }
+    .resume-tab[aria-pressed="true"] {
+      background: rgba(255, 255, 255, 0.09); color: var(--ink); border-color: var(--border-strong);
+    }
+    .resume-rail {
+      display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none;
+    }
+    .resume-rail::-webkit-scrollbar { display: none; }
+    .resume-item {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 10px;
+      padding: 7px 12px 7px 7px; border-radius: 12px; text-decoration: none; color: inherit;
+      background: var(--surface); border: 1px solid var(--border);
+      transition: border-color 140ms ease, transform 140ms var(--ease-out);
+    }
+    .resume-item:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .resume-thumb {
+      width: 44px; height: 34px; border-radius: 7px; overflow: hidden;
+      background: #0d1218; flex: 0 0 44px; position: relative;
+    }
+    .resume-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .resume-title { font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+
+    .daily-ghosts { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 18px; }
+    .daily-ghost-chip {
+      font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-secondary);
+      padding: 4px 9px; border-radius: 8px; background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .daily-ghost-chip strong { color: var(--accent); }
+    .daily-ghost-empty { margin: -8px 0 18px; font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-muted); }
+
+    .card[data-kb="1"] {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .card-foot-actions { display: inline-flex; align-items: center; gap: 4px; }
+    .card-save-btn {
+      width: 26px; height: 26px; padding: 0; border-radius: 999px; border: 0;
+      background: transparent; color: var(--ink-muted); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: color 130ms ease, background-color 130ms ease, transform 120ms var(--ease-out);
+    }
+    .card-save-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+    .card-save-btn[aria-pressed="true"] { color: var(--accent); }
+    .card-save-btn[aria-pressed="true"] svg { fill: currentColor; }
+    .taste-card-wrap { position: relative; }
+    .taste-card-ctrls {
+      position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 4px;
+      opacity: 0; transition: opacity 140ms ease;
+    }
+    .taste-card-wrap:hover .taste-card-ctrls, .taste-card-wrap:focus-within .taste-card-ctrls { opacity: 1; }
+    .taste-mini-btn {
+      width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(11, 13, 16, 0.86); color: var(--ink-secondary); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
+    }
+    .taste-mini-btn:hover { color: var(--ink); border-color: var(--border-strong); }
+    .taste-mini-btn[data-saved="1"] { color: var(--accent); border-color: var(--accent-border); }
     .search-telemetry {
       margin: 0 0 16px; min-height: 20px;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
@@ -1308,10 +1447,26 @@ export function renderGamesDirectoryHtml(
 
     <section class="hero">
       <div>
-        ${category ? `<a class="hero-crumb" href="/games">← All ${allCount} games</a>` : ''}
+        ${
+          similarTo
+            ? `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><a class="hero-crumb" href="/play/${encodeURIComponent(similarTo.anchor.slug)}">← Back to ${escapeHtml(similarTo.anchor.title)}</a><a class="hero-crumb" href="/games">All ${allCount} games</a></div>`
+            : category
+              ? `<a class="hero-crumb" href="/games">← All ${allCount} games</a>`
+              : ''
+        }
         <h1>${escapeHtml(heroHeading)}</h1>
         <p class="hero-lead">${escapeHtml(heroLead)}</p>
       </div>
+    </section>
+
+    <section class="resume-shelf" id="resume-shelf" hidden aria-label="Continue playing and saved games">
+      <div class="resume-head">
+        <div class="resume-tabs" role="group" aria-label="Library shelf">
+          <button type="button" class="resume-tab" id="resume-tab-recent" aria-pressed="true">Continue playing</button>
+          <button type="button" class="resume-tab" id="resume-tab-saved" aria-pressed="false">Saved</button>
+        </div>
+      </div>
+      <div class="resume-rail" id="resume-rail"></div>
     </section>
 
     <div class="controls-row">
@@ -1326,11 +1481,24 @@ export function renderGamesDirectoryHtml(
           ${liveCount > 0 ? `<option value="live">Live sliders (${liveCount})</option>` : ''}
           ${hostedCount > 0 ? `<option value="bundle">Hosted (${hostedCount})</option>` : ''}
         </select>
-        <label class="search-box" aria-label="Search games semantically or by title">
+        <div class="search-box">
           <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="game-search" class="search-input" type="search" value="${escapeHtml(initialQuery)}" placeholder="Search ${games.length} games..." autocomplete="off" />
+          <input id="game-search" class="search-input" type="search" value="${escapeHtml(initialQuery)}" placeholder="Search by vibe or title..." autocomplete="off" aria-label="Search games semantically or by title" />
           <span class="search-kbd" aria-hidden="true">/</span>
-        </label>
+          <div class="vibe-popover" id="vibe-popover" hidden>
+            <p class="vibe-popover-label">Search by mood, squad, or time</p>
+            <div class="vibe-chips">
+              <button type="button" class="vibe-chip" data-vibe="5 min break">5 min break</button>
+              <button type="button" class="vibe-chip" data-vibe="co-op with friends">co-op with friends</button>
+              <button type="button" class="vibe-chip" data-vibe="chill driving">chill driving</button>
+              <button type="button" class="vibe-chip" data-vibe="retro roguelike">retro roguelike</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="surprise-btn" id="surprise-btn" title="Surprise me (press R)">
+          <span>Random</span>
+          <span class="surprise-kbd" aria-hidden="true">R</span>
+        </button>
         <button type="button" class="submit-toggle" id="toggle-submit" aria-expanded="false" aria-controls="submit-panel">
           <span>+ Add</span>
         </button>
@@ -1568,8 +1736,28 @@ export function renderGamesDirectoryHtml(
     }
 
     if (searchInput) {
+      const vibePopover = document.getElementById('vibe-popover');
+      function updateVibePopover() {
+        if (!vibePopover) return;
+        vibePopover.hidden = !(document.activeElement === searchInput && searchInput.value.trim().length === 0);
+      }
+      searchInput.addEventListener('focus', updateVibePopover);
+      searchInput.addEventListener('blur', () => window.setTimeout(() => { if (vibePopover) vibePopover.hidden = true; }, 140));
+      if (vibePopover) {
+        vibePopover.querySelectorAll('[data-vibe]').forEach((chip) => {
+          chip.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            const q = chip.getAttribute('data-vibe') || '';
+            searchInput.value = q;
+            vibePopover.hidden = true;
+            applyFilterAndRank(activeFilter, false);
+            runSemanticEdgeSearch(q);
+          });
+        });
+      }
       searchInput.addEventListener('input', () => {
         const val = searchInput.value;
+        updateVibePopover();
         applyFilterAndRank(activeFilter, false);
         window.clearTimeout(semanticTimer);
         if (val.trim().length >= 3) {
@@ -1582,10 +1770,172 @@ export function renderGamesDirectoryHtml(
       }
     }
 
+    // --- 1b. Continue Playing, Saved Shelf, Random (R) & Keyboard Arcade Nav ---
+    const RECENT_KEY = 'capslock.recentGames.v1';
+    const SAVED_KEY = 'capslock.savedGames.v1';
+    const DISMISSED_KEY = 'capslock.dismissedTaste.v1';
+    function readJsonList(key) {
+      try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+    }
+    function writeJsonList(key, list) {
+      try { localStorage.setItem(key, JSON.stringify(list)); } catch {}
+    }
+    const cardCatalogBySlug = new Map();
+    cards.forEach((c) => {
+      const slug = c.getAttribute('data-slug');
+      if (slug) {
+        cardCatalogBySlug.set(slug, {
+          slug,
+          title: c.getAttribute('data-display-title') || slug,
+          thumb: c.getAttribute('data-thumb') || '',
+          url: c.querySelector('a.card-hit')?.getAttribute('href') || ('/play/' + encodeURIComponent(slug)),
+        });
+      }
+    });
+
+    const resumeShelf = document.getElementById('resume-shelf');
+    const resumeRail = document.getElementById('resume-rail');
+    const tabRecent = document.getElementById('resume-tab-recent');
+    const tabSaved = document.getElementById('resume-tab-saved');
+    let resumeMode = 'recent';
+
+    function syncSaveButtons() {
+      const savedSet = new Set(readJsonList(SAVED_KEY).map((x) => (typeof x === 'string' ? x : x.slug)));
+      document.querySelectorAll('.card-save-btn').forEach((btn) => {
+        const s = btn.getAttribute('data-save-slug') || '';
+        btn.setAttribute('aria-pressed', savedSet.has(s) ? 'true' : 'false');
+      });
+    }
+
+    function renderResumeShelf() {
+      if (!resumeShelf || !resumeRail) return;
+      const recents = readJsonList(RECENT_KEY);
+      const saved = readJsonList(SAVED_KEY);
+      if (recents.length === 0 && saved.length === 0) {
+        resumeShelf.hidden = true;
+        return;
+      }
+      if (resumeMode === 'recent' && recents.length === 0 && saved.length > 0) resumeMode = 'saved';
+      if (resumeMode === 'saved' && saved.length === 0 && recents.length > 0) resumeMode = 'recent';
+      if (tabRecent) {
+        tabRecent.setAttribute('aria-pressed', resumeMode === 'recent' ? 'true' : 'false');
+        tabRecent.textContent = recents.length > 0 ? 'Continue playing (' + recents.length + ')' : 'Continue playing';
+      }
+      if (tabSaved) {
+        tabSaved.setAttribute('aria-pressed', resumeMode === 'saved' ? 'true' : 'false');
+        tabSaved.textContent = saved.length > 0 ? 'Saved (' + saved.length + ')' : 'Saved';
+      }
+      const list = (resumeMode === 'saved' ? saved : recents).slice(0, 10);
+      resumeRail.innerHTML = list
+        .map((entry) => {
+          const slug = typeof entry === 'string' ? entry : entry.slug;
+          const meta = cardCatalogBySlug.get(slug) || (typeof entry === 'object' ? entry : { slug, title: slug, thumb: '', url: '/play/' + encodeURIComponent(slug) });
+          const img = meta.thumb ? '<img src="' + String(meta.thumb).replace(/"/g, '&quot;') + '" alt="" loading="lazy" onerror="this.remove()" />' : '';
+          return '<a class="resume-item" href="' + String(meta.url || ('/play/' + encodeURIComponent(slug))).replace(/"/g, '&quot;') + '">' +
+            '<span class="resume-thumb">' + img + '</span>' +
+            '<span class="resume-title">' + String(meta.title || slug).replace(/</g, '&lt;') + '</span>' +
+          '</a>';
+        })
+        .join('');
+      resumeShelf.hidden = false;
+    }
+
+    function toggleSaveSlug(slug, title, thumb) {
+      if (!slug) return false;
+      const list = readJsonList(SAVED_KEY);
+      const idx = list.findIndex((x) => (typeof x === 'string' ? x : x.slug) === slug);
+      let nextSaved = false;
+      if (idx >= 0) {
+        list.splice(idx, 1);
+      } else {
+        const meta = cardCatalogBySlug.get(slug);
+        list.unshift({ slug, title: title || meta?.title || slug, thumb: thumb || meta?.thumb || '', url: '/play/' + encodeURIComponent(slug) });
+        nextSaved = true;
+      }
+      writeJsonList(SAVED_KEY, list.slice(0, 40));
+      syncSaveButtons();
+      renderResumeShelf();
+      return nextSaved;
+    }
+
+    document.querySelectorAll('.card-save-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleSaveSlug(btn.getAttribute('data-save-slug') || '');
+      });
+    });
+    if (tabRecent) tabRecent.addEventListener('click', () => { resumeMode = 'recent'; renderResumeShelf(); });
+    if (tabSaved) tabSaved.addEventListener('click', () => { resumeMode = 'saved'; renderResumeShelf(); });
+    syncSaveButtons();
+    renderResumeShelf();
+
+    function pickRandomGame() {
+      const visible = cards.filter((c) => c.style.display !== 'none');
+      if (visible.length === 0) return;
+      const pool = visible.slice(0, Math.min(60, visible.length));
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      const href = chosen?.querySelector('a.card-hit')?.getAttribute('href');
+      if (href) window.location.href = href;
+    }
+    const surpriseBtn = document.getElementById('surprise-btn');
+    if (surpriseBtn) surpriseBtn.addEventListener('click', pickRandomGame);
+
+    let kbIdx = -1;
+    function getVisibleCards() {
+      return Array.from(grid ? grid.querySelectorAll('.card') : []).filter((c) => c.style.display !== 'none');
+    }
+    function setKbFocus(nextIdx) {
+      const vis = getVisibleCards();
+      vis.forEach((c) => c.removeAttribute('data-kb'));
+      if (vis.length === 0 || nextIdx < 0) { kbIdx = -1; return; }
+      kbIdx = Math.max(0, Math.min(vis.length - 1, nextIdx));
+      const target = vis[kbIdx];
+      target.setAttribute('data-kb', '1');
+      target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
     window.addEventListener('keydown', (e) => {
-      if (e.key === '/' && document.activeElement !== searchInput && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')) {
+      const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '');
+      if (e.key === '/' && !inInput) {
         e.preventDefault();
         searchInput?.focus();
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (document.activeElement === searchInput && searchInput) {
+          searchInput.value = '';
+          searchInput.blur();
+          semanticHitsMap.clear();
+          applyFilterAndRank(activeFilter, false);
+        }
+        setKbFocus(-1);
+        return;
+      }
+      if (inInput || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        pickRandomGame();
+        return;
+      }
+      if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+        const vis = getVisibleCards();
+        if (vis.length === 0) return;
+        e.preventDefault();
+        const cols = grid ? Math.max(1, Math.round(grid.clientWidth / 292)) : 3;
+        if (kbIdx < 0) { setKbFocus(0); return; }
+        if (e.key === 'ArrowRight') setKbFocus(kbIdx + 1);
+        else if (e.key === 'ArrowLeft') setKbFocus(kbIdx - 1);
+        else if (e.key === 'ArrowDown') setKbFocus(kbIdx + cols);
+        else if (e.key === 'ArrowUp') setKbFocus(kbIdx - cols);
+      } else if (e.key === 'Enter' && kbIdx >= 0) {
+        const vis = getVisibleCards();
+        const href = vis[kbIdx]?.querySelector('a.card-hit')?.getAttribute('href');
+        if (href) window.location.href = href;
+      } else if ((e.key === 'p' || e.key === 'P') && kbIdx >= 0) {
+        const vis = getVisibleCards();
+        const pinUri = vis[kbIdx]?.getAttribute('data-pin');
+        if (pinUri) window.location.href = pinUri;
       }
     });
 
@@ -1674,6 +2024,7 @@ export function renderGamesDirectoryHtml(
       tasteAxes.innerHTML = (data.tasteAxes || [])
         .map((a) => '<span class="tag">' + escapeInline(a) + '</span>')
         .join('');
+      const savedSet = new Set(readJsonList(SAVED_KEY).map((x) => (typeof x === 'string' ? x : x.slug)));
       tasteGrid.innerHTML = (data.recommendations || [])
         .map((rec) => {
           const preset = presetForRec(rec);
@@ -1681,23 +2032,50 @@ export function renderGamesDirectoryHtml(
           const img = rec.thumbnailUrl
             ? '<img src="' + escapeInline(rec.thumbnailUrl) + '" alt="" loading="lazy" onload="this.parentElement&&(this.parentElement.dataset.hasPhoto=1)" onerror="this.remove()" />'
             : '';
+          const isSaved = savedSet.has(rec.slug);
           return (
-            '<a class="taste-card" href="' + escapeInline(rec.playPageUrl) + '">' +
-              '<div class="taste-thumb">' +
-                '<canvas class="live-preview-canvas" width="164" height="124" data-preset="' + preset + '" data-seed="' + seed + '" aria-hidden="true"></canvas>' +
-                img +
-              '</div>' +
-              '<div class="taste-meta">' +
-                '<div class="taste-card-top">' +
-                  '<span class="taste-card-title">' + escapeInline(rec.title) + '</span>' +
-                  '<span class="taste-match tabular">' + rec.matchPct + '% match</span>' +
+            '<div class="taste-card-wrap">' +
+              '<a class="taste-card" href="' + escapeInline(rec.playPageUrl) + '">' +
+                '<div class="taste-thumb">' +
+                  '<canvas class="live-preview-canvas" width="164" height="124" data-preset="' + preset + '" data-seed="' + seed + '" aria-hidden="true"></canvas>' +
+                  img +
                 '</div>' +
-                '<p class="taste-reason">' + escapeInline(rec.reason) + '</p>' +
+                '<div class="taste-meta">' +
+                  '<div class="taste-card-top">' +
+                    '<span class="taste-card-title">' + escapeInline(rec.title) + '</span>' +
+                    '<span class="taste-match tabular">' + rec.matchPct + '% match</span>' +
+                  '</div>' +
+                  '<p class="taste-reason">' + escapeInline(rec.reason) + '</p>' +
+                '</div>' +
+              '</a>' +
+              '<div class="taste-card-ctrls">' +
+                '<button type="button" class="taste-mini-btn" data-taste-save="' + escapeInline(rec.slug) + '" data-taste-title="' + escapeInline(rec.title) + '" data-taste-thumb="' + escapeInline(rec.thumbnailUrl || '') + '" data-saved="' + (isSaved ? '1' : '0') + '" title="Save pick" aria-label="Save pick">♥</button>' +
+                '<button type="button" class="taste-mini-btn" data-taste-skip="' + escapeInline(rec.slug) + '" title="Show different pick" aria-label="Dismiss pick">×</button>' +
               '</div>' +
-            '</a>'
+            '</div>'
           );
         })
         .join('');
+      tasteGrid.querySelectorAll('[data-taste-save]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          const s = btn.getAttribute('data-taste-save') || '';
+          const nowSaved = toggleSaveSlug(s, btn.getAttribute('data-taste-title') || '', btn.getAttribute('data-taste-thumb') || '');
+          btn.setAttribute('data-saved', nowSaved ? '1' : '0');
+        });
+      });
+      tasteGrid.querySelectorAll('[data-taste-skip]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          const s = btn.getAttribute('data-taste-skip') || '';
+          if (!s) return;
+          const dismissed = readJsonList(DISMISSED_KEY);
+          if (!dismissed.includes(s)) dismissed.unshift(s);
+          writeJsonList(DISMISSED_KEY, dismissed.slice(0, 30));
+          const sess = readClaySession();
+          if (sess) loadClayTaste(sess, false);
+        });
+      });
       tasteShelf.hidden = false;
       if (clayBtnLabel) clayBtnLabel.textContent = '@' + data.profile.handle + ' · Clay';
       if (window.__registerCapslockCanvas) {
@@ -1716,6 +2094,13 @@ export function renderGamesDirectoryHtml(
       const params = new URLSearchParams();
       if (session.handle) params.set('handle', session.handle);
       if (refresh) params.set('refresh', '1');
+      const dismissed = readJsonList(DISMISSED_KEY).slice(0, 24);
+      if (dismissed.length > 0) params.set('exclude', dismissed.join(','));
+      const liked = [
+        ...readJsonList(SAVED_KEY).map((x) => (typeof x === 'string' ? x : x.slug)),
+        ...readJsonList(RECENT_KEY).slice(0, 6).map((x) => (typeof x === 'string' ? x : x.slug)),
+      ].filter(Boolean);
+      if (liked.length > 0) params.set('liked', Array.from(new Set(liked)).slice(0, 16).join(','));
       if (params.toString()) url += '?' + params.toString();
       if (session.token) headers['Authorization'] = 'Bearer ' + session.token;
 
@@ -2088,7 +2473,33 @@ export function renderPlayPageHtml(
         </div>`;
 
   const secondaryLabel = 'Play in browser';
-  const canInlineEmbed = game.sourceKind === 'bundle';
+  const EMBEDDABLE_SLUGS = new Set([
+    'slow-roads',
+    'polytrack',
+    '2048',
+    'sandspiel',
+    'hextris',
+    'hexgl',
+    'suika-web',
+    'bruno-simon',
+    'coastal-world',
+    'lusion-labs',
+    'universal-paperclips',
+    'a-dark-room',
+    'townscaper-web',
+    'skytop',
+    'rattle-boom',
+    'kurczoker',
+    'zubspace',
+    'shramko-gsfpv',
+    'final-drop',
+    'swingverse',
+  ]);
+  const canInlineEmbed =
+    game.sourceKind === 'bundle' ||
+    game.sourceKind === 'clay' ||
+    game.platform === 'spawn' ||
+    EMBEDDABLE_SLUGS.has(game.slug);
 
   const relatedHtml =
     relatedGames.length > 0
@@ -2096,7 +2507,7 @@ export function renderPlayPageHtml(
     <section class="related-panel" aria-labelledby="related-heading">
       <div class="related-head">
         <h2 id="related-heading">More games like ${escapeHtml(game.title)}</h2>
-        <a href="${categories[0] ? `/games/${encodeURIComponent(categories[0].slug)}` : '/games'}">Explore ${escapeHtml(categories[0]?.shortLabel || 'all')} →</a>
+        <a href="/games/like/${encodeURIComponent(game.slug)}">All 18 like ${escapeHtml(game.title)} →</a>
       </div>
       <div class="related-grid">
         ${relatedGames
@@ -2209,7 +2620,44 @@ export function renderPlayPageHtml(
       z-index: 2;
       width: 100%;
       max-width: 680px;
+      transition: max-width 240ms var(--ease-out);
     }
+    .modal-wrap[data-theater="1"] { max-width: 1120px; }
+    .modal-wrap[data-theater="1"] .cover-wrap { max-height: 74vh; aspect-ratio: 16 / 9; }
+    .modal-wrap[data-theater="1"] .top-crumb { display: none; }
+    .theater-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; background: rgba(9, 11, 14, 0.94);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      font-size: 0.78rem;
+    }
+    .modal-wrap[data-theater="1"] .theater-bar { display: flex; }
+    .theater-left, .theater-right { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .theater-title { font-weight: 700; color: var(--ink); }
+    .theater-pill {
+      height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05); color: var(--ink-secondary); text-decoration: none;
+      font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .theater-pill:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
+    .theater-pill-accent { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .theater-pill-accent:hover { color: var(--accent-ink); background: #60e893; }
+
+    .squad-banner {
+      margin-bottom: 16px; padding: 12px 14px; border-radius: 13px;
+      background: rgba(74, 222, 128, 0.10); border: 1px solid rgba(74, 222, 128, 0.36);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .squad-banner[hidden] { display: none; }
+    .squad-info { display: flex; flex-direction: column; gap: 2px; }
+    .squad-code { font-family: var(--font-mono); font-size: 0.76rem; font-weight: 600; color: var(--accent); }
+    .squad-sub { font-size: 0.82rem; color: var(--ink-secondary); }
+    .squad-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn-save[aria-pressed="true"] {
+      color: var(--accent); border-color: rgba(74, 222, 128, 0.5); background: rgba(74, 222, 128, 0.12);
+    }
+    .btn-save[aria-pressed="true"] svg { fill: currentColor; }
     .modal-card {
       position: relative;
       border-radius: 20px;
@@ -2439,20 +2887,44 @@ export function renderPlayPageHtml(
     <div class="parallax-scrim"></div>
   </div>
 
-  <main class="modal-wrap">
+  <main class="modal-wrap" id="modal-wrap" data-theater="0">
     <article class="modal-card" id="play-modal-card">
+      <div class="theater-bar" id="theater-bar">
+        <div class="theater-left">
+          <button type="button" class="theater-pill" id="theater-exit-btn">← Exit theater</button>
+          <span class="theater-title">${escapeHtml(game.title)}</span>
+          ${game.hasLiveControls ? '<span class="badge-live">Live sliders</span>' : `<span class="badge-live tabular">Seed ${escapeHtml(readableDay)}</span>`}
+        </div>
+        <div class="theater-right">
+          <button type="button" class="theater-pill" id="theater-squad-btn">Squad invite</button>
+          <button type="button" class="theater-pill" id="theater-fs-btn">Fullscreen</button>
+          <a class="theater-pill" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">Open in tab ↗</a>
+          <a class="theater-pill theater-pill-accent" href="${escapeHtml(game.portalUri)}">Open in CAPSLOCK</a>
+        </div>
+      </div>
       <a class="top-crumb" href="/games">← All games</a>
       <div class="cover-wrap" id="hero-cover-wrap">
         ${renderGamePreviewStack(game, true)}
         <div class="cover-melt" aria-hidden="true"></div>
         ${
           canInlineEmbed
-            ? `<button type="button" class="inline-play-btn" id="inline-play-btn" data-src="${escapeHtml(game.dailySeedUrl)}">▶ Play preview here</button>`
+            ? `<button type="button" class="inline-play-btn" id="inline-play-btn" data-src="${escapeHtml(game.dailySeedUrl)}">▶ Play in theater</button>`
             : ''
         }
       </div>
 
       <div class="body">
+        <div class="squad-banner" id="squad-banner" hidden>
+          <div class="squad-info">
+            <span class="squad-code" id="squad-banner-code"></span>
+            <span class="squad-sub">Join your squad with shared voice and game link</span>
+          </div>
+          <div class="squad-actions">
+            <a class="theater-pill theater-pill-accent" id="squad-join-app" href="${escapeHtml(game.portalUri)}">Join in CAPSLOCK</a>
+            <a class="theater-pill" id="squad-join-web" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">Play in browser</a>
+          </div>
+        </div>
+
         <div class="meta-line">
           <span>@${escapeHtml(game.authorHandle)}</span>
           ${categories
@@ -2473,10 +2945,22 @@ export function renderPlayPageHtml(
             <span>Open in CAPSLOCK</span>
           </a>
           <a class="btn btn-secondary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">${secondaryLabel}</a>
+          <button type="button" class="btn btn-subtle" id="squad-invite-btn" data-cl-track="copy_link" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="squad">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span id="squad-invite-label">Squad invite</span>
+          </button>
           <a class="btn btn-subtle" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(game.slug)}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
             <span>Remix</span>
           </a>
+          <a class="btn btn-subtle" href="${escapeHtml(game.pinUri)}" title="Pin to native CAPSLOCK launcher">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+            <span>Pin to app</span>
+          </a>
+          <button type="button" class="btn btn-subtle btn-save" id="play-save-btn" aria-pressed="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+            <span id="play-save-label">Save</span>
+          </button>
           <button type="button" class="btn btn-subtle btn-copy" id="copy-portal-btn" data-copied="0" data-uri="${escapeHtml(game.portalUri)}" data-cl-track="copy_link" data-cl-target="${escapeHtml(game.slug)}">
             <span class="icon-swap" aria-hidden="true">
               <svg class="ic-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -2539,21 +3023,133 @@ export function renderPlayPageHtml(
       }, { passive: true });
     })();
 
-    const inlineBtn = document.getElementById('inline-play-btn');
-    const heroWrap = document.getElementById('hero-cover-wrap');
-    if (inlineBtn && heroWrap) {
-      inlineBtn.addEventListener('click', () => {
-        const src = inlineBtn.getAttribute('data-src');
-        if (!src) return;
-        const frame = document.createElement('iframe');
-        frame.className = 'inline-embed';
-        frame.src = src;
-        frame.title = 'Live gameplay preview';
-        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-        heroWrap.appendChild(frame);
-        inlineBtn.remove();
+    // Record visit into Continue Playing shelf (localStorage)
+    const PLAY_GAME_META = {
+      slug: ${JSON.stringify(game.slug)},
+      title: ${JSON.stringify(game.title)},
+      thumb: ${JSON.stringify(game.thumbnailUrl || '')},
+      url: ${JSON.stringify(`/play/${encodeURIComponent(game.slug)}`)},
+    };
+    const RECENT_KEY = 'capslock.recentGames.v1';
+    const SAVED_KEY = 'capslock.savedGames.v1';
+    try {
+      const recents = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter((x) => (typeof x === 'string' ? x : x.slug) !== PLAY_GAME_META.slug);
+      recents.unshift(PLAY_GAME_META);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(recents.slice(0, 16)));
+    } catch {}
+
+    const saveBtn = document.getElementById('play-save-btn');
+    const saveLbl = document.getElementById('play-save-label');
+    function syncPlaySave() {
+      if (!saveBtn || !saveLbl) return;
+      let isSaved = false;
+      try {
+        const list = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+        isSaved = Array.isArray(list) && list.some((x) => (typeof x === 'string' ? x : x.slug) === PLAY_GAME_META.slug);
+      } catch {}
+      saveBtn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+      saveLbl.textContent = isSaved ? 'Saved' : 'Save';
+    }
+    if (saveBtn) {
+      syncPlaySave();
+      saveBtn.addEventListener('click', () => {
+        try {
+          const list = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+          const arr = Array.isArray(list) ? list : [];
+          const idx = arr.findIndex((x) => (typeof x === 'string' ? x : x.slug) === PLAY_GAME_META.slug);
+          if (idx >= 0) arr.splice(idx, 1);
+          else arr.unshift(PLAY_GAME_META);
+          localStorage.setItem(SAVED_KEY, JSON.stringify(arr.slice(0, 40)));
+        } catch {}
+        syncPlaySave();
       });
     }
+
+    // Inline Theater Stage + Fullscreen
+    const modalWrap = document.getElementById('modal-wrap');
+    const inlineBtn = document.getElementById('inline-play-btn');
+    const heroWrap = document.getElementById('hero-cover-wrap');
+    const theaterExit = document.getElementById('theater-exit-btn');
+    const theaterFs = document.getElementById('theater-fs-btn');
+    let activeFrame = null;
+
+    function openTheater() {
+      if (!heroWrap || !inlineBtn || activeFrame) return;
+      const src = inlineBtn.getAttribute('data-src');
+      if (!src) return;
+      const frame = document.createElement('iframe');
+      frame.className = 'inline-embed';
+      frame.src = src;
+      frame.title = PLAY_GAME_META.title + ' live game';
+      frame.allow = 'fullscreen; autoplay; gamepad; pointer-lock; microphone';
+      frame.setAttribute('allowfullscreen', '');
+      heroWrap.appendChild(frame);
+      activeFrame = frame;
+      inlineBtn.hidden = true;
+      if (modalWrap) modalWrap.setAttribute('data-theater', '1');
+      if (window.__capslockTrack) window.__capslockTrack('browser_play', PLAY_GAME_META.slug, 'theater');
+    }
+    function closeTheater() {
+      if (activeFrame) {
+        activeFrame.remove();
+        activeFrame = null;
+      }
+      if (inlineBtn) inlineBtn.hidden = false;
+      if (modalWrap) modalWrap.setAttribute('data-theater', '0');
+    }
+    if (inlineBtn) inlineBtn.addEventListener('click', openTheater);
+    if (theaterExit) theaterExit.addEventListener('click', closeTheater);
+    if (theaterFs && heroWrap) {
+      theaterFs.addEventListener('click', () => {
+        if (heroWrap.requestFullscreen) heroWrap.requestFullscreen().catch(() => {});
+      });
+    }
+
+    // Squad Room Invite (?squad=<ROOM>)
+    const squadBanner = document.getElementById('squad-banner');
+    const squadBannerCode = document.getElementById('squad-banner-code');
+    const squadJoinApp = document.getElementById('squad-join-app');
+    const squadJoinWeb = document.getElementById('squad-join-web');
+    const squadBtn = document.getElementById('squad-invite-btn');
+    const squadLbl = document.getElementById('squad-invite-label');
+    const theaterSquadBtn = document.getElementById('theater-squad-btn');
+
+    function showSquadBanner(code) {
+      if (!squadBanner || !squadBannerCode) return;
+      const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+      if (!clean) return;
+      squadBannerCode.textContent = 'SQUAD ROOM #' + clean;
+      if (squadJoinApp) squadJoinApp.href = 'capslock://join/' + encodeURIComponent(PLAY_GAME_META.slug) + '/' + encodeURIComponent(clean);
+      if (squadJoinWeb) {
+        try {
+          const u = new URL(squadJoinWeb.href);
+          u.searchParams.set('room', clean);
+          squadJoinWeb.href = u.toString();
+        } catch {}
+      }
+      squadBanner.hidden = false;
+    }
+
+    const urlSquad = new URLSearchParams(window.location.search).get('squad');
+    if (urlSquad) showSquadBanner(urlSquad);
+
+    async function createAndCopySquad(labelEl) {
+      const existing = new URLSearchParams(window.location.search).get('squad');
+      const code = (existing || Math.random().toString(36).slice(2, 8)).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      const inviteUrl = window.location.origin + window.location.pathname + '?squad=' + encodeURIComponent(code);
+      window.history.replaceState({}, '', window.location.pathname + '?squad=' + encodeURIComponent(code));
+      showSquadBanner(code);
+      try {
+        await navigator.clipboard.writeText(inviteUrl);
+        if (labelEl) {
+          const prev = labelEl.textContent;
+          labelEl.textContent = 'Room link copied';
+          window.setTimeout(() => { labelEl.textContent = prev; }, 2000);
+        }
+      } catch {}
+    }
+    if (squadBtn) squadBtn.addEventListener('click', () => createAndCopySquad(squadLbl));
+    if (theaterSquadBtn) theaterSquadBtn.addEventListener('click', () => createAndCopySquad(theaterSquadBtn));
 
     const copyBtn = document.getElementById('copy-portal-btn');
     const copyLabel = document.getElementById('copy-portal-label');

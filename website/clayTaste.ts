@@ -442,7 +442,14 @@ function explainRecommendation(game: FeedGameItem, axes: string[], signals: RawC
 export async function analyzeClayTasteAndRecommend(
   env: EmbeddingsEnv & { REGISTRY_DB?: D1DatabaseLike },
   games: FeedGameItem[],
-  opts: { handle?: string; token?: string; refresh?: boolean; limit?: number }
+  opts: {
+    handle?: string;
+    token?: string;
+    refresh?: boolean;
+    limit?: number;
+    excludeSlugs?: string[];
+    likedSlugs?: string[];
+  }
 ): Promise<ClayTasteResponse | { ok: false; error: string }> {
   const signals = await fetchClaySignals({ handle: opts.handle, token: opts.token });
   if (!signals) {
@@ -513,16 +520,31 @@ export async function analyzeClayTasteAndRecommend(
       .filter((w) => w.length >= 3)
   );
 
+  const excludeSet = new Set((opts.excludeSlugs || []).map((s) => s.toLowerCase()));
+  const likedVecs: Float32Array[] = [];
+  for (const s of opts.likedSlugs || []) {
+    const v = vectors.get(s.toLowerCase());
+    if (v) likedVecs.push(v);
+  }
+
   const ranked: Array<{ game: FeedGameItem; score: number }> = [];
   for (const game of games) {
-    // Prefer discovering new games rather than recommending their own authored items
+    // Prefer discovering new games rather than recommending their own authored or dismissed items
     if (game.authorHandle.toLowerCase() === cacheKey) continue;
+    if (excludeSet.has(game.slug.toLowerCase())) continue;
 
     let score = 0;
     const gameVec = vectors.get(game.slug);
     if (tasteVec && gameVec) {
       const sim = dotUnit(tasteVec, gameVec);
       score = sim * 0.88;
+    }
+
+    // Feedback-driven boost from games saved/played on /games
+    if (gameVec && likedVecs.length > 0 && !opts.likedSlugs?.includes(game.slug)) {
+      let likeSum = 0;
+      for (const lv of likedVecs) likeSum += dotUnit(lv, gameVec);
+      score += Math.max(0, (likeSum / likedVecs.length) * 0.14);
     }
 
     // Light lexical & studio affinity tie-breaker

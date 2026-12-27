@@ -91,6 +91,7 @@ export interface FeedGameItem {
   dailySeedUrl: string;
   playPageUrl: string;
   portalUri: string;
+  pinUri: string;
   remixUrl: string;
   thumbnailUrl: string | null;
   previewVideoUrl?: string | null;
@@ -150,7 +151,14 @@ function buildDailySeedUrl(playUrl: string, sourceKind: string, slug: string, da
   }
 }
 
-function buildClayRemixUrl(playUrl: string, sourceKind: string, slug: string): string {
+function buildClayRemixUrl(
+  playUrl: string,
+  sourceKind: string,
+  slug: string,
+  title?: string,
+  tagline?: string,
+  tags?: string[]
+): string {
   try {
     const u = new URL(playUrl);
     if (sourceKind === 'clay' || u.hostname.includes('clay.now') || u.hostname.includes('clay.wrong.systems')) {
@@ -160,7 +168,11 @@ function buildClayRemixUrl(playUrl: string, sourceKind: string, slug: string): s
   } catch {
     // fall through
   }
-  return `https://clay.now/?import=${encodeURIComponent(playUrl)}`;
+  const cleanTitle = (title || slug).trim().slice(0, 60);
+  const cleanTagline = (tagline || '').trim().slice(0, 120);
+  const topTags = Array.isArray(tags) ? tags.filter((t) => t && t !== 'url' && t !== 'web').slice(0, 4).join(', ') : '';
+  const remixPrompt = `Build a playable WebGPU remix inspired by ${cleanTitle}${cleanTagline ? `: ${cleanTagline}` : ''}${topTags ? ` (${topTags})` : ''}`;
+  return `https://clay.now/?import=${encodeURIComponent(playUrl)}&remix_prompt=${encodeURIComponent(remixPrompt)}`;
 }
 
 function inferPlatformFromUrl(playUrl: string, sourceKind: string): string {
@@ -206,7 +218,11 @@ function rowToFeedItem(row: GameRow, origin: string, today: string): FeedGameIte
     dailySeedUrl: buildDailySeedUrl(row.play_url, row.source_kind, row.slug, today),
     playPageUrl: `${origin}/play/${encodeURIComponent(row.slug)}`,
     portalUri: `capslock://launch/${encodeURIComponent(row.slug)}`,
-    remixUrl: row.remix_url || buildClayRemixUrl(row.play_url, row.source_kind, row.slug),
+    pinUri: `capslock://pin/${encodeURIComponent(row.slug)}`,
+    remixUrl:
+      row.source_kind === 'clay'
+        ? row.remix_url || buildClayRemixUrl(row.play_url, row.source_kind, row.slug, row.title, row.tagline, tags)
+        : buildClayRemixUrl(row.play_url, row.source_kind, row.slug, row.title, row.tagline, tags),
     thumbnailUrl: row.thumbnail_url,
     hasDailySeed: row.has_daily_seed === 1,
     hasLiveControls: row.has_live_controls === 1,
@@ -318,6 +334,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
           dailySeedUrl: g.dailySeedUrl || buildDailySeedUrl(g.playUrl, 'clay', g.slug, today),
           playPageUrl: `${origin}/play/${encodeURIComponent(g.slug)}`,
           portalUri: `capslock://launch/${encodeURIComponent(g.slug)}`,
+          pinUri: `capslock://pin/${encodeURIComponent(g.slug)}`,
           remixUrl: g.remixUrl || `https://clay.now/?exp=${encodeURIComponent(g.slug)}`,
           thumbnailUrl: g.thumbnailUrl ?? `${clayOrigin}/api/v1/experiences/${encodeURIComponent(g.slug)}/thumbnail`,
           hasDailySeed: g.hasDailySeed !== false,
@@ -349,6 +366,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         dailySeedUrl: buildDailySeedUrl('https://clay.now/slipstream', 'clay', 'slipstream', today),
         playPageUrl: `${origin}/play/slipstream`,
         portalUri: 'capslock://launch/slipstream',
+        pinUri: 'capslock://pin/slipstream',
         remixUrl: 'https://clay.now/slipstream',
         thumbnailUrl: null,
         hasDailySeed: true,
@@ -370,6 +388,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         dailySeedUrl: buildDailySeedUrl('https://clay.now/isles', 'clay', 'pocket-isles', today),
         playPageUrl: `${origin}/play/pocket-isles`,
         portalUri: 'capslock://launch/pocket-isles',
+        pinUri: 'capslock://pin/pocket-isles',
         remixUrl: 'https://clay.now/isles',
         thumbnailUrl: 'https://clay.now/isles/preview.webp',
         hasDailySeed: true,
@@ -391,6 +410,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         dailySeedUrl: buildDailySeedUrl('https://clay.now/fluid', 'clay', 'fluid', today),
         playPageUrl: `${origin}/play/fluid`,
         portalUri: 'capslock://launch/fluid',
+        pinUri: 'capslock://pin/fluid',
         remixUrl: 'https://clay.now/fluid',
         thumbnailUrl: 'https://clay.now/fluid/preview.webp',
         hasDailySeed: true,
@@ -412,6 +432,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
         dailySeedUrl: buildDailySeedUrl('https://clay.now/swarm', 'clay', 'swarm', today),
         playPageUrl: `${origin}/play/swarm`,
         portalUri: 'capslock://launch/swarm',
+        pinUri: 'capslock://pin/swarm',
         remixUrl: 'https://clay.now/swarm',
         thumbnailUrl: null,
         hasDailySeed: true,
@@ -466,6 +487,7 @@ async function fetchClayLiveGames(origin: string, today: string): Promise<FeedGa
           dailySeedUrl: buildDailySeedUrl(playUrl, 'clay', e.slug, today),
           playPageUrl: `${origin}/play/${encodeURIComponent(e.slug)}`,
           portalUri: `capslock://launch/${encodeURIComponent(e.slug)}`,
+          pinUri: `capslock://pin/${encodeURIComponent(e.slug)}`,
           remixUrl: `https://clay.now/?exp=${encodeURIComponent(e.slug)}`,
           thumbnailUrl,
           previewVideoUrl,
@@ -651,6 +673,11 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         `  <url><loc>${url.origin}/play/${encodeURIComponent(g.slug)}</loc><lastmod>${mod}</lastmod><changefreq>weekly</changefreq><priority>0.75</priority></url>`
       );
     }
+    for (const g of feed.games.slice(0, 40)) {
+      urls.push(
+        `  <url><loc>${url.origin}/games/like/${encodeURIComponent(g.slug)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.70</priority></url>`
+      );
+    }
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
     return new Response(request.method === 'HEAD' ? null : xml, {
       status: 200,
@@ -746,12 +773,22 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         400
       );
     }
+    const excludeRaw = (url.searchParams.get('exclude') || '').trim();
+    const likedRaw = (url.searchParams.get('liked') || '').trim();
+    const excludeSlugs = excludeRaw
+      ? excludeRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 32)
+      : [];
+    const likedSlugs = likedRaw
+      ? likedRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 32)
+      : [];
     const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
     const result = await analyzeClayTasteAndRecommend(env, feed.games, {
       handle,
       token,
       refresh,
       limit: 6,
+      excludeSlugs,
+      likedSlugs,
     });
     return jsonResponse(result, result.ok ? 200 : 404);
   }
@@ -780,24 +817,95 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     );
   }
 
-  // 2b. Live Playable Games Directory (/games, /games/:category, and /play)
+  // 2b. Live Playable Games Directory (/games, /games/like/:slug, /games/:category, and /play)
   if (
     (path === '/games' || path === '/games/' || path === '/play' || path === '/play/') &&
     request.method === 'GET'
   ) {
     const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
     const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
+
+    // Deterministic Daily Challenge rotation across flagship daily-seed titles
+    const dailyPool = [
+      'swingverse',
+      'low-sun',
+      'polytrack',
+      'skytop',
+      'slow-roads',
+      'earth-modded',
+      'tetrio',
+      'pocket-isles',
+      'slipstream',
+    ];
+    const dayIndex = Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000);
+    const preferredSlug = dailyPool[((dayIndex % dailyPool.length) + dailyPool.length) % dailyPool.length];
+    const dailyGame =
+      feed.games.find((g) => g.slug === preferredSlug) ||
+      feed.games.find((g) => g.slug === 'swingverse') ||
+      feed.games[0] ||
+      null;
+
+    let dailyGhosts: GhostRow[] = [];
+    if (dailyGame && env.REGISTRY_DB) {
+      try {
+        const gRows = await env.REGISTRY_DB.prepare(
+          `SELECT * FROM ghost_runs WHERE slug = ? AND seed = ? ORDER BY score DESC, elapsed_ms ASC LIMIT 3`
+        )
+          .bind(dailyGame.slug, today)
+          .all<GhostRow>();
+        dailyGhosts = gRows.results;
+      } catch {
+        dailyGhosts = [];
+      }
+    }
+
     return new Response(
       renderGamesDirectoryHtml(feed.games, today, {
         origin: url.origin,
         initialQuery,
         allCount: feed.games.length,
+        dailyChallenge: dailyGame ? { game: dailyGame, ghosts: dailyGhosts } : null,
       }),
       {
         status: 200,
         headers: {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'public, max-age=30',
+        },
+      }
+    );
+  }
+
+  // 2c. Auto-generated Semantic "Games Like X" Pages (/games/like/:slug)
+  if (path.startsWith('/games/like/') && request.method === 'GET') {
+    const rawSlug = decodeURIComponent(path.slice('/games/like/'.length).replace(/\/+$/, ''));
+    const targetSlug = slugify(rawSlug);
+    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
+    const anchor = feed.games.find((g) => g.slug === targetSlug);
+    if (!anchor) {
+      return Response.redirect(`${url.origin}/games`, 302);
+    }
+    const related = await findRelatedGames(env, anchor, feed.games, 18);
+    const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
+    return new Response(
+      renderGamesDirectoryHtml(
+        related.map((r) => r.game),
+        today,
+        {
+          origin: url.origin,
+          initialQuery,
+          allCount: feed.games.length,
+          similarTo: {
+            anchor,
+            reasons: Object.fromEntries(related.map((r) => [r.game.slug, r.reason])),
+          },
+        }
+      ),
+      {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'public, max-age=60',
         },
       }
     );
@@ -1285,7 +1393,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     let game: FeedGameItem | null = null;
     let ghosts: GhostRow[] = [];
 
-    const feed = await fetchMergedFeed(env, url.origin, today, 160, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
 
     if (env.REGISTRY_DB) {
       const row = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ?')
