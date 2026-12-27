@@ -35,9 +35,11 @@ interface ExecutionContextLike {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+// The Mac app ships on its own schedule; Windows and Linux share RELEASE_VERSION.
+const MACOS_VERSION = '0.3.0';
 const RELEASE_VERSION = '0.2.0';
-const MACOS_ZIP_NAME = `Capslock-${RELEASE_VERSION}-arm64.zip`;
-const MACOS_DMG_NAME = `Capslock-${RELEASE_VERSION}-arm64.dmg`;
+const MACOS_ZIP_NAME = `Capslock-${MACOS_VERSION}-arm64.zip`;
+const MACOS_DMG_NAME = `Capslock-${MACOS_VERSION}-arm64.dmg`;
 const LINUX_TAR_NAME = `Capslock-${RELEASE_VERSION}-linux-omarchy-x86_64.tar.gz`;
 const WINDOWS_ZIP_NAME = `Capslock-${RELEASE_VERSION}-windows-x86_64.zip`;
 
@@ -90,6 +92,7 @@ if [ "$OS" = "Darwin" ]; then
     echo "CAPSLOCK macOS app requires Apple Silicon (arm64). Detected: $ARCH."
     exit 1
   fi
+  VERSION="${MACOS_VERSION}"
   ZIP_NAME="${MACOS_ZIP_NAME}"
   echo "Downloading CAPSLOCK v$VERSION for macOS (Apple Silicon)..."
   curl -fSL --progress-bar "$ORIGIN/downloads/$ZIP_NAME" -o "$TMP_DIR/$ZIP_NAME"
@@ -309,6 +312,7 @@ export default {
         service: 'capslock-web',
         protocol: 'capslock/0.1',
         release: RELEASE_VERSION,
+        macosRelease: MACOS_VERSION,
         registry: {
           feed: '/api/v1/feed',
           publishUrl: '/api/v1/publish/url',
