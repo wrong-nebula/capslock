@@ -114,6 +114,22 @@ struct GameMediaGalleryService: Sendable {
             .map { $0 }
     }
 
+    /// A free file name for a new clip in the game's folder.
+    func newClipURL(for gameID: String, suffix: String = "clip", date: Date = Date()) -> URL {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let base = "capslock-\(formatter.string(from: date))-\(suffix)"
+        let folder = folderForGame(gameID)
+        var url = folder.appendingPathComponent("\(base).mp4")
+        var copy = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent("\(base)-\(copy).mp4")
+            copy += 1
+        }
+        return url
+    }
+
     /// Captures a silent screenshot directly into `~/Pictures/SHIFT Captures/<game-slug>/`.
     func captureScreenshot(for gameID: String) -> String? {
         let dir = folderForGame(gameID)

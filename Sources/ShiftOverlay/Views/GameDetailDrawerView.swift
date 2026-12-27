@@ -18,6 +18,7 @@ struct GameDetailDrawerView: View {
     let onClose: () -> Void
 
     @State private var selectedTab: DrawerTab = .overview
+    @State private var editingClip: CapturedMediaItem?
     @State private var coverURLDraft = ""
     @State private var launchArgsDraft = ""
     @State private var dragOffsetX: CGFloat = 0
@@ -27,6 +28,9 @@ struct GameDetailDrawerView: View {
     private var palette: ShiftPalette { store.palette }
     private var gameStats: GameLibraryStats { store.stats(for: target.id) }
     private var isRunning: Bool { store.isGameRunning(target.id) }
+
+    /// Shorter while trimming, so the clip and its Save button fit without scrolling.
+    private var headerHeight: CGFloat { editingClip != nil && selectedTab == .media ? 112 : 186 }
 
     private let collections = ["Playing Now", "Co-op", "Backlog", "Completed"]
 
@@ -45,7 +49,8 @@ struct GameDetailDrawerView: View {
                     customCoverURL: gameStats.customCoverURL,
                     appIconPath: target.localFilePath
                 )
-                .frame(height: 186)
+                .frame(height: headerHeight)
+                .clipped()
 
                 // Smooth dissolve into the drawer background at the bottom edge
                 LinearGradient(
@@ -141,6 +146,7 @@ struct GameDetailDrawerView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
             }
+            .frame(height: headerHeight)
 
             // 2. Fluid matchedGeometryEffect Segmented Switcher (Overview · Pre-Flight · Media)
             HStack(spacing: 3) {
@@ -588,8 +594,43 @@ struct GameDetailDrawerView: View {
 
     // MARK: - Tab 3: Screenshots & Clips Wall
 
+    @ViewBuilder
     private var mediaTabContent: some View {
+        if let editingClip {
+            ClipEditorView(store: store, item: editingClip, gameID: target.id) { self.editingClip = nil }
+                .id(editingClip.id)
+        } else {
+            mediaGalleryContent
+        }
+    }
+
+    private var clipsRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            toggleRow(title: "Record clips", subtitle: store.clipStatusText, isOn: clipsBinding)
+            if store.clipState == .needsPermission {
+                Button("Open Screen Recording settings", action: store.openScreenRecordingSettings)
+                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+            } else if case .recording = store.clipState {
+                Button(store.isSavingClip ? "Saving…" : "Save last 30 seconds", action: store.saveClip)
+                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                    .disabled(store.isSavingClip)
+            }
+        }
+        .padding(11)
+        .background(palette.cardFill, in: .rect(cornerRadius: 11))
+        .overlay {
+            RoundedRectangle(cornerRadius: 11).strokeBorder(palette.cardBorder, lineWidth: 1)
+        }
+    }
+
+    private var clipsBinding: Binding<Bool> {
+        Binding(get: { store.clipsEnabled }, set: { store.setClipsEnabled($0) })
+    }
+
+    private var mediaGalleryContent: some View {
         VStack(alignment: .leading, spacing: 10) {
+            clipsRow
+
             HStack {
                 sectionHeader("SESSION CAPTURES (\(store.selectedGameCaptures.count))")
                 Spacer()
@@ -612,7 +653,7 @@ struct GameDetailDrawerView: View {
                     Text("No Captures Yet")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(palette.primaryText)
-                    Text("Hit Capture or take a macOS screenshot / OBS replay while playing to build this game's gallery.")
+                    Text("Take a screenshot with Capture, or record clips while you play.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(palette.secondaryText)
                         .multilineTextAlignment(.center)
@@ -637,6 +678,7 @@ struct GameDetailDrawerView: View {
     // MARK: - Helpers
 
     private func syncDrafts() {
+        editingClip = nil
         let st = store.stats(for: target.id)
         coverURLDraft = st.customCoverURL ?? ""
         launchArgsDraft = st.launchArgs
@@ -727,7 +769,11 @@ struct GameDetailDrawerView: View {
 
     private func captureThumbnailCard(_ item: CapturedMediaItem) -> some View {
         Button {
-            store.revealInFinder(path: item.filePath)
+            if item.isVideo {
+                editingClip = item
+            } else {
+                store.revealInFinder(path: item.filePath)
+            }
         } label: {
             ZStack(alignment: .bottomLeading) {
                 if !item.isVideo, let img = WorldImageLoader.shared.localImage(atPath: item.filePath) {
@@ -736,10 +782,14 @@ struct GameDetailDrawerView: View {
                         .aspectRatio(contentMode: .fill)
                         .frame(height: 92)
                         .clipped()
+                } else if item.isVideo {
+                    VideoThumbnailView(path: item.filePath, palette: palette)
+                        .frame(height: 92)
+                        .clipped()
                 } else {
                     ZStack {
                         palette.cardFill
-                        Image(systemName: item.isVideo ? "film.fill" : "photo.fill")
+                        Image(systemName: "photo.fill")
                             .font(.system(size: 20))
                             .foregroundStyle(palette.terminalGreen)
                     }
@@ -767,7 +817,7 @@ struct GameDetailDrawerView: View {
             }
         }
         .buttonStyle(.plain)
-        .help("\(item.fileName) — click to Reveal in Finder")
+        .help(item.isVideo ? "\(item.fileName): click to trim" : "\(item.fileName): click to show in Finder")
     }
 
     private func statTile(_ title: String, value: String, accent: Bool) -> some View {

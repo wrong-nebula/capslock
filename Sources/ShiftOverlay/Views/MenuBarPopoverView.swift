@@ -340,10 +340,14 @@ struct MenuBarPopoverView: View {
                 }
 
                 Button("Clip") {
-                    store.triggerOBSReplaySave()
+                    if store.clipsEnabled {
+                        store.saveClip()
+                    } else {
+                        store.triggerOBSReplaySave()
+                    }
                 }
                 .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                .help("Save OBS Replay Buffer (:4455)")
+                .help(store.clipsEnabled ? store.clipStatusText : "Save OBS Replay Buffer (:4455)")
             }
 
             // 4. Compact Working Agents (only shown when agents are actively working)

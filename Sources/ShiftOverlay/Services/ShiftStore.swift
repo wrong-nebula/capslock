@@ -154,6 +154,12 @@ final class ShiftStore {
     var hideDemoData: Bool = false
     var installedAgentCLIs: [LocalAgentRunnerService.DetectedCLI] = []
 
+    // Clips (last 30 seconds of the running game)
+    var clipsEnabled: Bool = false
+    var clipState: ClipRecorderState = .off
+    var activeClipShortcut: HotKeyShortcut? = nil
+    var isSavingClip: Bool = false
+
     var statusBanner: String?
 
     private let surfaceDetector = ActiveSurfaceDetector()
@@ -182,6 +188,7 @@ final class ShiftStore {
     let browserLauncher = WebBrowserLauncherService()
     let playtimeTracker = PlaytimeTrackerService()
     let mediaGallery = GameMediaGalleryService()
+    let clipRecorder = ClipRecorderService()
     let socialKeychain = SocialKeychainService()
     let githubSocialService = GitHubSocialService()
     let steamSocialService = SteamSocialService()
@@ -215,6 +222,7 @@ final class ShiftStore {
     var onAppearanceChanged: (() -> Void)?
     var onUpdateHotKey: ((HotKeyShortcut) -> Bool)?
     var onSkydiveHintsChanged: (() -> Void)?
+    var onClipsEnabledChanged: ((Bool) -> HotKeyShortcut?)?
 
     private static let shortcutDefaultsKey = "dev.shift.overlay.hotkey"
     private static let themeDefaultsKey = "dev.shift.overlay.theme"

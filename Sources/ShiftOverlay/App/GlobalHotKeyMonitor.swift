@@ -5,9 +5,11 @@ import Foundation
 final class GlobalHotKeyMonitor {
     private var overlayHotKeyRef: EventHotKeyRef?
     private var voiceHotKeyRef: EventHotKeyRef?
+    private var clipHotKeyRef: EventHotKeyRef?
     private var eventHandlerRef: EventHandlerRef?
     private var overlayHandler: (@MainActor () -> Void)?
     private var voiceHandler: (@MainActor () -> Void)?
+    private var clipHandler: (@MainActor () -> Void)?
 
     private(set) var registeredShortcut: HotKeyShortcut?
     private(set) var registeredVoiceShortcut: HotKeyShortcut?
@@ -123,7 +125,45 @@ final class GlobalHotKeyMonitor {
         return nil
     }
 
+    /// Registers the global Save Clip shortcut (tries ⌃⌥C, then ⌥⇧C, then ⌃⇧C).
+    @discardableResult
+    func registerSaveClip(onTrigger: @escaping @MainActor () -> Void) -> HotKeyShortcut? {
+        unregisterSaveClip()
+        ensureEventHandlerInstalled()
+        clipHandler = onTrigger
+        GlobalHotKeyMonitor.activeInstance = self
+
+        let clipID = EventHotKeyID(signature: OSType(0x53484654), id: 3) // "SHFT" #3 = Save Clip
+        for modifiers in [controlKey | optionKey, optionKey | shiftKey, controlKey | shiftKey] {
+            let candidate = HotKeyShortcut(keyCode: UInt32(kVK_ANSI_C), carbonModifiers: UInt32(modifiers))
+            guard candidate != registeredShortcut else { continue }
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(
+                candidate.keyCode,
+                candidate.carbonModifiers,
+                clipID,
+                GetApplicationEventTarget(),
+                OptionBits(kEventHotKeyExclusive),
+                &ref
+            )
+            if status == noErr, let ref {
+                clipHotKeyRef = ref
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    func unregisterSaveClip() {
+        if let clipHotKeyRef {
+            UnregisterEventHotKey(clipHotKeyRef)
+            self.clipHotKeyRef = nil
+        }
+        clipHandler = nil
+    }
+
     func unregister() {
+        unregisterSaveClip()
         if let overlayHotKeyRef {
             UnregisterEventHotKey(overlayHotKeyRef)
             self.overlayHotKeyRef = nil
@@ -161,10 +201,10 @@ final class GlobalHotKeyMonitor {
             )
             let id = hotKeyID.id
             Task { @MainActor in
-                if id == 2 {
-                    GlobalHotKeyMonitor.activeInstance?.voiceHandler?()
-                } else {
-                    GlobalHotKeyMonitor.activeInstance?.overlayHandler?()
+                switch id {
+                case 2: GlobalHotKeyMonitor.activeInstance?.voiceHandler?()
+                case 3: GlobalHotKeyMonitor.activeInstance?.clipHandler?()
+                default: GlobalHotKeyMonitor.activeInstance?.overlayHandler?()
                 }
             }
             return noErr

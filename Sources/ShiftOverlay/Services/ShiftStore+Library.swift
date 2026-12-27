@@ -207,6 +207,7 @@ extension ShiftStore {
         libraryStatsService.save(libraryStats)
 
         playtimeTracker.startSession(gameID: gameID, title: title, filePath: filePath, isWeb: isWeb)
+        followGameForClips(gameID: gameID, title: title, filePath: filePath, isWeb: isWeb)
         rebuildContinuePlayingTargets()
         broadcastDiscordPresence(title: title, surfaceLabel: effectiveSurface.displayName)
         broadcastPartyPresence(activity: "Playing \(title)")

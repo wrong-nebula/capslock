@@ -21,7 +21,23 @@ struct SettingsPopoverView: View {
                 Button("Done", action: onClose)
                     .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
             }
+            .padding(.horizontal, 16)
 
+            // The list is taller than a laptop screen, so it scrolls under the header
+            ScrollView {
+                settingsList
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
+            }
+        }
+        .padding(.top, 16)
+        .frame(width: 340, height: 640)
+        .background(palette.panelBackground)
+        .preferredColorScheme(store.appearance.colorScheme)
+    }
+
+    private var settingsList: some View {
+        VStack(alignment: .leading, spacing: 14) {
             // 1. Themes Grid
             VStack(alignment: .leading, spacing: 6) {
                 Text("THEME")
@@ -343,6 +359,35 @@ struct SettingsPopoverView: View {
 
             Rectangle().fill(palette.divider).frame(height: 1)
 
+            // Clips
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(isOn: clipsBinding) {
+                    Text("Record clips")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(palette.primaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(palette.terminalGreen)
+                Text("Keeps the last 30 seconds of your game's window and sound in memory. Saved only when you press the shortcut. No microphone, no upload. In browser games, sound from your other tabs is recorded too.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.mutedText)
+                    .fixedSize(horizontal: false, vertical: true)
+                if store.clipsEnabled {
+                    Text(store.clipStatusText)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if store.clipState == .needsPermission {
+                    Button("Open Screen Recording settings", action: store.openScreenRecordingSettings)
+                        .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                }
+            }
+
+            Rectangle().fill(palette.divider).frame(height: 1)
+
             // 6. Anonymous play counts
             VStack(alignment: .leading, spacing: 4) {
                 Toggle(isOn: shareUsageStatsBinding) {
@@ -377,10 +422,6 @@ struct SettingsPopoverView: View {
                     .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
             }
         }
-        .padding(16)
-        .frame(width: 340)
-        .background(palette.panelBackground)
-        .preferredColorScheme(store.appearance.colorScheme)
     }
 
     private var autoHUDBinding: Binding<Bool> {
@@ -413,6 +454,10 @@ struct SettingsPopoverView: View {
             get: { store.launchAtLoginEnabled },
             set: { store.setLaunchAtLogin($0) }
         )
+    }
+
+    private var clipsBinding: Binding<Bool> {
+        Binding(get: { store.clipsEnabled }, set: { store.setClipsEnabled($0) })
     }
 
     private var shareUsageStatsBinding: Binding<Bool> {

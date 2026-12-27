@@ -62,6 +62,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.store.toggleVoiceListening()
         }
 
+        // The Save Clip shortcut only exists while clips are switched on
+        store.onClipsEnabledChanged = { [weak self] enabled in
+            guard let self else { return nil }
+            guard enabled else {
+                self.hotKeyMonitor.unregisterSaveClip()
+                return nil
+            }
+            return self.hotKeyMonitor.registerSaveClip { [weak self] in self?.store.saveClip() }
+        }
+        store.restoreClipSetting()
+
         overlay.show()
         hud.syncVisibility()
     }
@@ -82,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         hotKeyMonitor.unregister()
+        store.clipRecorder.disable()
         store.capsLockTrigger.stop()
         store.stopBackgroundServices()
         store.partyVoiceService.teardown()
