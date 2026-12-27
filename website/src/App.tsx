@@ -15,7 +15,7 @@ import { ThemeHUDConfigurator } from './components/ThemeHUDConfigurator';
 import { TechnicalBento } from './components/TechnicalBento';
 import { DownloadSection } from './components/DownloadSection';
 import { EarlyAccessModal, type EarlyAccessPass } from './components/EarlyAccessModal';
-import { EarlyAccessButton } from './components/EarlyAccessButton';
+import { DownloadButton } from './components/DownloadButton';
 
 const PASS_STORAGE_KEY = 'capslock.earlyAccessPass.v1';
 const FALLBACK_GAMES_COUNT = 209;
@@ -120,8 +120,6 @@ export function App() {
     <>
       <Navbar
         onSelectMode={setModeId}
-        onOpenEarlyAccess={() => setEarlyAccessOpen(true)}
-        earlyAccessPass={earlyAccessPass}
         gamesCount={gamesCount}
       />
 
@@ -256,10 +254,7 @@ export function App() {
                 <p className="section-lead">
                   0.16 ms p50 bitmask search, pre-mapped native Swift panel, six HUD themes, and 65% ghost opacity that stays out of your way.
                 </p>
-                <EarlyAccessButton
-                  onClick={() => setEarlyAccessOpen(true)}
-                  earlyAccessPass={earlyAccessPass}
-                />
+                <DownloadButton />
               </div>
             </div>
 
@@ -274,7 +269,7 @@ export function App() {
           attribution="CAPSLOCK · Native Swift & Rust · 0.16 ms p50 search."
         />
 
-        {/* 10. Share-to-X Early Access CTA + Footer */}
+        {/* 10. Open downloads, optional squad pass + Footer */}
         <DownloadSection
           onNotify={notify}
           earlyAccessPass={earlyAccessPass}

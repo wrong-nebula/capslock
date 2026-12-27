@@ -6,7 +6,6 @@ import {
   Download,
   KeyRound,
   LockOpen,
-  Mail,
   Share2,
   ShieldAlert,
   Sparkles,
@@ -37,7 +36,7 @@ const POST_VIBES = [
   {
     id: 'punchy',
     label: 'Punchy',
-    text: 'Unlocking CAPSLOCK early access: one key to launch web & Steam games, hop into private squad voice, and race friends ghosts without alt-tabbing. https://capslock.run',
+    text: 'Trying CAPSLOCK: one key to launch web & Steam games, hop into private squad voice, and race friends ghosts without alt-tabbing. https://capslock.run',
   },
   {
     id: 'squad',
@@ -47,7 +46,7 @@ const POST_VIBES = [
   {
     id: 'builder',
     label: 'Builder flex',
-    text: 'Trying CAPSLOCK (0.16ms native Swift overlay + 1-line live sliders for web games + squad playtests). Grab early access at https://capslock.run',
+    text: 'Trying CAPSLOCK (0.16ms native Swift overlay + 1-line live sliders for web games + squad playtests). Free download at https://capslock.run',
   },
 ] as const;
 
@@ -59,15 +58,13 @@ export function EarlyAccessModal({
   onUnlocked,
   onNotify,
 }: EarlyAccessModalProps) {
-  const [mode, setMode] = useState<'share' | 'invite' | 'waitlist'>(initialInviteCode ? 'invite' : 'share');
+  const [mode, setMode] = useState<'share' | 'invite'>(initialInviteCode ? 'invite' : 'share');
   const [vibeId, setVibeId] = useState<(typeof POST_VIBES)[number]['id']>('punchy');
   const [tweetText, setTweetText] = useState<string>(POST_VIBES[0].text);
   const [postUrl, setPostUrl] = useState('');
   const [inviteCode, setInviteCode] = useState(initialInviteCode ?? '');
-  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [waitlistDone, setWaitlistDone] = useState(false);
   const [step1Opened, setStep1Opened] = useState(false);
   const [selectedInstall, setSelectedInstall] = useState(INSTALL_TARGETS[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -275,32 +272,6 @@ export function EarlyAccessModal({
     }
   };
 
-  const handleWaitlist = async (e: FormEvent) => {
-    e.preventDefault();
-    playClayUi('press');
-    setError('');
-    setLoading(true);
-    try {
-      const res = await fetch('/api/waitlist', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = (await res.json()) as { ok: boolean; error?: string };
-      if (!res.ok || !data.ok) {
-        setError(data.error ?? 'Enter a valid email.');
-        return;
-      }
-      playClayUi('crystal');
-      setWaitlistDone(true);
-      onNotify('Added to CAPSLOCK waitlist');
-    } catch {
-      setError('Could not join waitlist right now.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const copyValue = async (key: string, value: string, label: string) => {
     playClayUi('select');
     try {
@@ -429,7 +400,7 @@ export function EarlyAccessModal({
               <LockOpen size={19} color="#16a34a" strokeWidth={2.3} />
               <div>
                 <h2 id="ea-modal-title">You are in ({pass.passNumber})</h2>
-                <p>Download ready below, plus 3 invite links so your squad skips straight in.</p>
+                <p>Your 3 squad invite links are below, along with the download if you still need it.</p>
               </div>
             </div>
 
@@ -536,10 +507,11 @@ export function EarlyAccessModal({
         ) : (
           <>
             <h2 id="ea-modal-title" className="ea-title">
-              Share on X to unlock your pass.
+              Get a pass and 3 squad invites.
             </h2>
+            <p className="ea-optional">Optional bonus. The CAPSLOCK download is free for everyone.</p>
 
-            <div className="ea-mode-tabs" role="tablist" aria-label="Unlock method">
+            <div className="ea-mode-tabs" role="tablist" aria-label="How to get your pass">
               <button
                 type="button"
                 role="tab"
@@ -571,22 +543,6 @@ export function EarlyAccessModal({
               >
                 <KeyRound size={13} />
                 Squad Invite
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'waitlist'}
-                className="segmented-btn"
-                data-active={mode === 'waitlist'}
-                onMouseEnter={() => playClayUi('hover')}
-                onClick={() => {
-                  setMode('waitlist');
-                  setError('');
-                  playClayUi('select');
-                }}
-              >
-                <Mail size={13} />
-                Waitlist
               </button>
             </div>
 
@@ -636,7 +592,7 @@ export function EarlyAccessModal({
                     2
                   </span>
                   <label className="ea-label" htmlFor="ea-post-url">
-                    Paste your X post link to unlock instantly
+                    Paste your X post link to get your pass
                   </label>
                 </div>
 
@@ -653,7 +609,7 @@ export function EarlyAccessModal({
                     required
                   />
                   <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
-                    {loading ? 'Checking...' : 'Unlock'}
+                    {loading ? 'Checking...' : 'Get pass'}
                   </button>
                 </div>
               </form>
@@ -675,40 +631,9 @@ export function EarlyAccessModal({
                     required
                   />
                   <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
-                    {loading ? 'Checking...' : 'Unlock'}
+                    {loading ? 'Checking...' : 'Get pass'}
                   </button>
                 </div>
-              </form>
-            )}
-
-            {mode === 'waitlist' && (
-              <form className="ea-form" onSubmit={handleWaitlist}>
-                {waitlistDone ? (
-                  <div className="ea-waitlist-ok">
-                    <Check size={16} color="#16a34a" />
-                    <span>You are on the list. We will email your invite pass in the next wave.</span>
-                  </div>
-                ) : (
-                  <>
-                    <label className="ea-label" htmlFor="ea-email">
-                      No X account? Drop your email for the next wave.
-                    </label>
-                    <div className="ea-input-row">
-                      <input
-                        id="ea-email"
-                        type="email"
-                        className="ea-input"
-                        placeholder="you@studio.gg"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                      />
-                      <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
-                        {loading ? 'Saving...' : 'Join'}
-                      </button>
-                    </div>
-                  </>
-                )}
               </form>
             )}
 

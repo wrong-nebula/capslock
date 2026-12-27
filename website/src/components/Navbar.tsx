@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import type { EarlyAccessPass } from './EarlyAccessModal';
-import { EarlyAccessButton } from './EarlyAccessButton';
+import { DownloadButton } from './DownloadButton';
 
 interface NavbarProps {
   onSelectMode: (id: 'play' | 'squad' | 'ship') => void;
-  onOpenEarlyAccess: () => void;
-  earlyAccessPass: EarlyAccessPass | null;
   gamesCount: number;
 }
 
-export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass, gamesCount }: NavbarProps) {
+export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -107,7 +104,7 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass, games
           </nav>
 
           <div className="nav-actions">
-            <EarlyAccessButton onClick={onOpenEarlyAccess} earlyAccessPass={earlyAccessPass} />
+            <DownloadButton />
             <button
               type="button"
               className="mobile-menu-btn"
@@ -165,14 +162,7 @@ export function Navbar({ onSelectMode, onOpenEarlyAccess, earlyAccessPass, games
             capslock/0.1 Protocol
           </a>
           <div style={{ marginTop: 12 }}>
-            <EarlyAccessButton
-              onClick={() => {
-                setDrawerOpen(false);
-                onOpenEarlyAccess();
-              }}
-              earlyAccessPass={earlyAccessPass}
-              fullWidth
-            />
+            <DownloadButton onClick={() => setDrawerOpen(false)} fullWidth />
           </div>
         </div>
       </div>

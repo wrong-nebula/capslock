@@ -522,7 +522,7 @@ export default {
         }
         const check = await verifyInviteCode(secret, raw);
         if (!check.valid) {
-          return json({ ok: false, error: 'Invalid invite code. Check the link from your friend or share on X to unlock.' }, 400);
+          return json({ ok: false, error: 'Invalid invite code. Check the link from your friend, or share on X to get a pass.' }, 400);
         }
         const hashHex = await hmacHex(secret, raw);
         const memberNum = 210 + (parseInt(hashHex.slice(0, 4), 16) % 780);

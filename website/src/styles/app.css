@@ -1732,6 +1732,8 @@ img {
   font-size: clamp(2rem, 4.5vw, 3.35rem);
   font-weight: 700;
   letter-spacing: -0.035em;
+  line-height: 1.1;
+  text-wrap: balance;
   color: var(--ink);
 }
 
@@ -2043,29 +2045,67 @@ img {
 
 
 /* ── Early Access Share-to-X Gate & Modal (Emil Kowalski motion spec) ────── */
-.ea-gate-card {
-  max-width: 620px;
-  margin: 18px auto 0;
-  padding: 26px 28px;
-  border-radius: 22px;
-  background: var(--surface-card);
-  border: 1px solid rgba(15, 17, 21, 0.08);
-  box-shadow: 0 18px 42px rgba(15, 17, 21, 0.06);
-  text-align: center;
+.ea-gatekeeper-note.install-gatekeeper-note {
+  max-width: 660px;
+  margin: 16px auto 0;
 }
 
-.ea-gate-lead {
-  margin: 0 0 18px;
-  color: var(--ink-secondary);
-  font-size: 0.98rem;
-  line-height: 1.55;
-}
-
-.ea-gate-actions {
+.install-bonus {
+  max-width: 660px;
+  margin: 32px auto 0;
+  padding: 16px 18px 16px 22px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border-radius: 20px;
+  border: 1px solid rgba(22, 22, 22, 0.1);
+  text-align: left;
+}
+
+.install-bonus p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  text-wrap: pretty;
+}
+
+.install-bonus strong {
+  color: var(--ink);
+}
+
+.install-bonus button {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 600px) {
+  .bottom-cta {
+    scroll-margin-top: 32px;
+  }
+
+  .install-tabs {
+    border-radius: 22px;
+  }
+
+  .install-download-btn {
+    width: 100%;
+    padding: 0 14px;
+    font-size: 0.86rem;
+    white-space: nowrap;
+  }
+
+  .install-bonus {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 18px;
+  }
+}
+
+.ea-optional {
+  margin: 6px 0 14px;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
 }
 
 .ea-backdrop {
@@ -2445,18 +2485,6 @@ img {
   font-weight: 500;
 }
 
-.ea-waitlist-ok {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(22, 163, 74, 0.08);
-  border: 1px solid rgba(22, 163, 74, 0.24);
-  font-size: 0.88rem;
-  color: #14532d;
-}
-
 .ea-unlocked-head {
   display: flex;
   align-items: flex-start;
@@ -2618,6 +2646,7 @@ img {
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   background: #14161a;
+  text-decoration: none;
   overflow: hidden;
   cursor: pointer;
   user-select: none;
@@ -2697,7 +2726,7 @@ img {
   }
 
   .btn-early-access:hover .btn-ea-arrow {
-    transform: translateX(3px);
+    transform: translateY(2px);
   }
 
   .btn-early-access:hover .btn-ea-dot {
