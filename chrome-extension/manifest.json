@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "CAPSLOCK Live Bridge",
   "version": "1.0.0",
-  "description": "Auto-connects playable web worlds (Meshy Land, Clay, Spawn, OpenGame, Astrocade, Remix) to CAPSLOCK on 127.0.0.1:4820 for Live-Ops sliders, Ghost HUD & real playtime tracking while keeping 100% of your Chrome logins.",
+  "description": "Auto-connects playable web worlds (Meshy Land, Clay, Spawn, OpenGame, Astrocade, Remix) to CAPSLOCK on 127.0.0.1:1337 for Live-Ops sliders, Ghost HUD & real playtime tracking while keeping 100% of your Chrome logins.",
   "content_scripts": [
     {
       "matches": [

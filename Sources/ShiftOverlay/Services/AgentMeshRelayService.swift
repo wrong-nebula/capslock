@@ -54,9 +54,9 @@ struct AgentMeshRelayService: Sendable {
         return true
     }
 
-    /// Optional local relay webhook dispatch if a local A2A bridge is listening on 127.0.0.1:4820
-    func postToLocalBridgeIfRunning(_ envelope: A2AEnvelope) async {
-        guard let url = URL(string: "http://127.0.0.1:4820/v1/relay"),
+    /// Optional local relay webhook dispatch if a local A2A bridge is listening on this Mac
+    func postToLocalBridgeIfRunning(_ envelope: A2AEnvelope, port: UInt16) async {
+        guard let url = URL(string: "http://127.0.0.1:\(port)/v1/relay"),
               let body = try? JSONEncoder().encode(envelope) else {
             return
         }

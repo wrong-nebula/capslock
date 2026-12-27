@@ -12,7 +12,7 @@ enum StudioSubTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .voiceSkydive: "Voice & Skydive"
         case .workflows: "Shifts"
-        case .extensions: "Extensions & :4820"
+        case .extensions: "Extensions & Bridge"
         case .timeline: "Timeline"
         }
     }

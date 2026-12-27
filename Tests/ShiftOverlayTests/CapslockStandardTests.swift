@@ -118,7 +118,7 @@ struct CapslockStandardTests {
     @Test("Local daemon advertises capslock/0.1 conformance on GET /v1/spec")
     func localDaemonAdvertisesSpec() async throws {
         let daemon = LocalMeshDaemonService()
-        let rawResp = await daemon.routeHTTP("GET /v1/spec HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n")
+        let rawResp = await daemon.routeHTTP("GET /v1/spec HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n")
         #expect(rawResp.hasPrefix("HTTP/1.1 200 OK"))
         let body = rawResp.components(separatedBy: "\r\n\r\n").last ?? ""
         let decoded = try JSONDecoder().decode(LocalMeshDaemonService.SpecResponse.self, from: Data(body.utf8))
@@ -142,7 +142,7 @@ struct CapslockStandardTests {
             box.speed = req.speedKmh
         }
         let payload = #"{"gameId":"swingverse","score":9420,"elapsedMs":28410,"deltaMs":-420,"state":"playing","checkpoint":"8/12","speedKmh":108.4}"#
-        let rawReq = "POST /v1/live/telemetry HTTP/1.1\r\nHost: 127.0.0.1:4820\r\nContent-Type: application/json\r\n\r\n\(payload)"
+        let rawReq = "POST /v1/live/telemetry HTTP/1.1\r\nHost: 127.0.0.1:1337\r\nContent-Type: application/json\r\n\r\n\(payload)"
         let rawResp = await daemon.routeHTTP(rawReq)
         #expect(rawResp.hasPrefix("HTTP/1.1 200 OK"))
         #expect(box.checkpoint == "8/12")
@@ -152,8 +152,8 @@ struct CapslockStandardTests {
     @Test("Fast-path HTTP router handles 1,000 loopback telemetry & spec packets cleanly under budget")
     func fastPathRouterThroughput() async {
         let daemon = LocalMeshDaemonService()
-        let specReq = "GET /v1/spec HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n"
-        let telReq = "POST /v1/live/telemetry HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n{\"gameId\":\"swingverse\",\"score\":100,\"elapsedMs\":1000}"
+        let specReq = "GET /v1/spec HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n"
+        let telReq = "POST /v1/live/telemetry HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n{\"gameId\":\"swingverse\",\"score\":100,\"elapsedMs\":1000}"
 
         let start = CFAbsoluteTimeGetCurrent()
         for i in 0..<500 {
@@ -181,22 +181,22 @@ struct CapslockStandardTests {
         }
 
         // Unchanged version with no queued actions -> compact unchanged response
-        let unchangedResp = await daemon.routeHTTP("GET /v1/live/params?gameId=swingverse&sinceVersion=3 HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n")
+        let unchangedResp = await daemon.routeHTTP("GET /v1/live/params?gameId=swingverse&sinceVersion=3 HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n")
         #expect(unchangedResp.contains(#"{"ok":true,"unchanged":true}"#))
 
         // Enqueue a declarative game action via POST /v1/live/action
-        let actReq = "POST /v1/live/action HTTP/1.1\r\nHost: 127.0.0.1:4820\r\nContent-Type: application/json\r\n\r\n{\"gameId\":\"swingverse\",\"actionId\":\"restart-drop\"}"
+        let actReq = "POST /v1/live/action HTTP/1.1\r\nHost: 127.0.0.1:1337\r\nContent-Type: application/json\r\n\r\n{\"gameId\":\"swingverse\",\"actionId\":\"restart-drop\"}"
         let actResp = await daemon.routeHTTP(actReq)
         #expect(actResp.hasPrefix("HTTP/1.1 200 OK"))
 
         // Next poll with same sinceVersion MUST deliver the queued action and then drain
-        let withActionResp = await daemon.routeHTTP("GET /v1/live/params?gameId=swingverse&sinceVersion=3 HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n")
+        let withActionResp = await daemon.routeHTTP("GET /v1/live/params?gameId=swingverse&sinceVersion=3 HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n")
         let body = withActionResp.components(separatedBy: "\r\n\r\n").last ?? ""
         let decoded = try JSONDecoder().decode(LocalMeshDaemonService.LiveParamsResponse.self, from: Data(body.utf8))
         #expect(decoded.actions?.first?.actionId == "restart-drop")
 
         // Subsequent poll returns unchanged again
-        let drainedResp = await daemon.routeHTTP("GET /v1/live/params?gameId=swingverse&sinceVersion=3 HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n")
+        let drainedResp = await daemon.routeHTTP("GET /v1/live/params?gameId=swingverse&sinceVersion=3 HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n")
         #expect(drainedResp.contains(#"{"ok":true,"unchanged":true}"#))
     }
 

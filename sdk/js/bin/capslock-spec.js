@@ -6,7 +6,7 @@
  * Usage:
  *   capslock-spec validate <path-or-url>
  *   capslock-spec init <id> <name> <https-url> [--out path]
- *   capslock-spec probe [http://127.0.0.1:4820]
+ *   capslock-spec probe [http://127.0.0.1:1337]
  *   capslock-spec portal <join|launch|ghost|agent> <target> [arg]
  */
 

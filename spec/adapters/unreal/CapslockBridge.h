@@ -8,7 +8,7 @@
 
 namespace Capslock
 {
-    static constexpr const TCHAR* DefaultEndpoint = TEXT("http://127.0.0.1:4820");
+    static constexpr const TCHAR* DefaultEndpoint = TEXT("http://127.0.0.1:1337");
 
     inline void PostJson(const FString& Path, const FString& Body)
     {

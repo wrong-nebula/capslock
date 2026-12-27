@@ -8,13 +8,13 @@ struct IntegrationsCatalogView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                // 1. Live Local Mesh Daemon Card (127.0.0.1:4820)
+                // 1. Live Local Mesh Daemon Card
                 HStack(spacing: 12) {
                     Circle()
                         .fill(store.isLocalDaemonOnline ? palette.terminalGreen : palette.mutedRed)
                         .frame(width: 9, height: 9)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("LOCAL MESH DAEMON · http://127.0.0.1:4820")
+                        Text("LOCAL MESH DAEMON · http://127.0.0.1:\(String(store.daemonPort))")
                             .font(.system(size: 12.5, weight: .bold, design: .monospaced))
                             .foregroundStyle(palette.primaryText)
                         Text("Routes: GET /v1/state · POST /v1/relay · POST /v1/agent/progress · POST /v1/voice")

@@ -4,7 +4,7 @@ import SwiftUI
 /// Context-Aware Menubar Popover:
 /// Surfaces ONE smart hero card at the top based on what's most urgent right now:
 ///   1. Pending [!] Approval (Live-Ops Patch / Mesh Relay / Agent)
-///   2. Active Live Game on :4820 (Ghost Delta + Quick Gravity slider)
+///   2. Active Live Game on the local bridge (Ghost Delta + Quick Gravity slider)
 ///   3. #1 For You Visual Game Cover Card (1-click Play + Voice PTT)
 struct MenuBarPopoverView: View {
     let store: ShiftStore
@@ -52,7 +52,7 @@ struct MenuBarPopoverView: View {
                             .tracking(0.3)
                             .foregroundStyle(palette.primaryText)
                         if store.isLocalDaemonOnline {
-                            Text(":4820")
+                            Text(":\(String(store.daemonPort))")
                                 .font(ShiftTypography.mono(9.5, weight: .bold))
                                 .foregroundStyle(palette.terminalGreen)
                                 .padding(.horizontal, 5)

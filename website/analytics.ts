@@ -50,7 +50,25 @@ export const ANALYTICS_EVENT_KINDS = new Set([
   'waitlist',
   'challenge_post',
   'challenge_open',
+  'search_pick',
+  'play_end',
+  'app_open',
+  'app_play',
 ]);
+
+/** Longest play session we record. Anything above this is an abandoned tab. */
+const MAX_PLAY_SECONDS = 4 * 3600;
+
+/**
+ * Search text is only useful for finding games, so anything that looks like an email address,
+ * link, phone number or handle is dropped before it is stored.
+ */
+export function cleanSearchText(raw: string): string {
+  const text = raw.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 64);
+  if (/@|:\/\/|www\./.test(text)) return '';
+  if (/\d(?:[\s().+-]*\d){6,}/.test(text)) return '';
+  return text;
+}
 
 export const AUTOMATED_AGENT_RE =
   /headless|phantomjs|playwright|puppeteer|lighthouse|bot|crawler|spider|facebookexternalhit|preview|curl\/|wget\/|python-|go-http-client|postmanruntime|node-fetch|^node$/i;
@@ -440,6 +458,10 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
     platformRows,
     embedCountRow,
     ghostCountRow,
+    playRows,
+    missedSearchRows,
+    playerRow,
+    playLengthRow,
   ] = await Promise.all([
     db
       .prepare(
@@ -595,15 +617,18 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
       .all<{ label: string; value: number }>(),
     db
       .prepare(
-        `SELECT target AS label, COUNT(*) AS value
+        `SELECT CASE WHEN kind = 'search' THEN target ELSE meta END AS label,
+                SUM(kind = 'search') AS value,
+                SUM(kind = 'search_pick') AS picks
          FROM analytics_events
-         WHERE kind = 'search' AND ts >= ? AND ts <= ?
-         GROUP BY target
-         ORDER BY value DESC
+         WHERE kind IN ('search', 'search_pick') AND ts >= ? AND ts <= ?
+         GROUP BY 1
+         HAVING SUM(kind = 'search') > 0
+         ORDER BY SUM(kind = 'search') DESC
          LIMIT 12`
       )
       .bind(startMs, endMs)
-      .all<{ label: string; value: number }>(),
+      .all<{ label: string; value: number; picks: number }>(),
     db
       .prepare(
         `SELECT target AS label, COUNT(*) AS value
@@ -662,6 +687,55 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
       .prepare(`SELECT COUNT(*) AS total FROM ghosts`)
       .first<{ total: number }>()
       .catch(() => ({ total: 0 })),
+    // Every play, website and app together, with the average length where we could measure it.
+    db
+      .prepare(
+        `SELECT target AS label,
+                SUM(kind != 'play_end') AS value,
+                SUM(kind = 'app_play') AS appPlays,
+                COUNT(DISTINCT CASE WHEN kind != 'play_end' THEN NULLIF(visitor_key, '') END) AS players,
+                ROUND(AVG(CASE WHEN kind = 'play_end' THEN value END)) AS avgSeconds
+         FROM analytics_events
+         WHERE kind IN ('browser_play', 'app_play', 'play_end') AND ts >= ? AND ts <= ?
+         GROUP BY target
+         HAVING SUM(kind != 'play_end') > 0
+         ORDER BY SUM(kind != 'play_end') DESC
+         LIMIT 12`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number; appPlays: number; players: number; avgSeconds: number | null }>(),
+    // Searches whose words matched no title, tag or description: games people want that we lack.
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS value
+         FROM analytics_events
+         WHERE kind = 'search' AND value = 0 AND ts >= ? AND ts <= ?
+         GROUP BY target
+         ORDER BY COUNT(*) DESC
+         LIMIT 12`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; value: number }>(),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS players, COALESCE(SUM(days > 1), 0) AS repeatPlayers
+         FROM (
+           SELECT visitor_key, COUNT(DISTINCT day) AS days
+           FROM analytics_events
+           WHERE kind = 'browser_play' AND visitor_key != '' AND ts >= ? AND ts <= ?
+           GROUP BY visitor_key
+         )`
+      )
+      .bind(startMs, endMs)
+      .first<{ players: number; repeatPlayers: number }>(),
+    db
+      .prepare(
+        `SELECT ROUND(AVG(value)) AS avgSeconds, COUNT(*) AS measured
+         FROM analytics_events
+         WHERE kind = 'play_end' AND value IS NOT NULL AND ts >= ? AND ts <= ?`
+      )
+      .bind(startMs, endMs)
+      .first<{ avgSeconds: number | null; measured: number }>(),
   ]);
 
   // Compute area bitmask counts
@@ -750,8 +824,21 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
       topPortalLaunches: topLaunchRows.results,
       topBrowserPlays: topPlayRows.results,
       topRemixes: topRemixRows.results,
+      topPlays: playRows.results,
+    },
+    plays: {
+      total: (actionsMap.browser_play || 0) + (actionsMap.app_play || 0),
+      web: actionsMap.browser_play || 0,
+      app: actionsMap.app_play || 0,
+      players: playerRow?.players || 0,
+      repeatPlayers: playerRow?.repeatPlayers || 0,
+      avgSeconds: playLengthRow?.avgSeconds || 0,
+      measured: playLengthRow?.measured || 0,
+      appOpens: actionsMap.app_open || 0,
+      searchPicks: actionsMap.search_pick || 0,
     },
     searches: topSearchRows.results,
+    missedSearches: missedSearchRows.results,
     acquisition: {
       downloads: downloadRows.results,
       unlocks: unlockRows.results,
@@ -888,11 +975,20 @@ export async function handleAnalyticsRoutes(
         target?: string;
         meta?: string;
         visitor?: string;
+        surface?: string;
+        value?: number;
       };
       const kind = typeof body.kind === 'string' ? body.kind.trim() : '';
-      const target = typeof body.target === 'string' ? body.target.trim().toLowerCase().slice(0, 80) : '';
+      let target = typeof body.target === 'string' ? body.target.trim().toLowerCase().slice(0, 80) : '';
+      let meta = typeof body.meta === 'string' ? body.meta.trim().slice(0, 80) : '';
+      if (kind === 'search') target = cleanSearchText(target);
+      if (kind === 'search_pick') meta = cleanSearchText(meta);
       if (!ANALYTICS_EVENT_KINDS.has(kind) || !target) return new Response(null, { status: 204 });
-      const meta = typeof body.meta === 'string' ? body.meta.trim().slice(0, 80) : '';
+      const surface = body.surface === 'app' ? 'app' : 'web';
+      const value =
+        typeof body.value === 'number' && Number.isFinite(body.value)
+          ? Math.max(0, Math.min(MAX_PLAY_SECONDS, Math.round(body.value)))
+          : null;
       const host = url.hostname.toLowerCase().replace(/^www\./, '');
       const visitorKey =
         typeof body.visitor === 'string' && body.visitor.length >= 8
@@ -904,10 +1000,10 @@ export async function handleAnalyticsRoutes(
       const device = classifyDevice(request.headers.get('user-agent') || '');
 
       await env.REGISTRY_DB.prepare(
-        `INSERT INTO analytics_events (ts, day, kind, target, meta, visitor_key, country, device)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO analytics_events (ts, day, kind, target, meta, visitor_key, country, device, surface, value)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-        .bind(now, day, kind, target, meta, visitorKey, country, device)
+        .bind(now, day, kind, target, meta, visitorKey, country, device, surface, value)
         .run();
     } catch {
       // non-fatal

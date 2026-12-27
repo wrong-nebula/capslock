@@ -316,6 +316,7 @@ extension ShiftStore {
             return
         }
         guard let url = URL(string: entry.urlString) else { return }
+        recordCatalogPlay(entry, searchQuery: isBrowsingLibrary ? catalogQuery : "")
         let useAppWindow = webAppModeEnabled && (preferAppWindowOverride ?? stats(for: entry.id).preferAppWindow)
         let launchedVia = browserLauncher.launch(
             url: url,
@@ -386,7 +387,9 @@ extension ShiftStore {
     func refreshPlayableDiscoveryFeeds() {
         playableWebEntries = webDiscovery.loadCatalog(localDemoURL: localDemoGameURL)
         Task {
-            let remote = await webDiscovery.fetchRemoteFeeds()
+            async let feeds = webDiscovery.fetchRemoteFeeds()
+            await refreshCatalog()
+            let remote = Array(catalogGames.prefix(16)) + (await feeds)
             if !remote.isEmpty {
                 let existingIDs = Set(self.playableWebEntries.map(\.id))
                 let unique = remote.filter { !existingIDs.contains($0.id) }
@@ -399,7 +402,7 @@ extension ShiftStore {
     }
 
     func copyShiftLiveBookmarklet() {
-        let snippet = "javascript:(s=>{s.src='http://127.0.0.1:4820/v1/sdk/capslock-live.js?auto=1';document.head.appendChild(s)})(document.createElement('script'))"
+        let snippet = "javascript:(s=>{s.src='http://127.0.0.1:\(daemonPort)/v1/sdk/capslock-live.js?auto=1';document.head.appendChild(s)})(document.createElement('script'))"
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(snippet, forType: .string)
         postBanner("Copied capslock-live.js injector bookmarklet (works on meshy.land, clay.now, spawn.co, opengame.io, remix.gg)")
@@ -420,7 +423,7 @@ extension ShiftStore {
                 preferredBrowserID: preferredBrowserID,
                 chromeProfileDir: preferredChromeProfile
             )
-            postBanner("Launched Neon Dash (Seed #\(s)) in \(launchedVia) · capslock-live.js → :4820")
+            postBanner("Launched Neon Dash (Seed #\(s)) in \(launchedVia) · capslock-live.js → :\(daemonPort)")
         }
     }
 

@@ -30,6 +30,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     func show() {
+        store.usageStats.noteOpened()
         idleTrimTask?.cancel()
         idleTrimTask = nil
         let panel = ensurePanel()
@@ -165,6 +166,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
                     self.store.searchQuery = ""
                 } else if self.store.selectedGameDetail != nil {
                     self.store.selectedGameDetail = nil
+                } else if self.store.selectedTab == .play, self.store.isBrowsingLibrary, !self.store.catalogQuery.isEmpty {
+                    self.store.catalogQuery = ""
                 } else {
                     self.hide()
                 }

@@ -21,6 +21,8 @@ final class PlaytimeTrackerService {
 
     var onPlaytimeDelta: (@MainActor (String, Double) -> Void)?
     var onRunningGamesChanged: (@MainActor (Set<String>) -> Void)?
+    /// Fires only when we saw the game close, so the length is real and not a timeout.
+    var onWebSessionClosed: (@MainActor (String, Int) -> Void)?
     var onAppLaunched: (@MainActor (NSRunningApplication) -> Void)?
 
     private func cachedBundleID(forAppPath path: String) -> String? {
@@ -104,6 +106,7 @@ final class PlaytimeTrackerService {
     }
 
     func stopSession(gameID: String) {
+        reportWebSessionClosed(gameID: gameID)
         flush(gameID: gameID)
         if let session = activeSessions.removeValue(forKey: gameID) {
             if let bid = session.bundleIdentifier,
@@ -190,6 +193,7 @@ final class PlaytimeTrackerService {
                         return lower.contains(needle) || (!needle.isEmpty && needle.split(separator: " ").first.map { lower.contains($0) } == true)
                     }
                     if !stillOpen {
+                        reportWebSessionClosed(gameID: gameID)
                         flush(gameID: gameID)
                         activeSessions.removeValue(forKey: gameID)
                         continue
@@ -237,6 +241,11 @@ final class PlaytimeTrackerService {
         guard var session = activeSessions[gameID] else { return }
         session.lastFlushedAt = Date().addingTimeInterval(-secondsAgo)
         activeSessions[gameID] = session
+    }
+
+    private func reportWebSessionClosed(gameID: String) {
+        guard let session = activeSessions[gameID], session.isWebSession else { return }
+        onWebSessionClosed?(gameID, Int(Date().timeIntervalSince(session.startedAt)))
     }
 
     private func flush(gameID: String) {

@@ -86,7 +86,7 @@ struct InspectorDetailView: View {
                                 )
                                 .tint(palette.terminalGreen)
 
-                                Text("Pushes immediately to \(store.activeLiveSession.title) via :4820/v1/live/params")
+                                Text("Pushes immediately to \(store.activeLiveSession.title) via :\(String(store.daemonPort))/v1/live/params")
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(palette.secondaryText)
                             }

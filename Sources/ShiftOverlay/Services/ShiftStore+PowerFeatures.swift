@@ -43,14 +43,16 @@ extension ShiftStore {
             }
         }
 
-        // 2. Start Embedded Local Relay Daemon (127.0.0.1:4820)
+        // 2. Start Embedded Local Relay Daemon (127.0.0.1:1337, or 4820 if taken)
         localDaemon.onListeningChanged = { [weak self] online in
-            self?.isLocalDaemonOnline = online
+            guard let self else { return }
+            self.isLocalDaemonOnline = online
+            self.daemonPort = self.localDaemon.port
         }
         localDaemon.onGetState = { [weak self] in
             guard let self else {
                 return LocalMeshDaemonService.StateResponse(
-                    ok: true, port: 4820, activeSurface: "desktop",
+                    ok: true, port: LocalMeshDaemonService.preferredPort, activeSurface: "desktop",
                     frontmostApp: "CAPSLOCK", activeAgents: 0, pendingApprovals: 0, partySummary: "Solo"
                 )
             }
@@ -86,7 +88,7 @@ extension ShiftStore {
             )
             self.relayEvents.insert(event, at: 0)
             self.logTimeline(kind: .daemon, title: "Daemon Relay \(req.from) → \(event.toHandle)", detail: req.message)
-            self.postBanner("[DAEMON :4820] Relay queued from \(req.from)")
+            self.postBanner("[DAEMON :\(self.daemonPort)] Relay queued from \(req.from)")
             return "Queued for approval in CAPSLOCK Menubar"
         }
         localDaemon.onProgress = { [weak self] req in
@@ -355,11 +357,11 @@ extension ShiftStore {
 
     func copyDaemonCurlExample() {
         let curl = """
-        curl -s -X POST http://127.0.0.1:4820/v1/relay -H 'Content-Type: application/json' -d '{"from":"@external/claude-code","to":"@you/savi","message":"Baked new neon shader pack ready for Tokyo Rain Loft"}'
+        curl -s -X POST http://127.0.0.1:\(daemonPort)/v1/relay -H 'Content-Type: application/json' -d '{"from":"@external/claude-code","to":"@you/savi","message":"Baked new neon shader pack ready for Tokyo Rain Loft"}'
         """
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(curl, forType: .string)
-        postBanner("Copied live daemon curl test to clipboard (127.0.0.1:4820)")
+        postBanner("Copied live daemon curl test to clipboard (127.0.0.1:\(daemonPort))")
     }
 
     private static let shortTimeFormatter: DateFormatter = {

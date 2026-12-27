@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Compact ⋯ Settings popover that keeps the main Overlay header decluttered
-/// while keeping Themes, Shortcuts, Auto-HUD overrides, and :4820 Daemon 1 click away.
+/// while keeping Themes, Shortcuts, Auto-HUD overrides, and the local bridge 1 click away.
 struct SettingsPopoverView: View {
     @Bindable var store: ShiftStore
     let onClose: () -> Void
@@ -343,13 +343,32 @@ struct SettingsPopoverView: View {
 
             Rectangle().fill(palette.divider).frame(height: 1)
 
-            // 6. Local Daemon Status
+            // 6. Anonymous play counts
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(isOn: shareUsageStatsBinding) {
+                    Text("Share anonymous play counts")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(palette.primaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(palette.terminalGreen)
+                Text("Counts app opens, library plays and library searches, with your country. Never your installed games, pinned links, friends, or voice. No account or device ID.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(palette.mutedText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Rectangle().fill(palette.divider).frame(height: 1)
+
+            // 7. Local Daemon Status
             HStack {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(store.isLocalDaemonOnline ? palette.terminalGreen : palette.mutedRed)
                         .frame(width: 7, height: 7)
-                    Text("Daemon :4820")
+                    Text("Daemon :\(String(store.daemonPort))")
                         .font(ShiftTypography.mono(11.5, weight: .semibold))
                         .foregroundStyle(palette.primaryText)
                 }
@@ -393,6 +412,13 @@ struct SettingsPopoverView: View {
         Binding(
             get: { store.launchAtLoginEnabled },
             set: { store.setLaunchAtLogin($0) }
+        )
+    }
+
+    private var shareUsageStatsBinding: Binding<Bool> {
+        Binding(
+            get: { store.shareUsageStats },
+            set: { store.setShareUsageStats($0) }
         )
     }
 

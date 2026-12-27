@@ -1,6 +1,6 @@
 //! Embedded translucent monochrome + Omarchy/Windows theme-reactive Overlay Palette & Floating HUD HTML.
 //!
-//! Served locally from `http://127.0.0.1:4820/v1/overlay` and `http://127.0.0.1:4820/v1/hud`
+//! Served locally from `http://127.0.0.1:1337/v1/overlay` and `http://127.0.0.1:1337/v1/hud`
 //! with zero external CDN requests so Hyprland floating overlays and Windows borderless
 //! WebView2/Chrome-App overlays render in <5ms offline.
 
@@ -192,7 +192,7 @@ pub const OVERLAY_HTML: &str = r#"<!doctype html>
   </main>
   <div id="action-panel" role="dialog" aria-label="Contextual Actions"></div>
   <footer>
-    <span id="status-line">Connecting to 127.0.0.1:4820…</span>
+    <span id="status-line">Connecting…</span>
     <span>↑↓ / Ctrl+N/P Move · Enter Run · Ctrl+K Actions · Esc Close</span>
   </footer>
 <script>
@@ -238,7 +238,7 @@ async function refresh() {
   const t = state.telemetry;
   document.getElementById('telemetry').innerHTML = t
     ? `<div><strong>${esc(t.gameId)}</strong><div class="meta">Score ${esc(t.score)} · ${esc(t.elapsedMs)}ms${t.checkpoint ? ' · ' + esc(t.checkpoint) : ''}</div></div><span class="pill">${esc(t.state || 'live')}</span>`
-    : `<div class="meta">No active live telemetry stream. Launch a world to connect :4820.</div>`;
+    : `<div class="meta">No active live telemetry stream. Launch a world to connect.</div>`;
 }
 
 let currentFiltered = [];

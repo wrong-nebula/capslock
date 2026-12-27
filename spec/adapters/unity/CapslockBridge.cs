@@ -7,7 +7,7 @@ using UnityEngine.Networking;
 
 public sealed class CapslockBridge : MonoBehaviour
 {
-    public string endpoint = "http://127.0.0.1:4820";
+    public string endpoint = "http://127.0.0.1:1337";
     public string gameId = "unity-world";
     public string worldTitle = "Unity World";
 

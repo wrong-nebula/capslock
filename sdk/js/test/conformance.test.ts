@@ -147,7 +147,7 @@ describe("@capslock/sdk Live Bridge End-to-End Conformance", () => {
       return new Response("Not found", { status: 404 });
     };
 
-    const client = new CapslockClient({ endpoint: "http://127.0.0.1:4820", fetch: mockFetch as any });
+    const client = new CapslockClient({ endpoint: "http://127.0.0.1:1337", fetch: mockFetch as any });
     const spec = await client.discoverOverlay();
     expect(spec?.spec).toBe(CAPSLOCK_SPEC_VERSION);
 
@@ -190,6 +190,22 @@ describe("@capslock/sdk Live Bridge End-to-End Conformance", () => {
     await client.emitTelemetry({ score: 100, elapsedMs: 500 });
     expect(calls).toBe(before);
     expect(client.connected).toBe(false);
+  });
+
+  test("skips another program on 1337 and finds CAPSLOCK on 4820", async () => {
+    const calls: string[] = [];
+    const mockFetch = async (url: string) => {
+      const u = new URL(url);
+      calls.push(`${u.port}${u.pathname}`);
+      if (u.port === "1337") return new Response(JSON.stringify({ hello: "some other server" }), { status: 200 });
+      return new Response(JSON.stringify({ ok: true, spec: CAPSLOCK_SPEC_VERSION, params: {} }), { status: 200 });
+    };
+    const client = new CapslockClient({ fetch: mockFetch as any });
+    await client.startSession({ gameId: "swingverse", title: "Swingverse" });
+    expect(client.connected).toBe(true);
+    expect(client.endpoint).toBe("http://127.0.0.1:4820");
+    // The other program only ever sees the harmless version check.
+    expect(calls).toEqual(["1337/v1/spec", "4820/v1/spec", "4820/v1/live/session"]);
   });
 
   test("coalesces 120fps telemetry bursts while immediately flushing checkpoint & terminal states", async () => {

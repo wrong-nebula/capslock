@@ -6,7 +6,9 @@
  */
 
 export const CAPSLOCK_SPEC_VERSION = "capslock/0.1";
-export const DEFAULT_BRIDGE_ENDPOINT = "http://127.0.0.1:4820";
+export const DEFAULT_BRIDGE_ENDPOINT = "http://127.0.0.1:1337";
+/** CAPSLOCK uses 1337, or 4820 when another program has 1337. Older versions only use 4820. */
+export const BRIDGE_ENDPOINTS = [DEFAULT_BRIDGE_ENDPOINT, "http://127.0.0.1:4820"];
 
 export const VALID_CAPABILITIES = new Set([
   "presence",
@@ -306,6 +308,8 @@ export function parsePortalURI(raw) {
 export class CapslockClient {
   constructor(opts = {}) {
     this.endpoint = (opts.endpoint || DEFAULT_BRIDGE_ENDPOINT).replace(/\/+$/, "");
+    this._searchesPorts = !opts.endpoint;
+    this._endpointKnown = !this._searchesPorts;
     this.fetchImpl = opts.fetch || opts.fetchImpl || globalThis.fetch?.bind(globalThis);
     this.connected = false;
     this.gameId = opts.gameId || "";
@@ -330,6 +334,7 @@ export class CapslockClient {
       return null;
     }
     try {
+      if (!this._endpointKnown && !this.connected) await this._findEndpoint();
       const res = await this.fetchImpl(`${this.endpoint}${path}`, {
         ...init,
         headers: { "Content-Type": "application/json", ...(init.headers || {}) },
@@ -340,10 +345,27 @@ export class CapslockClient {
       return await res.json();
     } catch {
       this.connected = false;
+      if (this._searchesPorts) this._endpointKnown = false;
       this._offlineUntil = Date.now() + this._offlineBackoffMs;
       this._offlineBackoffMs = Math.min(10000, this._offlineBackoffMs * 2);
       return null;
     }
+  }
+
+  /** Finds the port CAPSLOCK is on, checking that it really is CAPSLOCK before sending anything. */
+  async _findEndpoint() {
+    for (const endpoint of BRIDGE_ENDPOINTS) {
+      try {
+        const res = await this.fetchImpl(`${endpoint}/v1/spec`);
+        const spec = res.ok ? await res.json() : null;
+        if (spec && String(spec.spec).startsWith("capslock/")) {
+          this.endpoint = endpoint;
+          this._endpointKnown = true;
+          return;
+        }
+      } catch {}
+    }
+    throw new Error("CAPSLOCK is not running");
   }
 
   /** Probes the local overlay daemon's /v1/spec endpoint. */

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Consolidated Power & System space hosting Voice & Skydive, Shifts (Workflows),
-/// Extensions & :4820 Daemon, and Session Timeline behind a clean 4-pill sub-bar.
+/// Extensions & local bridge, and Session Timeline behind a clean 4-pill sub-bar.
 struct StudioPanelView: View {
     @Bindable var store: ShiftStore
 
@@ -39,7 +39,7 @@ struct StudioPanelView: View {
 
                 // Compact live readiness pills
                 HStack(spacing: 8) {
-                    statusDot(label: ":4820", active: store.isLocalDaemonOnline)
+                    statusDot(label: ":\(store.daemonPort)", active: store.isLocalDaemonOnline)
                     statusDot(label: "AX", active: store.isAccessibilityTrusted)
                     statusDot(label: "OCR", active: store.hasScreenRecordingPermission)
                 }

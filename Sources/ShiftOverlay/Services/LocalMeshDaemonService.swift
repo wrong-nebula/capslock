@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// Embedded local-only HTTP daemon bound strictly to 127.0.0.1:4820.
+/// Embedded local-only HTTP daemon bound strictly to 127.0.0.1, on port 1337 when it is free and 4820 otherwise.
 /// Powers:
 /// 1. Local Agent Mesh & CLI (`/v1/state`, `/v1/relay`, `/v1/agent/progress`, `/v1/voice`)
 /// 2. Cross-Platform Live-Ops & Async Multiplayer (`/v1/live/session`, `/v1/live/telemetry`,
@@ -118,7 +118,26 @@ final class LocalMeshDaemonService: @unchecked Sendable {
         let deepLink: String?
     }
 
-    let port: UInt16 = 4820
+    static let preferredPort: UInt16 = 1337
+    /// Tried in order. 4820 was the only port before 1337, so older games and tools still look there.
+    static let candidatePorts: [UInt16] = [preferredPort, 4820]
+
+    private let candidates: [UInt16]
+    private let portLock = NSLock()
+    private var boundPort: UInt16
+    private var cachedSpec: (port: UInt16, body: String)?
+
+    /// The port in use, or the first choice until the daemon is listening.
+    var port: UInt16 {
+        portLock.withLock { boundPort }
+    }
+
+    init(candidatePorts: [UInt16] = LocalMeshDaemonService.candidatePorts) {
+        candidates = candidatePorts
+        boundPort = candidatePorts.first ?? Self.preferredPort
+    }
+
+    /// Only touched on `queue`.
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "gg.capslock.local.daemon", qos: .utility)
     private let decoder = JSONDecoder()
@@ -129,7 +148,11 @@ final class LocalMeshDaemonService: @unchecked Sendable {
     private var queuedActionsByGame: [String: [QueuedAction]] = [:]
     private static let staticUnchangedResponse: String =
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nAccess-Control-Allow-Private-Network: true\r\nContent-Length: 28\r\nConnection: close\r\n\r\n{\"ok\":true,\"unchanged\":true}"
-    private lazy var cachedSpecResponse: String = {
+    private var cachedSpecResponse: String {
+        portLock.lock()
+        defer { portLock.unlock() }
+        let port = boundPort
+        if let cachedSpec, cachedSpec.port == port { return cachedSpec.body }
         let specInfo = SpecResponse(
             ok: true,
             spec: CapslockStandard.specVersion,
@@ -138,8 +161,10 @@ final class LocalMeshDaemonService: @unchecked Sendable {
             capabilities: Array(CapslockStandard.validCapabilities).sorted(),
             sdkURL: "http://127.0.0.1:\(port)/v1/sdk/capslock-live.js"
         )
-        return encodeJSON(specInfo)
-    }()
+        let body = encodeJSON(specInfo)
+        cachedSpec = (port, body)
+        return body
+    }
     private static let staticOKJSONResponse: String =
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nAccess-Control-Allow-Private-Network: true\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}"
     private static let staticNotFoundResponse: String =
@@ -179,41 +204,102 @@ final class LocalMeshDaemonService: @unchecked Sendable {
     }
 
     func start() {
-        guard listener == nil else { return }
-
-        let params = NWParameters.tcp
-        params.allowLocalEndpointReuse = true
-        params.requiredLocalEndpoint = NWEndpoint.hostPort(
-            host: .ipv4(.loopback),
-            port: NWEndpoint.Port(rawValue: port)!
-        )
-
-        do {
-            let newListener = try NWListener(using: params)
-            newListener.stateUpdateHandler = { [weak self] state in
-                switch state {
-                case .ready:
-                    Task { @MainActor in self?.onListeningChanged?(true) }
-                case .failed, .cancelled:
-                    Task { @MainActor in self?.onListeningChanged?(false) }
-                default:
-                    break
-                }
-            }
-            newListener.newConnectionHandler = { [weak self] connection in
-                self?.handleConnection(connection)
-            }
-            newListener.start(queue: queue)
-            listener = newListener
-        } catch {
-            Task { @MainActor in onListeningChanged?(false) }
+        queue.async { [self] in
+            guard listener == nil else { return }
+            listen(on: candidates[...])
         }
     }
 
     func stop() {
-        listener?.cancel()
-        listener = nil
-        Task { @MainActor in onListeningChanged?(false) }
+        queue.async { [self] in
+            listener?.cancel()
+            listener = nil
+            notifyListening(false)
+        }
+    }
+
+    /// Takes the first free port. Runs on `queue`.
+    private func listen(on ports: ArraySlice<UInt16>) {
+        guard let candidate = ports.first, let endpointPort = NWEndpoint.Port(rawValue: candidate) else {
+            notifyListening(false)
+            return
+        }
+        let rest = ports.dropFirst()
+
+        // macOS lets us bind 127.0.0.1 even while another server holds the same port on every
+        // interface, which would quietly steal that server's local traffic. So ask first.
+        guard !Self.isPortInUse(candidate) else {
+            listen(on: rest)
+            return
+        }
+
+        let params = NWParameters.tcp
+        params.allowLocalEndpointReuse = true
+        params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: endpointPort)
+        guard let newListener = try? NWListener(using: params) else {
+            listen(on: rest)
+            return
+        }
+        listener = newListener
+        newListener.stateUpdateHandler = { [weak self, weak newListener] state in
+            guard let self, let newListener, self.listener === newListener else { return }
+            switch state {
+            case .ready:
+                self.portLock.withLock { self.boundPort = candidate }
+                self.notifyListening(true)
+            case .failed:
+                newListener.cancel()
+                self.listener = nil
+                self.listen(on: rest)
+            default:
+                break
+            }
+        }
+        newListener.newConnectionHandler = { [weak self] connection in
+            self?.handleConnection(connection)
+        }
+        newListener.start(queue: queue)
+    }
+
+    private func notifyListening(_ online: Bool) {
+        Task { @MainActor in onListeningChanged?(online) }
+    }
+
+    /// True when anything on this Mac already answers on the port, over IPv4 or IPv6.
+    static func isPortInUse(_ port: UInt16) -> Bool {
+        var v4 = sockaddr_in()
+        v4.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        v4.sin_family = sa_family_t(AF_INET)
+        v4.sin_port = port.bigEndian
+        v4.sin_addr.s_addr = UInt32(0x7F00_0001).bigEndian
+
+        var v6 = sockaddr_in6()
+        v6.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+        v6.sin6_family = sa_family_t(AF_INET6)
+        v6.sin6_port = port.bigEndian
+        v6.sin6_addr = in6addr_loopback
+
+        return canConnect(v4, family: AF_INET) || canConnect(v6, family: AF_INET6)
+    }
+
+    private static func canConnect<Address>(_ address: Address, family: Int32) -> Bool {
+        let fd = socket(family, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        _ = fcntl(fd, F_SETFL, O_NONBLOCK)
+        let result = withUnsafePointer(to: address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(fd, $0, socklen_t(MemoryLayout<Address>.size))
+            }
+        }
+        if result == 0 { return true }
+        guard errno == EINPROGRESS else { return false }
+        var poller = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+        guard poll(&poller, 1, 200) > 0 else { return false }
+        var failure: Int32 = 0
+        var length = socklen_t(MemoryLayout<Int32>.size)
+        getsockopt(fd, SOL_SOCKET, SO_ERROR, &failure, &length)
+        return failure == 0
     }
 
     private func handleConnection(_ connection: NWConnection) {

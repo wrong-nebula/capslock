@@ -17,6 +17,8 @@ struct PlayableWebEntry: Identifiable, Codable, Sendable {
     var isCreative: Bool
     var artworkName: String?
     var thumbnailURL: String?
+    /// Slug in the public CAPSLOCK catalog. Set only for games that come from it.
+    var catalogSlug: String?
 
     init(
         id: String,
@@ -34,7 +36,8 @@ struct PlayableWebEntry: Identifiable, Codable, Sendable {
         isMultiplayer: Bool = true,
         isCreative: Bool = false,
         artworkName: String? = nil,
-        thumbnailURL: String? = nil
+        thumbnailURL: String? = nil,
+        catalogSlug: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -52,5 +55,6 @@ struct PlayableWebEntry: Identifiable, Codable, Sendable {
         self.isCreative = isCreative
         self.artworkName = artworkName
         self.thumbnailURL = thumbnailURL
+        self.catalogSlug = catalogSlug
     }
 }

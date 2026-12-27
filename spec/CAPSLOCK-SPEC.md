@@ -2,7 +2,7 @@
 
 **Status:** Draft Reference Standard (`0.1`)  
 **License:** Proprietary — All Rights Reserved  
-**Default Local Bridge:** `http://127.0.0.1:4820`  
+**Default Local Bridge:** `http://127.0.0.1:1337`  
 **URI Scheme:** `capslock://`
 
 ---
@@ -15,7 +15,7 @@ Modern gaming, 3D engines, and playable web worlds fragment presence, voice chat
 
 - **Level 0 (Zero Code):** Any URL or native binary works via frameless browser App Mode (keeping user cookies) and OS process presence.
 - **Level 1 (Static Manifest):** Host `/.well-known/capslock.json` for rich metadata, launch mode, capabilities, and 1-click portal links.
-- **Level 2 (Live Bridge):** Emit lightweight telemetry and register live tunables via `@capslock/sdk` (`window.capslock`) or local HTTP JSON (`127.0.0.1:4820`) to unlock floating HUD splits, ghost leaderboards, E2EE voice rooms, and human-gated AI agents.
+- **Level 2 (Live Bridge):** Emit lightweight telemetry and register live tunables via `@capslock/sdk` (`window.capslock`) or local HTTP JSON (`127.0.0.1:1337`) to unlock floating HUD splits, ghost leaderboards, E2EE voice rooms, and human-gated AI agents.
 
 ---
 
@@ -81,9 +81,11 @@ See [`schemas/capslock-manifest.schema.json`](schemas/capslock-manifest.schema.j
 
 ---
 
-## 4. Layer 2 — Local Overlay Bridge (`127.0.0.1:4820`)
+## 4. Layer 2 — Local Overlay Bridge (`127.0.0.1:1337`)
 
-Overlay clients bind strictly to loopback (`127.0.0.1:4820`) with CORS + Private Network Access (`Access-Control-Allow-Private-Network: true`) headers so browser games connect without exposing LAN ports.
+Overlay clients bind strictly to loopback (`127.0.0.1:1337`) with CORS + Private Network Access (`Access-Control-Allow-Private-Network: true`) headers so browser games connect without exposing LAN ports.
+
+If another program already uses `1337`, the overlay listens on `4820` instead (the only port before 1337 became the default). Clients should request `GET /v1/spec` on `1337`, then `4820`, and use the first one whose `spec` starts with `capslock/`.
 
 | Method & Path | Description |
 | :--- | :--- |

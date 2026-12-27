@@ -46,14 +46,21 @@ New-Item -Path "$ProtoKey\shell\open\command" -Force | Out-Null
 Set-ItemProperty -Path "$ProtoKey\shell\open\command" -Name "(Default)" -Value "`"$DestExe`" portal `"%1`""
 
 # Register silent background daemon at user logon
-$Action = New-ScheduledTaskAction -Execute $DestExe -Argument "daemon --port 4820"
+$Action = New-ScheduledTaskAction -Execute $DestExe -Argument "daemon"
 $Trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
 Register-ScheduledTask -TaskName "CapslockDaemon" -Action $Action -Trigger $Trigger -Settings $Settings -Force | Out-Null
 
-# Start daemon immediately if port 4820 is not already listening
-if (-not (Test-NetConnection -ComputerName 127.0.0.1 -Port 4820 -InformationLevel Quiet -WarningAction SilentlyContinue)) {
-    Start-Process -FilePath $DestExe -ArgumentList "daemon --port 4820" -WindowStyle Hidden
+# Start the daemon now unless CAPSLOCK is already running (1337, or 4820 if 1337 is taken)
+$Running = $false
+foreach ($Port in 1337, 4820) {
+    try {
+        $Spec = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/v1/spec" -TimeoutSec 1
+        if ("$($Spec.spec)".StartsWith("capslock/")) { $Running = $true }
+    } catch { }
+}
+if (-not $Running) {
+    Start-Process -FilePath $DestExe -ArgumentList "daemon" -WindowStyle Hidden
 }
 
 Write-Host "==> CAPSLOCK installed for Windows 11!" -ForegroundColor Green

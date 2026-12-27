@@ -1,4 +1,4 @@
-//! Embedded loopback HTTP/1.1 bridge (`127.0.0.1:4820`) with full `capslock/0.1` parity.
+//! Embedded loopback HTTP/1.1 bridge (`127.0.0.1:1337`) with full `capslock/0.1` parity.
 //!
 //! Includes zero-allocation static responses for `OPTIONS`, `GET /v1/spec`, telemetry ACKs,
 //! and delta-only `GET /v1/live/params?sinceVersion=` polls, plus Waybar, Walker, theme CSS,
@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -178,7 +178,7 @@ struct GameParamState {
     params: BTreeMap<String, f64>,
 }
 
-/// Shared runtime state backing the `127.0.0.1:4820` bridge and OS platform monitors.
+/// Shared runtime state backing the `127.0.0.1:1337` bridge and OS platform monitors.
 #[derive(Debug)]
 pub struct BridgeState {
     /// Client identity string (e.g. `capslock-omarchy`, `capslock-linux`, `capslock-windows`).
@@ -404,6 +404,17 @@ impl BridgeState {
     }
 }
 
+/// Returns `true` when something on this machine already answers on `port`, over IPv4 or IPv6.
+pub fn port_in_use(port: u16) -> bool {
+    let timeout = Duration::from_millis(200);
+    [
+        SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
+        SocketAddr::from((Ipv6Addr::LOCALHOST, port)),
+    ]
+    .iter()
+    .any(|addr| TcpStream::connect_timeout(addr, timeout).is_ok())
+}
+
 /// Handle to a running `127.0.0.1:<port>` CAPSLOCK bridge server.
 pub struct BridgeServer {
     addr: SocketAddr,
@@ -464,6 +475,27 @@ impl BridgeServer {
             requests_handled,
             thread: Some(handle),
         })
+    }
+
+    /// Starts on the first of `ports` that nothing else is using.
+    pub fn start_on_first_free(state: &Arc<Mutex<BridgeState>>, ports: &[u16]) -> io::Result<Self> {
+        let mut last_error = io::Error::new(io::ErrorKind::AddrInUse, "no bridge port available");
+        for &port in ports {
+            // Some systems allow binding 127.0.0.1 while another server holds the port on every
+            // interface, which would steal that server's local traffic. So ask first.
+            if port_in_use(port) {
+                last_error = io::Error::new(
+                    io::ErrorKind::AddrInUse,
+                    format!("port {port} is used by another program"),
+                );
+                continue;
+            }
+            match Self::start(Arc::clone(state), port) {
+                Ok(server) => return Ok(server),
+                Err(err) => last_error = err,
+            }
+        }
+        Err(last_error)
     }
 
     /// Returns the bound loopback socket address.
@@ -1271,7 +1303,7 @@ pub fn format_unix_iso8601(secs: u64) -> String {
     format!("{year:04}-{m:02}-{d:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
-/// Convenience helper returning the default `capslock/0.1` loopback port (`4820`).
+/// Convenience helper returning the default `capslock/0.1` loopback port (`1337`).
 pub const fn default_port() -> u16 {
     DEFAULT_BRIDGE_PORT
 }
@@ -1286,7 +1318,7 @@ mod tests {
         let state = Mutex::new(BridgeState::new(
             "capslock-omarchy",
             "omarchy",
-            4820,
+            1337,
             ThemePalette::openmono(),
             builtin_web_worlds(),
         ));
@@ -1381,11 +1413,36 @@ mod tests {
     }
 
     #[test]
+    fn taken_port_falls_back_to_the_next_one() {
+        let taken = TcpListener::bind(("0.0.0.0", 0)).expect("bind occupant");
+        let taken_port = taken.local_addr().expect("addr").port();
+        let free_port = TcpListener::bind(("127.0.0.1", 0))
+            .and_then(|l| l.local_addr())
+            .expect("free port")
+            .port();
+        let state = Arc::new(Mutex::new(BridgeState::new(
+            "capslock-linux",
+            "linux",
+            taken_port,
+            ThemePalette::openmono(),
+            builtin_web_worlds(),
+        )));
+
+        let server = BridgeServer::start_on_first_free(&state, &[taken_port, free_port])
+            .expect("falls back");
+        assert_eq!(server.addr().port(), free_port);
+        assert_eq!(state.lock().expect("lock").port, free_port);
+
+        assert!(BridgeServer::start_on_first_free(&state, &[taken_port]).is_err());
+        assert_eq!(crate::protocol::BRIDGE_PORTS, [1337, 4820]);
+    }
+
+    #[test]
     fn live_run_emits_verifiable_ghost_receipt() {
         let state = Mutex::new(BridgeState::new(
             "capslock-windows",
             "windows",
-            4820,
+            1337,
             ThemePalette::openmono(),
             builtin_web_worlds(),
         ));

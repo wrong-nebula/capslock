@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ShiftOverlay
 
-@Suite("Local HTTP Daemon (:4820) End-to-End Routes")
+@Suite("Local HTTP Daemon End-to-End Routes")
 struct DaemonIntegrationTests {
 
     @Test("All daemon HTTP routes return valid status, CORS/PNA headers, and JSON payloads")
@@ -10,7 +10,7 @@ struct DaemonIntegrationTests {
         let daemon = LocalMeshDaemonService()
         daemon.onGetState = {
             LocalMeshDaemonService.StateResponse(
-                ok: true, port: 4820, activeSurface: "spawn",
+                ok: true, port: 1337, activeSurface: "spawn",
                 frontmostApp: "Google Chrome", activeAgents: 2,
                 pendingApprovals: 1, partySummary: "Maya · Kai"
             )
@@ -33,23 +33,23 @@ struct DaemonIntegrationTests {
         }
 
         // 1. CORS + Private Network Access Preflight
-        let preflight = await daemon.routeHTTP("OPTIONS /v1/live/params HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n")
+        let preflight = await daemon.routeHTTP("OPTIONS /v1/live/params HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n")
         #expect(preflight.hasPrefix("HTTP/1.1 204 No Content"))
         #expect(preflight.contains("Access-Control-Allow-Private-Network: true"))
 
         // 2. GET /health
-        let health = await daemon.routeHTTP("GET /health HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n")
+        let health = await daemon.routeHTTP("GET /health HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n")
         #expect(health.hasPrefix("HTTP/1.1 200 OK"))
         #expect(health.contains("\"activeSurface\":\"spawn\""))
 
         // 3. GET /v1/sdk/capslock-live.js (and legacy /v1/sdk/shift-live.js alias)
-        let sdk = await daemon.routeHTTP("GET /v1/sdk/capslock-live.js HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n")
+        let sdk = await daemon.routeHTTP("GET /v1/sdk/capslock-live.js HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n")
         #expect(sdk.hasPrefix("HTTP/1.1 200 OK"))
         #expect(sdk.contains("application/javascript"))
         #expect(sdk.contains("CapslockLive"))
         #expect(sdk.contains("meshy.land"))
 
-        let legacySdk = await daemon.routeHTTP("GET /v1/sdk/shift-live.js HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n")
+        let legacySdk = await daemon.routeHTTP("GET /v1/sdk/shift-live.js HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n")
         #expect(legacySdk.hasPrefix("HTTP/1.1 200 OK"))
 
         // 4. POST /v1/relay

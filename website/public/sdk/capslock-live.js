@@ -2,7 +2,7 @@
  * capslock-live.js — Drop-in Cross-Platform Live-Ops, Ghost Racing & Platform SDK Bridge
  *
  * Works natively in any Three.js/WebGPU/Canvas game OR injected on-the-fly via bookmarklet:
- *   javascript:(s=>{s.src='http://127.0.0.1:4820/v1/sdk/capslock-live.js?auto=1';document.head.appendChild(s)})(document.createElement('script'))
+ *   javascript:(s=>{s.src='http://127.0.0.1:1337/v1/sdk/capslock-live.js?auto=1';document.head.appendChild(s)})(document.createElement('script'))
  *
  * Auto-detects host SDKs & UI controls across:
  *   - Clay (clay.now / window.clay + exposed sliders)
@@ -13,7 +13,15 @@
  *   - Any generic web game (Universal DOM <input type="range"> live slider bridge!)
  */
 (function (global) {
-  const DEFAULT_ENDPOINT = "http://127.0.0.1:4820";
+  const DEFAULT_ENDPOINT = "http://127.0.0.1:1337";
+  // CAPSLOCK uses 1337, or 4820 when another program has 1337. Older versions only use 4820.
+  const ENDPOINTS = [DEFAULT_ENDPOINT, "http://127.0.0.1:4820"];
+  // When the app itself served this file, that address is the right one.
+  const SERVED_FROM = (() => {
+    const src = (typeof document !== "undefined" && document.currentScript && document.currentScript.src) || "";
+    const match = /^http:\/\/127\.0\.0\.1:\d+(?=\/v1\/sdk\/)/.exec(src);
+    return match ? match[0] : "";
+  })();
 
   const ShiftLive = {
     endpoint: DEFAULT_ENDPOINT,
@@ -31,7 +39,7 @@
     _onConnection: null,
 
     async init(opts = {}) {
-      this.endpoint = opts.endpoint || DEFAULT_ENDPOINT;
+      this.endpoint = opts.endpoint || SERVED_FROM || (await this._findEndpoint());
       this.gameId = opts.gameId || this._slugFromLocation();
       this.platform = opts.platform || this.detectPlatform();
       this.seed = opts.seed || this._seedFromLocation() || new Date().toISOString().slice(0, 10);
@@ -67,6 +75,18 @@
 
       this._startParamPolling(opts.pollMs || 300);
       return this.connected;
+    },
+
+    /** Finds the port CAPSLOCK is on, and makes sure it is CAPSLOCK before anything is sent to it. */
+    async _findEndpoint() {
+      for (const endpoint of ENDPOINTS) {
+        try {
+          const r = await fetch(`${endpoint}/v1/spec`);
+          const spec = r.ok ? await r.json() : null;
+          if (spec && String(spec.spec).startsWith("capslock/")) return endpoint;
+        } catch (_) {}
+      }
+      return DEFAULT_ENDPOINT;
     },
 
     /**

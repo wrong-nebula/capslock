@@ -13,7 +13,7 @@ if (Test-Path $CustomIcon) {
 } else {
     $Tray.Icon = [System.Drawing.SystemIcons]::Application
 }
-$Tray.Text = "CAPSLOCK Overlay (127.0.0.1:4820)"
+$Tray.Text = "CAPSLOCK Overlay"
 $Tray.Visible = $true
 
 $Menu = New-Object System.Windows.Forms.ContextMenuStrip
@@ -40,13 +40,26 @@ $Quit.Add_Click({
 $Tray.ContextMenuStrip = $Menu
 $Tray.Add_DoubleClick({ Start-Process -FilePath $CapslockExe -ArgumentList "overlay" -WindowStyle Hidden })
 
-# Poll :4820 every 3s for Human Approval Gate notifications
+# The bridge uses 1337, or 4820 when another program has 1337
+function Get-CapslockState {
+    foreach ($Port in 1337, 4820) {
+        try {
+            $Spec = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/v1/spec" -TimeoutSec 1
+            if ("$($Spec.spec)".StartsWith("capslock/")) {
+                return Invoke-RestMethod -Uri "http://127.0.0.1:$Port/v1/state" -TimeoutSec 1
+            }
+        } catch { }
+    }
+    throw "CAPSLOCK bridge offline"
+}
+
+# Poll the bridge every 3s for Human Approval Gate notifications
 $LastPending = 0
 $Timer = New-Object System.Windows.Forms.Timer
 $Timer.Interval = 3000
 $Timer.Add_Tick({
     try {
-        $State = Invoke-RestMethod -Uri "http://127.0.0.1:4820/v1/state" -TimeoutSec 1
+        $State = Get-CapslockState
         $Pending = [int]$State.pendingApprovals
         $Tray.Text = "CAPSLOCK · $($State.frontmostApp)"
         if ($Pending -gt $LastPending) {

@@ -40,7 +40,7 @@ flowchart LR
     Overlay --> Games["Games & 3D Worlds<br/>Steam · Epic · UE5 · Web"]
     Overlay --> Squad["Friends & Voice<br/>1-Click Join · E2EE Opus"]
     Overlay --> Agents["AI Agent Mesh<br/>1-Click Human Approval"]
-    Games <--> Bridge["Local :4820 Bridge<br/>Live Sliders · HUD · Ghosts"]
+    Games <--> Bridge["Local :1337 Bridge<br/>Live Sliders · HUD · Ghosts"]
     Agents --> Bridge
 ```
 
@@ -105,7 +105,7 @@ Native engine starters for **Unreal Engine 5**, **Godot 4**, and **Unity** live 
 | Folder | What's Inside |
 | :--- | :--- |
 | `Sources/ShiftOverlay/` | Native macOS Swift 6 app (`Capslock.app`) |
-| `crates/` | Zero-dependency Rust core, OS backends, and `:4820` bridge (`capslock`) |
+| `crates/` | Zero-dependency Rust core, OS backends, and `:1337` bridge (`capslock`) |
 | `platforms/` | Deep install packs for Omarchy, Linux/SteamOS, and Windows 11 |
 | `party-relay/` | Cloudflare Durable Objects E2EE party chat & WebRTC Opus voice relay |
 | `sdk/js/` & `spec/` | `capslock/0.1` protocol spec, JSON schemas, JS/TS SDK, engine adapters |

@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        store.setupCatalog()
 
         let overlay = OverlayPanelController(store: store)
         let hud = PinnedHUDPanelController(store: store)

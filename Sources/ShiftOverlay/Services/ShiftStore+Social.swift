@@ -470,6 +470,7 @@ extension ShiftStore {
     }
 
     func handleIncomingShiftURL(_ url: URL) {
+        if handleGameLink(url) { return }
         importShiftInviteLink(url.absoluteString)
     }
 

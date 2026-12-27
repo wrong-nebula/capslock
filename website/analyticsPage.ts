@@ -332,8 +332,9 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
 
     .stats-counts {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px 5%;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+      align-items: start;
+      gap: 24px 4%;
       margin-top: 24px;
     }
     .stats-counts table {
@@ -611,11 +612,13 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           <span id="catalog-meta">CAPSLOCK</span>
         </header>
 
+        <dl id="kpi-plays"></dl>
+
         <div class="stats-time" style="margin-top:16px">
           <div class="seg-pills" role="group" aria-label="Game metric">
-            <button type="button" data-gmetric="topViewed" aria-pressed="true">Views</button>
-            <button type="button" data-gmetric="topPortalLaunches" aria-pressed="false">CAPSLOCK</button>
-            <button type="button" data-gmetric="topBrowserPlays" aria-pressed="false">Browser</button>
+            <button type="button" data-gmetric="topPlays" aria-pressed="true">Plays</button>
+            <button type="button" data-gmetric="topViewed" aria-pressed="false">Views</button>
+            <button type="button" data-gmetric="topPortalLaunches" aria-pressed="false">App links</button>
             <button type="button" data-gmetric="topRemixes" aria-pressed="false">Remix</button>
           </div>
           <span id="search-total-meta"></span>
@@ -626,7 +629,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
             <thead>
               <tr>
                 <th scope="col">Top games</th>
-                <th scope="col" id="games-col-head">Views</th>
+                <th scope="col" id="games-col-head">Plays</th>
               </tr>
             </thead>
             <tbody id="games-table-body"></tbody>
@@ -635,10 +638,19 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
             <thead>
               <tr>
                 <th scope="col">Top searches</th>
-                <th scope="col">Queries</th>
+                <th scope="col">Queries · picked a game</th>
               </tr>
             </thead>
             <tbody id="searches-table-body"></tbody>
+          </table>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Searched, not in catalog</th>
+                <th scope="col">Queries</th>
+              </tr>
+            </thead>
+            <tbody id="missed-table-body"></tbody>
           </table>
         </div>
 
@@ -677,7 +689,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       const shareBannerUrl = document.getElementById('share-banner-url');
 
       let currentRange = '7d';
-      let currentGameMetric = 'topViewed';
+      let currentGameMetric = 'topPlays';
       let lastReport = null;
       let shareToken = '';
 
@@ -874,8 +886,8 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         const colHead = document.getElementById('games-col-head');
         const labels = {
           topViewed: 'Views',
-          topPortalLaunches: 'Launches',
-          topBrowserPlays: 'Plays',
+          topPortalLaunches: 'Clicks',
+          topPlays: 'Plays · avg. time',
           topRemixes: 'Remixes',
         };
         if (colHead) colHead.textContent = labels[currentGameMetric] || 'Count';
@@ -889,7 +901,8 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           .map(
             (r) =>
               '<tr><th scope="row"><a href="/play/' + encodeURIComponent(r.label) + '" target="_blank" rel="noopener">' +
-              esc(r.label) + '</a></th><td>' + fmtNum(r.value) + '</td></tr>'
+              esc(r.label) + '</a></th><td>' + fmtNum(r.value) +
+              (currentGameMetric === 'topPlays' ? ' · ' + (r.avgSeconds ? fmtDur(r.avgSeconds) : 'n/a') : '') + '</td></tr>'
           )
           .join('');
       }
@@ -1021,6 +1034,16 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         );
         renderClayRanking(document.getElementById('sources-list'), 'Sources', report.sources, Math.max(1, a.sessions || 0));
 
+        const pl = report.plays || {};
+        document.getElementById('kpi-plays').innerHTML = [
+          ['Plays (site / app)', fmtNum(pl.web) + ' / ' + fmtNum(pl.app)],
+          ['Site players back on 2+ days', fmtNum(pl.repeatPlayers) + ' of ' + fmtNum(pl.players)],
+          ['Avg. play, where measured', pl.measured ? fmtDur(pl.avgSeconds) : 'n/a'],
+          ['App opens', fmtNum(pl.appOpens)],
+        ]
+          .map(([dt, dd]) => '<div><dt>' + dt + '</dt><dd>' + dd + '</dd></div>')
+          .join('');
+
         renderGamesTable();
 
         document.getElementById('search-total-meta').textContent = fmtNum(acq.searches) + ' searches';
@@ -1030,7 +1053,15 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           sBody.innerHTML =
             sRows.length === 0
               ? '<tr><td colspan="2" style="text-align:left;color:var(--muted)">No searches yet</td></tr>'
-              : sRows.map((r) => '<tr><th scope="row">' + esc(r.label) + '</th><td>' + fmtNum(r.value) + '</td></tr>').join('');
+              : sRows.map((r) => '<tr><th scope="row">' + esc(r.label) + '</th><td>' + fmtNum(r.value) + ' · ' + fmtNum(r.picks) + '</td></tr>').join('');
+        }
+        const mBody = document.getElementById('missed-table-body');
+        if (mBody) {
+          const mRows = Array.isArray(report.missedSearches) ? report.missedSearches : [];
+          mBody.innerHTML =
+            mRows.length === 0
+              ? '<tr><td colspan="2" style="text-align:left;color:var(--muted)">None yet</td></tr>'
+              : mRows.map((r) => '<tr><th scope="row">' + esc(r.label) + '</th><td>' + fmtNum(r.value) + '</td></tr>').join('');
         }
 
         renderClayRanking(document.getElementById('areas-list'), 'Areas used', report.areas, Math.max(1, a.sessions || 0));

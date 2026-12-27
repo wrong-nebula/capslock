@@ -20,7 +20,7 @@ fn http_bridge_conformance_end_to_end() {
     let state = Mutex::new(BridgeState::new(
         "capslock-omarchy",
         "linux",
-        4820,
+        1337,
         ThemePalette::openmono(),
         builtin_web_worlds(),
     ));

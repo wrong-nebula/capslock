@@ -54,6 +54,10 @@ extension ShiftStore {
             self?.runningGameIDs = running
             self?.rebuildContinuePlayingTargets()
         }
+        playtimeTracker.onWebSessionClosed = { [weak self] gameID, seconds in
+            guard let self, let slug = self.webEntry(withID: gameID)?.catalogSlug else { return }
+            self.usageStats.notePlayEnded(slug: slug, seconds: seconds)
+        }
         playtimeTracker.onAppLaunched = { [weak self] _ in
             self?.tickPlaytimeTracking()
         }
@@ -365,7 +369,10 @@ extension ShiftStore {
 
     func rebuildContinuePlayingTargets() {
         var allByID: [String: GameDetailTarget] = [:]
-        allByID.reserveCapacity(playableWebEntries.count + experiences.count)
+        allByID.reserveCapacity(catalogGames.count + playableWebEntries.count + experiences.count)
+        for game in catalogGames where isGameRunning(game.id) || stats(for: game.id).lastPlayedAt != nil {
+            allByID[game.id] = makeDetailTarget(for: game)
+        }
         for web in playableWebEntries {
             allByID[web.id] = makeDetailTarget(for: web)
         }
@@ -409,7 +416,7 @@ extension ShiftStore {
             return
         }
         guard let id = focusedPlayItemID ?? orderedPlayItemIDs.first else { return }
-        if let web = playableWebEntries.first(where: { $0.id == id }) {
+        if let web = webEntry(withID: id) {
             launchPlayableWeb(web)
             recordGameLaunch(gameID: web.id, title: web.title, filePath: nil, isWeb: true)
         } else if let exp = experiences.first(where: { $0.id == id }) {
@@ -420,7 +427,7 @@ extension ShiftStore {
 
     func openDetailForFocusedPlayItem() {
         guard let id = focusedPlayItemID ?? orderedPlayItemIDs.first else { return }
-        if let web = playableWebEntries.first(where: { $0.id == id }) {
+        if let web = webEntry(withID: id) {
             openGameDetail(for: web)
         } else if let exp = experiences.first(where: { $0.id == id }) {
             openGameDetail(for: exp)
@@ -430,7 +437,7 @@ extension ShiftStore {
     func toggleFavoriteOnFocusedPlayItem() {
         let targetID = selectedGameDetail?.id ?? focusedPlayItemID ?? orderedPlayItemIDs.first
         guard let id = targetID else { return }
-        if let web = playableWebEntries.first(where: { $0.id == id }) {
+        if let web = webEntry(withID: id) {
             toggleFavorite(web.id, title: web.title)
         } else if let exp = experiences.first(where: { $0.id == id }) {
             toggleFavorite(exp.id, title: exp.title)

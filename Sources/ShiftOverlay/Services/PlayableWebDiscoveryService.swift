@@ -29,96 +29,23 @@ struct PlayableWebDiscoveryService: Sendable {
                 req.timeoutInterval = 2.5
                 if let (respData, _) = try? await URLSession.shared.data(for: req),
                    let entries = try? JSONDecoder().decode([PlayableWebEntry].self, from: respData) {
-                    fetched.append(contentsOf: entries)
+                    // A private feed can never pass itself off as the public catalog.
+                    fetched.append(contentsOf: entries.map { entry in
+                        var entry = entry
+                        entry.catalogSlug = nil
+                        return entry
+                    })
                 }
             }
         }
 
-        // 2. Unified CAPSLOCK + Clay live feed + itch.io HTML5 + Hugging Face Spaces in parallel
-        async let capslockUnified = fetchCapslockUnifiedFeed(limit: 16)
+        // 2. itch.io HTML5 + Hugging Face Spaces in parallel (the CAPSLOCK catalog has its own service)
         async let itchLive = fetchLiveItchHTML5Games(limit: 4)
         async let hfLive = fetchLiveHFGameSpaces(limit: 4)
-        fetched.append(contentsOf: await capslockUnified)
         fetched.append(contentsOf: await itchLive)
         fetched.append(contentsOf: await hfLive)
 
         return fetched
-    }
-
-    private func fetchCapslockUnifiedFeed(limit: Int) async -> [PlayableWebEntry] {
-        struct FeedEnvelope: Decodable {
-            let games: [FeedGameDTO]?
-        }
-        struct FeedGameDTO: Decodable {
-            let id: String?
-            let slug: String
-            let title: String
-            let tagline: String?
-            let authorHandle: String?
-            let sourceKind: String?
-            let platform: String?
-            let genre: String?
-            let playUrl: String
-            let thumbnailUrl: String?
-            let hasDailySeed: Bool?
-            let hasLiveControls: Bool?
-            let tags: [String]?
-        }
-
-        let endpoints = [
-            "https://capslock.run/api/v1/feed?limit=\(limit)",
-            "https://clay.wrong.systems/api/v1/capslock/feed?limit=\(min(limit, 12))"
-        ]
-
-        for rawURL in endpoints {
-            guard let url = URL(string: rawURL) else { continue }
-            var req = URLRequest(url: url)
-            req.timeoutInterval = 3.5
-            req.setValue("CAPSLOCK-macOS/0.2", forHTTPHeaderField: "User-Agent")
-
-            guard let (data, resp) = try? await URLSession.shared.data(for: req),
-                  let http = resp as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode),
-                  let envelope = try? JSONDecoder().decode(FeedEnvelope.self, from: data),
-                  let games = envelope.games,
-                  !games.isEmpty else {
-                continue
-            }
-
-            return games.map { g in
-                let inferredPlatform = Self.inferPlatform(from: g.playUrl)
-                let platform: WebGamePlatform = (g.sourceKind == "clay" || g.platform == "clay")
-                    ? .clay
-                    : inferredPlatform
-                let authorTag = g.authorHandle.map { "@\($0)" } ?? "community"
-                let liveNote = (g.hasLiveControls ?? false) ? " · CAPSLOCK Live Sliders" : ""
-                let subtitle = {
-                    if let t = g.tagline, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        return "\(t) · \(authorTag)\(liveNote)"
-                    }
-                    return "Published by \(authorTag)\(liveNote)"
-                }()
-
-                return PlayableWebEntry(
-                    id: g.id ?? "registry-\(g.slug)",
-                    title: g.title,
-                    subtitle: subtitle,
-                    platform: platform,
-                    genre: g.genre ?? (platform == .clay ? "WebGPU · Clay" : "Hosted Web · CAPSLOCK"),
-                    urlString: g.playUrl,
-                    hasDailySeed: g.hasDailySeed ?? true,
-                    activePlayers: (g.hasLiveControls ?? false) ? 28 : 16,
-                    isUserPinned: false,
-                    tags: g.tags ?? ["webgpu", "daily-seed"],
-                    sessionMinutes: 6,
-                    juiceScore: (g.hasLiveControls ?? false) ? 94 : 88,
-                    isMultiplayer: true,
-                    isCreative: platform == .clay,
-                    thumbnailURL: g.thumbnailUrl
-                )
-            }
-        }
-        return []
     }
 
     static func todayUTCDateString() -> String {

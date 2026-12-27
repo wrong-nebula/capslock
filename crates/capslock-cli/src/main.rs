@@ -17,7 +17,7 @@ use capslock_core::bridge::{
 use capslock_core::json::{self, JsonValue};
 use capslock_core::parsers;
 use capslock_core::protocol::{
-    DEFAULT_BRIDGE_PORT, GhostReceipt, PortalUri, SPEC_VERSION, ThemePalette, builtin_web_worlds,
+    BRIDGE_PORTS, DEFAULT_BRIDGE_PORT, GhostReceipt, PortalUri, SPEC_VERSION, ThemePalette, builtin_web_worlds,
     validate_manifest_json,
 };
 use capslock_platform::{
@@ -88,10 +88,10 @@ USAGE:
   capslock <COMMAND> [OPTIONS]
 
 COMMANDS:
-  daemon [--port 4820]         Run the 127.0.0.1:4820 local bridge + live OS/theme watcher
-  overlay [--port 4820]        Open or toggle the translucent CAPSLOCK Command Overlay
-  hud [--port 4820]            Open or toggle the compact floating in-game HUD strip
-  status [--json|--waybar|--walker] [--port 4820]
+  daemon [--port 1337]         Run the local bridge (1337, or 4820 if taken) + live OS/theme watcher
+  overlay [--port 1337]        Open or toggle the translucent CAPSLOCK Command Overlay
+  hud [--port 1337]            Open or toggle the compact floating in-game HUD strip
+  status [--json|--waybar|--walker] [--port 1337]
                                Query live bridge state (Waybar & Walker native feeds)
   discover [--json]            Scan Steam/Proton, Epic/Heroic, UE5, Godot, and web worlds
   launch <id-or-url>           Launch a world via Chrome App Mode, Steam, GameMode, or shell
@@ -107,22 +107,41 @@ COMMANDS:
     );
 }
 
-fn parse_port(args: &[String]) -> u16 {
+/// The port given with `--port`, if any.
+fn explicit_port(args: &[String]) -> Option<u16> {
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--port"
             && let Some(val) = args.get(i + 1)
             && let Ok(port) = val.parse::<u16>()
         {
-            return port;
+            return Some(port);
         }
         i += 1;
     }
-    DEFAULT_BRIDGE_PORT
+    None
+}
+
+/// Where the running CAPSLOCK bridge is: `--port` if given, else the first known port that answers
+/// as CAPSLOCK. Another program on 1337 is never mistaken for it.
+fn client_port(args: &[String]) -> u16 {
+    explicit_port(args).unwrap_or_else(|| running_bridge_port().unwrap_or(DEFAULT_BRIDGE_PORT))
+}
+
+fn running_bridge_port() -> Option<u16> {
+    BRIDGE_PORTS.into_iter().find(|&port| {
+        http_local_get(port, "/v1/spec").is_ok_and(|body| {
+            json::parse(&body).is_ok_and(|spec| {
+                spec.str_field("spec")
+                    .is_some_and(|version| version.starts_with("capslock/"))
+            })
+        })
+    })
 }
 
 fn cmd_daemon(desktop: DesktopKind, args: &[String]) -> Result<(), String> {
-    let port = parse_port(args);
+    let explicit = explicit_port(args);
+    let ports = explicit.map_or_else(|| BRIDGE_PORTS.to_vec(), |port| vec![port]);
     let theme = resolve_theme(desktop);
     let catalog = discover_all_worlds(desktop);
     let world_count = catalog.len();
@@ -130,13 +149,16 @@ fn cmd_daemon(desktop: DesktopKind, args: &[String]) -> Result<(), String> {
     let state = Arc::new(Mutex::new(BridgeState::new(
         desktop.client_name(),
         desktop.target_key(),
-        port,
+        ports[0],
         theme,
         catalog,
     )));
 
-    let server = BridgeServer::start(Arc::clone(&state), port)
-        .map_err(|e| format!("failed to bind 127.0.0.1:{port}: {e}"))?;
+    let server = match explicit {
+        Some(port) => BridgeServer::start(Arc::clone(&state), port),
+        None => BridgeServer::start_on_first_free(&state, &ports),
+    }
+    .map_err(|e| format!("failed to start the local bridge on {ports:?}: {e}"))?;
     let bound = server.addr();
 
     eprintln!(
@@ -207,14 +229,14 @@ fn cmd_daemon(desktop: DesktopKind, args: &[String]) -> Result<(), String> {
 }
 
 fn cmd_open_ui(desktop: DesktopKind, args: &[String], compact_hud: bool) -> Result<(), String> {
-    let port = parse_port(args);
+    let port = client_port(args);
     let msg = open_overlay(desktop, port, compact_hud)?;
     println!("{msg}");
     Ok(())
 }
 
 fn cmd_status(desktop: DesktopKind, args: &[String]) {
-    let port = parse_port(args);
+    let port = client_port(args);
     let waybar = args.iter().any(|a| a == "--waybar");
     let walker = args.iter().any(|a| a == "--walker");
     let as_json = args.iter().any(|a| a == "--json");
@@ -385,7 +407,7 @@ fn cmd_portal(desktop: DesktopKind, args: &[String]) -> Result<(), String> {
                 "portal",
                 json::quote_str(task.as_deref().unwrap_or("Portal agent handoff"))
             );
-            let resp = http_local_post(DEFAULT_BRIDGE_PORT, "/v1/relay", &body)?;
+            let resp = http_local_post(client_port(&[]), "/v1/relay", &body)?;
             println!("{resp}");
             Ok(())
         }
@@ -400,7 +422,7 @@ fn cmd_approval_decision(
     let id = args
         .first()
         .ok_or_else(|| "usage: capslock approve|reject <approval-id>".to_owned())?;
-    let port = parse_port(args);
+    let port = client_port(args);
     let path = if approve {
         "/v1/approvals/approve"
     } else {
@@ -521,7 +543,7 @@ fn cmd_verify(args: &[String]) -> Result<(), String> {
 fn cmd_doctor(desktop: DesktopKind) {
     let theme = resolve_theme(desktop);
     let worlds = discover_all_worlds(desktop);
-    let bridge_online = http_local_get(DEFAULT_BRIDGE_PORT, "/v1/spec").is_ok();
+    let bridge_port = running_bridge_port();
 
     println!("CAPSLOCK Doctor ({SPEC_VERSION})");
     println!("  Desktop:        {}", desktop.label());
@@ -529,8 +551,8 @@ fn cmd_doctor(desktop: DesktopKind) {
     println!("  Config Dir:     {}", config_dir(desktop).display());
     println!("  Active Theme:   {} (accent {})", theme.name, theme.accent);
     println!(
-        "  Bridge :4820:   {}",
-        if bridge_online { "ONLINE" } else { "OFFLINE" }
+        "  Bridge:         {}",
+        bridge_port.map_or_else(|| "OFFLINE".to_owned(), |port| format!("ONLINE on :{port}"))
     );
     println!("  Worlds Found:   {}", worlds.len());
 

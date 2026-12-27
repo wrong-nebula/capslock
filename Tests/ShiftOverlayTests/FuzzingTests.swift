@@ -70,7 +70,7 @@ struct FuzzingTests {
                 let body = i % 5 == 0
                     ? #"{"from":"\#(rng.nextFuzzString(maxLength: 18).replacingOccurrences(of: "\"", with: ""))","to":"claude","message":"hello\nworld"}"#
                     : rng.nextFuzzString(maxLength: 120)
-                raw = "\(method) \(path) HTTP/1.1\r\nHost: 127.0.0.1:4820\r\n\r\n\(body)"
+                raw = "\(method) \(path) HTTP/1.1\r\nHost: 127.0.0.1:1337\r\n\r\n\(body)"
             }
 
             let response = await daemon.routeHTTP(raw)

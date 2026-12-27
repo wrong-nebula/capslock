@@ -126,7 +126,7 @@
           <div class="sub">Interactive <code>/.well-known/capslock.json</code> validator &amp; live local overlay bridge tester</div>
         </div>
       </div>
-      <div id="daemonPill" class="pill"><span class="dot"></span><span>Overlay Daemon: Checking :4820…</span></div>
+      <div id="daemonPill" class="pill"><span class="dot"></span><span>Overlay Daemon: Checking :1337…</span></div>
     </header>
 
     <div class="presets" id="presets"></div>
@@ -147,7 +147,7 @@
         <h2>Generated capslock:// Portal URI</h2>
         <div id="portalPreview" class="mono"></div>
 
-        <h2>Live Local Bridge (127.0.0.1:4820)</h2>
+        <h2>Live Local Bridge (127.0.0.1:1337)</h2>
         <div class="bridge-actions">
           <button class="primary" id="btnProbe">Probe /v1/spec</button>
           <button id="btnSession">Start Session</button>
@@ -287,7 +287,7 @@
     async function probe() {
       try {
         const t0 = performance.now();
-        const res = await fetch("http://127.0.0.1:4820/v1/spec");
+        const res = await fetch("http://127.0.0.1:1337/v1/spec");
         const data = await res.json();
         const ms = (performance.now() - t0).toFixed(1);
         daemonPill.className = "pill live";
@@ -295,7 +295,7 @@
         log(`GET /v1/spec -> 200 OK (${ms}ms): ${JSON.stringify(data)}`);
       } catch {
         daemonPill.className = "pill";
-        daemonPill.innerHTML = `<span class="dot"></span><span>Overlay Daemon: Offline (:4820)</span>`;
+        daemonPill.innerHTML = `<span class="dot"></span><span>Overlay Daemon: Offline (:1337)</span>`;
         log("GET /v1/spec -> Offline (start Capslock.app to test live bridge)");
       }
     }
@@ -304,43 +304,43 @@
     document.getElementById("btnSession").onclick = async () => {
       const m = refresh(); if (!m) return;
       try {
-        const res = await fetch("http://127.0.0.1:4820/v1/live/session", {
+        const res = await fetch("http://127.0.0.1:1337/v1/live/session", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ gameId: m.id, title: m.name, platform: "capslock/0.1", url: m.launch?.url, tunables: m.tunables || [] })
         });
         log(`POST /v1/live/session -> ${res.status}: ${await res.text()}`);
-      } catch { log("POST /v1/live/session -> Offline (:4820)"); }
+      } catch { log("POST /v1/live/session -> Offline (:1337)"); }
     };
     document.getElementById("btnSplit").onclick = async () => {
       const m = refresh(); if (!m) return;
       try {
-        const res = await fetch("http://127.0.0.1:4820/v1/live/telemetry", {
+        const res = await fetch("http://127.0.0.1:1337/v1/live/telemetry", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ gameId: m.id, score: 9420, elapsedMs: 28410, deltaMs: -420, state: "playing", rivalName: "Kai Sato", checkpoint: "8/12", speedKmh: 108.4 })
         });
         log(`POST /v1/live/telemetry (-0.42s · 8/12 · 108.4 km/h) -> ${res.status}`);
-      } catch { log("POST /v1/live/telemetry -> Offline (:4820)"); }
+      } catch { log("POST /v1/live/telemetry -> Offline (:1337)"); }
     };
     document.getElementById("btnAction").onclick = async () => {
       const m = refresh(); if (!m) return;
       const actionId = (m.actions && m.actions[0]?.id) || "restart-drop";
       try {
-        const res = await fetch("http://127.0.0.1:4820/v1/live/action", {
+        const res = await fetch("http://127.0.0.1:1337/v1/live/action", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ gameId: m.id, actionId })
         });
         log(`POST /v1/live/action (${actionId}) -> ${res.status}`);
-      } catch { log("POST /v1/live/action -> Offline (:4820)"); }
+      } catch { log("POST /v1/live/action -> Offline (:1337)"); }
     };
     document.getElementById("btnGate").onclick = async () => {
       const m = refresh(); if (!m) return;
       try {
-        const res = await fetch("http://127.0.0.1:4820/v1/relay", {
+        const res = await fetch("http://127.0.0.1:1337/v1/relay", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ from: "@kai/grok", to: "@you/savi", message: `Proposed live prefab update for ${m.name}` })
         });
         log(`POST /v1/relay (Human Gate) -> ${res.status}: ${await res.text()}`);
-      } catch { log("POST /v1/relay -> Offline (:4820)"); }
+      } catch { log("POST /v1/relay -> Offline (:1337)"); }
     };
     probe();
   </script>

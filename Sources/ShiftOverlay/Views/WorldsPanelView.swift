@@ -3,6 +3,7 @@ import SwiftUI
 struct WorldsPanelView: View {
     enum Filter: String, CaseIterable, Identifiable {
         case all = "All"
+        case library = "Library"
         case favorites = "Favorites ★"
         case dailySeed = "Daily Seed"
         case playableWeb = "Playable Web"
@@ -49,10 +50,12 @@ struct WorldsPanelView: View {
                 base = store.playableWebEntries
             }
         case .favorites:
-            base = store.playableWebEntries.filter { store.isFavorite($0.id) }
+            let known = Set(store.playableWebEntries.map(\.id))
+            base = (store.playableWebEntries + store.catalogGames.filter { !known.contains($0.id) })
+                .filter { store.isFavorite($0.id) }
         case .dailySeed:
             base = store.playableWebEntries.filter(\.hasDailySeed)
-        case .steam, .enginesVR:
+        case .library, .steam, .enginesVR:
             base = []
         }
         return sortWebEntries(base)
@@ -232,6 +235,10 @@ struct WorldsPanelView: View {
             ScrollViewReader { scrollProxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
+                        if selectedFilter == .library {
+                            GameLibraryView(store: store, columns: gridColumns)
+                        }
+
                         // =====================================================
                         // 0. CONTINUE PLAYING & LIVE RUNNING GAMES SHELF
                         // =====================================================
@@ -394,7 +401,7 @@ struct WorldsPanelView: View {
                         // =====================================================
                         // 4. FILTERED LIBRARY GRID (FAVORITES / STEAM / ENGINES & VR)
                         // =====================================================
-                        if selectedFilter != .all && !filteredLocalExperiences.isEmpty {
+                        if selectedFilter != .all && selectedFilter != .library && !filteredLocalExperiences.isEmpty {
                             VStack(alignment: .leading, spacing: 11) {
                                 Text("LIBRARY · \(selectedFilter.rawValue.uppercased())")
                                     .font(ShiftTypography.mono(10.5, weight: .bold))
@@ -430,8 +437,22 @@ struct WorldsPanelView: View {
                     .padding(.vertical, 16)
                 }
                 .scrollIndicators(.hidden)
-                .onAppear { syncOrderedPlayIDs() }
-                .onChange(of: selectedFilter) { _, _ in syncOrderedPlayIDs() }
+                .onAppear {
+                    store.isBrowsingLibrary = selectedFilter == .library
+                    syncOrderedPlayIDs()
+                }
+                .onDisappear { store.isBrowsingLibrary = false }
+                .onChange(of: selectedFilter) { _, filter in
+                    store.isBrowsingLibrary = filter == .library
+                    syncOrderedPlayIDs()
+                }
+                .onChange(of: store.catalogQuery) { _, _ in
+                    syncOrderedPlayIDs()
+                    store.focusedPlayItemID = store.catalogQuery.isEmpty ? nil : store.orderedPlayItemIDs.first
+                    store.catalogSearchChanged()
+                }
+                .onChange(of: store.catalogTag) { _, _ in syncOrderedPlayIDs() }
+                .onChange(of: store.catalogGames.count) { _, _ in syncOrderedPlayIDs() }
                 .onChange(of: selectedWebPlatform) { _, _ in syncOrderedPlayIDs() }
                 .onChange(of: store.librarySort) { _, _ in syncOrderedPlayIDs() }
                 .onChange(of: store.playableWebEntries.count) { _, _ in syncOrderedPlayIDs() }
@@ -539,6 +560,14 @@ struct WorldsPanelView: View {
     // MARK: - Focus & Sorting Helpers
 
     private func syncOrderedPlayIDs() {
+        if selectedFilter == .library {
+            let ids = store.visibleCatalogGames.map(\.id)
+            store.orderedPlayItemIDs = ids
+            if let current = store.focusedPlayItemID, !ids.contains(current) {
+                store.focusedPlayItemID = ids.first
+            }
+            return
+        }
         var ids: [String] = []
         ids.append(contentsOf: filteredWebEntries.map(\.id))
         if selectedFilter != .all {
@@ -793,7 +822,7 @@ private struct PlayHeroBannerCard: View {
 
                     Spacer()
 
-                    let displayHost = hero.platformLabel == "127.0.0.1" ? "LOCAL :4820" : hero.platformLabel
+                    let displayHost = hero.platformLabel == "127.0.0.1" ? "LOCAL" : hero.platformLabel
                     PlayTileChrome.glassPill("\(displayHost) · ~\(hero.sessionMinutes)m")
                 }
 
@@ -1045,7 +1074,7 @@ private struct PlayRailTileView: View {
     }
 }
 
-private struct PlayWebCoverTileView: View {
+struct PlayWebCoverTileView: View {
     let store: ShiftStore
     let entry: PlayableWebEntry
     @State private var isHovered = false
@@ -1077,10 +1106,13 @@ private struct PlayWebCoverTileView: View {
                     if isRunning {
                         PlayTileChrome.runningBadge(palette: palette)
                     } else {
-                        PlayTileChrome.glassTag(entry.platform.displayName.uppercased())
+                        PlayTileChrome.glassTag(
+                            entry.catalogSlug != nil && entry.platform == .local
+                                ? "WEB" : entry.platform.displayName.uppercased()
+                        )
                     }
 
-                    if entry.hasDailySeed && !store.compactGridMode {
+                    if entry.hasDailySeed && entry.catalogSlug == nil && !store.compactGridMode {
                         Text("★ SEED")
                             .font(ShiftTypography.mono(9, weight: .bold))
                             .foregroundStyle(palette.terminalGreenInk)
@@ -1107,7 +1139,11 @@ private struct PlayWebCoverTileView: View {
                                     .font(.system(size: 10))
                                     .foregroundStyle(palette.terminalGreen)
                             }
-                            PlayTileChrome.glassTag(st.playMinutes >= 1 ? st.playtimeLabel : "~\(entry.sessionMinutes)m")
+                            if st.playMinutes >= 1 {
+                                PlayTileChrome.glassTag(st.playtimeLabel)
+                            } else if entry.catalogSlug == nil {
+                                PlayTileChrome.glassTag("~\(entry.sessionMinutes)m")
+                            }
                         }
                     }
                 }

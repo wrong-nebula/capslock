@@ -2,7 +2,7 @@
 # Attach as an Autoload singleton. Silently no-ops if no local overlay daemon is running.
 extends Node
 
-const ENDPOINT := "http://127.0.0.1:4820"
+const ENDPOINT := "http://127.0.0.1:1337"
 var game_id: String = "godot-world"
 var _http: HTTPRequest
 

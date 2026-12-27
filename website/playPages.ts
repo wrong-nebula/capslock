@@ -799,7 +799,7 @@ export function renderGamesDirectoryHtml(
         <p class="spotlight-desc">${escapeHtml(featured.tagline)}</p>
         ${featuredGhostStrip}
         <div class="spotlight-actions">
-          <a class="btn btn-primary" href="${escapeHtml(featured.playPageUrl)}" data-cl-track="browser_play" data-cl-target="${escapeHtml(featured.slug)}">
+          <a class="btn btn-primary" href="${escapeHtml(featured.playPageUrl)}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
             <span>Race today’s seed</span>
           </a>
@@ -1565,6 +1565,10 @@ export function renderGamesDirectoryHtml(
         <h2>Open web discovery</h2>
         <p>Powered by <a href="/.well-known/capslock.json">capslock/0.1</a>, Cloudflare Workers AI semantic embeddings, and <a href="https://clay.now" target="_blank" rel="noopener">Clay.now</a> creative taste profiles. Machine-readable catalog at <a href="/llms.txt">/llms.txt</a> and <a href="/sitemap.xml">/sitemap.xml</a>.</p>
       </div>
+      <div>
+        <h2>What we count</h2>
+        <p>We count which games get played, for how long, and what people search for, so we know what to add next. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing.</p>
+      </div>
     </footer>
   </div>
 
@@ -1616,6 +1620,8 @@ export function renderGamesDirectoryHtml(
     let semanticTimer = 0;
     let semanticReqId = 0;
     let semanticHitsMap = new Map();
+    let shownCount = 0;
+    let directMatchCount = 0;
 
     function passesFilter(item, filter) {
       if (filter === 'all') return true;
@@ -1637,6 +1643,7 @@ export function renderGamesDirectoryHtml(
       const tokens = q ? q.split(/[^a-z0-9]+/).filter(Boolean) : [];
 
       let visibleCount = 0;
+      let directMatches = 0;
       if (spotlight) {
         const spotItem = {
           src: spotlight.getAttribute('data-source') || '',
@@ -1650,6 +1657,7 @@ export function renderGamesDirectoryHtml(
           (!q || spotHay.includes(q) || semanticHitsMap.has(spotSlug));
         spotlight.style.display = showSpot ? '' : 'none';
         if (showSpot) visibleCount++;
+        if (q && showSpot && spotHay.includes(q)) directMatches++;
       }
 
       const scored = [];
@@ -1682,6 +1690,7 @@ export function renderGamesDirectoryHtml(
           }
         }
 
+        if (localScore > 0) directMatches++;
         const sem = semanticHitsMap.get(item.slug);
         if (localScore > 0 || sem) {
           const finalScore = sem ? Math.max(localScore, sem.matchPct) + (localScore > 0 ? 15 : 0) : localScore;
@@ -1712,6 +1721,8 @@ export function renderGamesDirectoryHtml(
         grid.appendChild(frag);
       }
 
+      shownCount = visibleCount;
+      directMatchCount = directMatches;
       if (emptyState) emptyState.hidden = visibleCount > 0;
       const elapsed = Math.max(0.05, performance.now() - t0);
       if (telemetry && telemetryText && telemetryMode) {
@@ -1727,6 +1738,30 @@ export function renderGamesDirectoryHtml(
       }
     }
 
+    // Log a search once the person has stopped typing, not once per keystroke.
+    let searchLogTimer = 0;
+    let lastLoggedSearch = '';
+    function logSearchNow() {
+      window.clearTimeout(searchLogTimer);
+      const q = (searchInput ? searchInput.value : '').trim().toLowerCase().slice(0, 64);
+      if (q.length < 2 || q === lastLoggedSearch || !window.__capslockTrack) return;
+      lastLoggedSearch = q;
+      // With a source filter on, "no match" says nothing about the whole catalog.
+      window.__capslockTrack('search', q, String(shownCount), activeFilter === 'all' ? directMatchCount : undefined);
+    }
+    function scheduleSearchLog() {
+      window.clearTimeout(searchLogTimer);
+      searchLogTimer = window.setTimeout(logSearchNow, 1200);
+    }
+    document.addEventListener('click', (e) => {
+      const link = e.target instanceof Element ? e.target.closest('a[href*="/play/"]') : null;
+      const card = link ? link.closest('[data-slug]') : null;
+      const q = (searchInput ? searchInput.value : '').trim().toLowerCase().slice(0, 64);
+      if (!card || q.length < 2) return;
+      logSearchNow();
+      if (window.__capslockTrack) window.__capslockTrack('search_pick', card.getAttribute('data-slug'), q);
+    }, { capture: true, passive: true });
+
     async function runSemanticEdgeSearch(rawQ) {
       const q = rawQ.trim();
       if (q.length < 3) return;
@@ -1741,9 +1776,6 @@ export function renderGamesDirectoryHtml(
         if (telemetryMode && q === (searchInput ? searchInput.value.trim() : '')) {
           telemetryMode.textContent =
             data.elapsedMs + ' ms · ' + (data.mode === 'hybrid' ? 'Workers AI semantic (' + data.vectorCount + ' vectors)' : 'edge lexical');
-        }
-        if (window.__capslockTrack) {
-          window.__capslockTrack('search', q.slice(0, 64), String(data.hits.length));
         }
       } catch {
         // local bitmask results already shown
@@ -1771,6 +1803,7 @@ export function renderGamesDirectoryHtml(
             vibePopover.hidden = true;
             applyFilterAndRank(activeFilter, false);
             runSemanticEdgeSearch(q);
+            scheduleSearchLog();
           });
         });
       }
@@ -1778,6 +1811,7 @@ export function renderGamesDirectoryHtml(
         const val = searchInput.value;
         updateVibePopover();
         applyFilterAndRank(activeFilter, false);
+        scheduleSearchLog();
         window.clearTimeout(semanticTimer);
         if (val.trim().length >= 3) {
           semanticTimer = window.setTimeout(() => runSemanticEdgeSearch(val), 150);
@@ -1786,6 +1820,7 @@ export function renderGamesDirectoryHtml(
       if (searchInput.value.trim().length > 0) {
         applyFilterAndRank('all', false);
         runSemanticEdgeSearch(searchInput.value);
+        scheduleSearchLog();
       }
     }
 
@@ -3230,7 +3265,7 @@ export function renderPlayPageHtml(
           <div class="actions-main">
             ${
               canInlineEmbed
-                ? `<button type="button" class="btn btn-primary" id="play-now-btn" data-src="${escapeHtml(game.dailySeedUrl)}" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="inline">
+                ? `<button type="button" class="btn btn-primary" id="play-now-btn" data-src="${escapeHtml(game.dailySeedUrl)}">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
                     <span>${challengePlayLabel(challenge)}</span>
                   </button>`
@@ -3409,6 +3444,9 @@ export function renderPlayPageHtml(
     const embedLoader = document.getElementById('embed-loader');
     let activeFrame = null;
     let loadFallbackTimer = 0;
+    // How long the game was on screen. Hidden-tab time does not count.
+    let playedMs = 0;
+    let playVisibleSince = 0;
 
     function startInlinePlay() {
       if (!heroWrap || activeFrame) return;
@@ -3432,8 +3470,31 @@ export function renderPlayPageHtml(
       activeFrame = frame;
       if (modalWrap) modalWrap.setAttribute('data-theater', '1');
       if (window.__capslockTrack) window.__capslockTrack('browser_play', PLAY_GAME_META.slug, 'inline');
+      playedMs = 0;
+      playVisibleSince = document.hidden ? 0 : Date.now();
     }
+
+    function pausePlayClock() {
+      if (playVisibleSince) playedMs += Date.now() - playVisibleSince;
+      playVisibleSince = 0;
+    }
+    function reportPlayLength() {
+      pausePlayClock();
+      const seconds = Math.round(playedMs / 1000);
+      playedMs = 0;
+      if (seconds >= 3 && window.__capslockTrack) {
+        window.__capslockTrack('play_end', PLAY_GAME_META.slug, 'inline', seconds);
+      }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!activeFrame) return;
+      if (document.hidden) pausePlayClock();
+      else if (!playVisibleSince) playVisibleSince = Date.now();
+    });
+    window.addEventListener('pagehide', () => { if (activeFrame) reportPlayLength(); });
+
     function stopInlinePlay() {
+      if (activeFrame) reportPlayLength();
       window.clearTimeout(loadFallbackTimer);
       if (embedLoader) embedLoader.setAttribute('data-loading', '0');
       if (activeFrame) {

@@ -124,7 +124,7 @@
   <div class="bar">
     <div style="display:flex;align-items:center;gap:10px;">
       <strong style="font-size:14px;">NEON DASH</strong>
-      <span id="conn-pill" class="pill"><span class="dot"></span><span id="conn-label">Connecting to Capslock.app (:4820)...</span></span>
+      <span id="conn-pill" class="pill"><span class="dot"></span><span id="conn-label">Connecting to CAPSLOCK...</span></span>
       <span id="seed-pill" class="pill">Seed #—</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
@@ -255,7 +255,7 @@
       document.getElementById("status-msg").textContent = "Patch sent to CAPSLOCK [!] Menubar Approval Gate!";
     });
 
-    // Connect to local Shift.app (:4820)
+    // Connect to local CAPSLOCK
     ShiftLive.init({
       gameId: "neon-dash-demo",
       title: "Neon Dash · Shift Live",
@@ -266,7 +266,7 @@
         const pill = document.getElementById("conn-pill");
         const label = document.getElementById("conn-label");
         pill.classList.toggle("live", ok);
-        label.textContent = ok ? "CAPSLOCK :4820 LIVE" : "Standalone (Launch CAPSLOCK for HUD & Sliders)";
+        label.textContent = ok ? "CAPSLOCK LIVE" : "Standalone (Launch CAPSLOCK for HUD & Sliders)";
       },
       onParams: (updated) => {
         Object.assign(liveParams, updated);

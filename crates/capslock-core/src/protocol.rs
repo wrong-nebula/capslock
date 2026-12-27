@@ -10,7 +10,13 @@ use crate::sha256;
 pub const SPEC_VERSION: &str = "capslock/0.1";
 
 /// Default loopback port for the local CAPSLOCK overlay bridge.
-pub const DEFAULT_BRIDGE_PORT: u16 = 4820;
+pub const DEFAULT_BRIDGE_PORT: u16 = 1337;
+
+/// Port used before 1337. Still the fallback when 1337 is taken, and still probed by clients.
+pub const FALLBACK_BRIDGE_PORT: u16 = 4820;
+
+/// Bridge ports in the order daemons bind them and clients probe them.
+pub const BRIDGE_PORTS: [u16; 2] = [DEFAULT_BRIDGE_PORT, FALLBACK_BRIDGE_PORT];
 
 /// Maximum permitted manifest byte length (`64 KiB`).
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;

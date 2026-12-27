@@ -238,7 +238,7 @@
     flush();
   }
 
-  function trackEvent(kind, target, meta) {
+  function trackEvent(kind, target, meta, value) {
     if (!kind || !target) return;
     var now = Date.now();
     if (!current) loadOrInitSession(now);
@@ -264,6 +264,7 @@
         target: String(target).slice(0, 80),
         meta: meta ? String(meta).slice(0, 80) : '',
         visitor: current ? current.visitor : getBrowserKey(now),
+        value: typeof value === 'number' ? value : undefined,
       }),
     }).catch(function () {});
   }

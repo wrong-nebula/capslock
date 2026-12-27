@@ -386,7 +386,7 @@ extension ShiftStore {
         // Voice T0 Live Parameter Tuning: "set gravity to 0.6" / "set speed to 1.4"
         if let (paramKey, paramVal) = parseSetParamVoice(from: lower) {
             updateLiveParam(key: paramKey, value: paramVal, source: "Voice T0")
-            finishTrace(cleaned, tier: .t0Grammar, start: start, outcome: "Live-tuned \(paramKey) → \(String(format: "%.2f", paramVal)) (pushed to :4820)")
+            finishTrace(cleaned, tier: .t0Grammar, start: start, outcome: "Live-tuned \(paramKey) → \(String(format: "%.2f", paramVal)) (pushed to :\(daemonPort))")
             return
         }
         // Voice T0 Async Ghost Challenge: "challenge maya"
@@ -712,11 +712,12 @@ extension ShiftStore {
     func findPlayableWebEntry(matchingVoiceQuery query: String) -> PlayableWebEntry? {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return nil }
-        return playableWebEntries.first { entry in
+        let discovered = playableWebEntries.first { entry in
             entry.title.lowercased().contains(q)
                 || entry.platform.displayName.lowercased().contains(q)
                 || entry.platform.domain.lowercased().contains(q)
         }
+        return discovered ?? CapslockCatalogService.search(catalogGames, query: q, tag: nil).first
     }
 
     func parseSetParamVoice(from lower: String) -> (String, Double)? {

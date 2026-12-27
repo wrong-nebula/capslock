@@ -230,7 +230,7 @@ struct OverlayRootView: View {
                 .buttonStyle(ShiftMicroButtonStyle())
                 .help("Push-to-Talk Voice Control (\(store.activeVoiceShortcut?.displayString ?? "⌃⌥V"))")
 
-                // Unified Settings Popover (Themes, Shortcuts, Auto-HUD, :4820)
+                // Unified Settings Popover (Themes, Shortcuts, Auto-HUD, local bridge)
                 Button {
                     showingSettingsPopover.toggle()
                 } label: {
@@ -514,7 +514,7 @@ struct OverlayRootView: View {
                     Circle()
                         .fill(store.isLocalDaemonOnline ? palette.terminalGreen : palette.mutedText)
                         .frame(width: 7, height: 7)
-                    Text(store.isLocalDaemonOnline ? ":4820 LIVE" : ":4820 OFF")
+                    Text(":\(String(store.daemonPort)) \(store.isLocalDaemonOnline ? "LIVE" : "OFF")")
                         .font(ShiftTypography.mono(11, weight: .bold))
                         .foregroundStyle(store.isLocalDaemonOnline ? palette.terminalGreen : palette.mutedText)
                     if let pad = store.connectedGamepads.first {

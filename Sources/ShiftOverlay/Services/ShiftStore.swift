@@ -75,6 +75,21 @@ final class ShiftStore {
     var pendingLiveOpsPatches: [PendingLiveOpsPatch] = []
     var playableWebEntries: [PlayableWebEntry] = []
 
+    // Game Library (the capslock.run catalog, in the app)
+    var catalogGames: [PlayableWebEntry] = []
+    var catalogTags: [String] = []
+    var catalogQuery = ""
+    var isBrowsingLibrary = false
+    var catalogTag: String?
+    var catalogUpdatedAt = Date.distantPast
+    var isLoadingCatalog = false
+    @ObservationIgnored var catalogRefresh: Task<Void, Never>?
+    var catalogLoadFailed = false
+    var shareUsageStats = true
+
+    /// Port the local bridge is really listening on (1337, or 4820 when 1337 is taken).
+    var daemonPort = LocalMeshDaemonService.preferredPort
+
     // Recommendation Engine & Learned Local Taste Profile
     var selectedMood: RecommendationMood = .auto
     var tasteProfile: TasteProfile = .initial
@@ -159,6 +174,8 @@ final class ShiftStore {
     let extensionLoader = ExtensionLoaderService()
     let timelineService = SessionTimelineService()
     let webDiscovery = PlayableWebDiscoveryService()
+    let catalogService = CapslockCatalogService()
+    let usageStats = UsageStatsService()
     let recommendationEngine = WorldRecommendationEngine()
     let universalScanner = UniversalGameLibraryScanner()
     let libraryStatsService = LibraryStatsService()
@@ -235,6 +252,7 @@ final class ShiftStore {
         }
         hideDemoData = UserDefaults.standard.bool(forKey: Self.hideDemoDefaultsKey)
         launchAtLoginEnabled = launchAtLoginService.isEnabled
+        shareUsageStats = usageStats.isEnabled
         seedInitialData()
         setupLibraryStats()
         setupVoiceAndSkydive()
@@ -371,6 +389,8 @@ final class ShiftStore {
                 commands: all,
                 topProvider: { frecentTopCommands }
             )
+            // Library games show up once you search, or once you have used them.
+            .filter { $0.actionTag != "launch_catalog" || commandFrecency[$0.id] != nil }
         }
 
         return searchCoordinator.search(
@@ -393,6 +413,8 @@ final class ShiftStore {
         hasher.combine(pendingApprovalCount)
         hasher.combine(friends.count)
         hasher.combine(experiences.count)
+        hasher.combine(catalogGames.count)
+        hasher.combine(catalogUpdatedAt)
         hasher.combine(userExtensions.count)
         hasher.combine(integrations.count)
         let key = hasher.finalize()
@@ -738,7 +760,7 @@ final class ShiftStore {
             requiresApproval: needsApproval
         )
         Task {
-            await meshRelayService.postToLocalBridgeIfRunning(envelope)
+            await meshRelayService.postToLocalBridgeIfRunning(envelope, port: daemonPort)
         }
         partyRelayService.sendRemoteAgentRelay(
             fromHandle: fromAgent.handle,
@@ -989,6 +1011,11 @@ final class ShiftStore {
             if let exp = experiences.first(where: { $0.id == command.targetID }) {
                 launchExperience(exp)
             }
+        case "launch_catalog":
+            if let game = webEntry(withID: command.targetID) {
+                launchPlayableWeb(game)
+                recordGameLaunch(gameID: game.id, title: game.title, isWeb: true)
+            }
         case "run_workflow":
             if let wf = workflows.first(where: { $0.id == command.targetID }) {
                 runWorkflow(wf)
@@ -1236,6 +1263,20 @@ final class ShiftStore {
                 shortcutHint: nil,
                 targetID: exp.id,
                 actionTag: "launch_exp"
+            ))
+        }
+
+        for game in catalogGames {
+            commands.append(ShiftCommand(
+                id: "cat-\(game.id)",
+                title: game.title,
+                subtitle: game.subtitle,
+                category: .experience,
+                surface: .spawn,
+                badge: game.genre.uppercased(),
+                shortcutHint: nil,
+                targetID: game.id,
+                actionTag: "launch_catalog"
             ))
         }
 
@@ -1518,7 +1559,7 @@ final class ShiftStore {
             ExperienceItem(
                 id: "web-shift-demo",
                 title: "Neon Dash · CAPSLOCK Live Demo",
-                subtitle: "Local Canvas · capslock-live.js → :4820 · Daily Seed #\(Self.todayDailySeed())",
+                subtitle: "Local Canvas · capslock-live.js · Daily Seed #\(Self.todayDailySeed())",
                 surface: .spawn,
                 badge: "Live-Ops Demo",
                 launchURL: localDemoGameURL,
@@ -1664,7 +1705,7 @@ final class ShiftStore {
                 category: "Cross-Vendor Agent Network",
                 surface: .spawn,
                 protocolDescription: "Agent-agnostic relay: Claude ↔ GPT ↔ Grok ↔ Gemini ↔ Savi ↔ Muse",
-                endpointOrScheme: "shift.mesh.a2a/v1 · 127.0.0.1:4820",
+                endpointOrScheme: "shift.mesh.a2a/v1 · 127.0.0.1:\(daemonPort)",
                 status: .connected,
                 flows: [
                     "Connect your own multi-vendor accounts in one shared Party context",
