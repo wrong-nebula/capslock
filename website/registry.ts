@@ -522,7 +522,7 @@ async function fetchMergedFeed(
 ): Promise<{ games: FeedGameItem[]; registryCount: number; clayCount: number }> {
   let dbGames: FeedGameItem[] = [];
   const scoreMap = new Map<string, number>();
-  const dbLimit = Math.max(limit, 320);
+  const dbLimit = Math.max(limit, 1000);
 
   if (env.REGISTRY_DB) {
     let rows: { results: GameRow[] };
@@ -573,6 +573,27 @@ async function fetchMergedFeed(
     registryCount: dbGames.length,
     clayCount: clayGames.length,
   };
+}
+
+let cachedTotalGames: { day: string; count: number; expiresAt: number } | null = null;
+
+export function invalidateGamesCountCache(): void {
+  cachedTotalGames = null;
+}
+
+export async function getLiveTotalGamesCount(
+  env: RegistryEnv,
+  origin: string,
+  today: string
+): Promise<number> {
+  const now = Date.now();
+  if (cachedTotalGames && cachedTotalGames.day === today && cachedTotalGames.expiresAt > now) {
+    return cachedTotalGames.count;
+  }
+  const feed = await fetchMergedFeed(env, origin, today, 1000, true);
+  const count = feed.games.length;
+  cachedTotalGames = { day: today, count, expiresAt: now + 60_000 };
+  return count;
 }
 
 export async function handleRegistryRoutes(request: Request, env: RegistryEnv): Promise<Response | null> {
@@ -793,11 +814,17 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     return jsonResponse(result, result.ok ? 200 : 404);
   }
 
+  // 1c. Lightweight live games total count (matches /games catalog exactly)
+  if (path === '/api/v1/games/count' && request.method === 'GET') {
+    const count = await getLiveTotalGamesCount(env, url.origin, today);
+    return jsonResponse({ ok: true, count }, 200, { 'cache-control': 'public, max-age=60' });
+  }
+
   // 2. Unified Live Play Feed (D1 Path 1 + Path 2 + live Clay public experiences)
   if (path === '/api/v1/feed' && request.method === 'GET') {
     const includeClay = url.searchParams.get('includeClay') !== '0';
     const limitRaw = Number(url.searchParams.get('limit') ?? 260);
-    const limit = Math.max(1, Math.min(320, Number.isFinite(limitRaw) ? limitRaw : 260));
+    const limit = Math.max(1, Math.min(1000, Number.isFinite(limitRaw) ? limitRaw : 260));
     const feed = await fetchMergedFeed(env, url.origin, today, limit, includeClay);
 
     return jsonResponse(
@@ -822,7 +849,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     (path === '/games' || path === '/games/' || path === '/play' || path === '/play/') &&
     request.method === 'GET'
   ) {
-    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 1000, true);
     const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
 
     // Deterministic Daily Challenge rotation across flagship daily-seed titles
@@ -1092,6 +1119,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
           now
         )
         .run();
+      invalidateGamesCountCache();
 
       const row = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ?')
         .bind(slug)
@@ -1241,6 +1269,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
           now
         )
         .run();
+      invalidateGamesCountCache();
 
       const bundleRow = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ?')
         .bind(slug)

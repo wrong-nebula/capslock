@@ -18,6 +18,12 @@ import { EarlyAccessModal, type EarlyAccessPass } from './components/EarlyAccess
 import { EarlyAccessButton } from './components/EarlyAccessButton';
 
 const PASS_STORAGE_KEY = 'capslock.earlyAccessPass.v1';
+const FALLBACK_GAMES_COUNT = 209;
+
+function readInjectedGamesCount(): number | null {
+  const injected = (window as Window & { __CAPSLOCK_GAMES_COUNT__?: unknown }).__CAPSLOCK_GAMES_COUNT__;
+  return typeof injected === 'number' && Number.isFinite(injected) && injected > 0 ? injected : null;
+}
 
 function readStoredPass(): EarlyAccessPass | null {
   try {
@@ -39,7 +45,20 @@ export function App() {
   const [earlyAccessOpen, setEarlyAccessOpen] = useState(false);
   const [earlyAccessPass, setEarlyAccessPass] = useState<EarlyAccessPass | null>(() => readStoredPass());
   const [incomingInvite, setIncomingInvite] = useState<string | undefined>(undefined);
+  const [gamesCount, setGamesCount] = useState<number>(() => readInjectedGamesCount() ?? FALLBACK_GAMES_COUNT);
   const toastTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (readInjectedGamesCount() !== null) return;
+    fetch('/api/v1/games/count')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { ok?: boolean; count?: number } | null) => {
+        if (data?.ok && typeof data.count === 'number' && data.count > 0) {
+          setGamesCount(data.count);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   const notify = useCallback((message: string) => {
     setToast({ message, open: true });
@@ -207,7 +226,7 @@ export function App() {
         </section>
 
         {/* 5b. Live Playable Games Directory Preview (links capslock.run <-> /games + category hubs) */}
-        <GamesShowcaseBand />
+        <GamesShowcaseBand gamesCount={gamesCount} />
 
         {/* 6. Carousel #1: Play & Squad */}
         <RulerCarousel
@@ -258,6 +277,7 @@ export function App() {
         <DownloadSection
           onNotify={notify}
           earlyAccessPass={earlyAccessPass}
+          gamesCount={gamesCount}
           onOpenEarlyAccess={() => setEarlyAccessOpen(true)}
         />
       </main>

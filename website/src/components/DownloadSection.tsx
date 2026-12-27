@@ -8,9 +8,10 @@ interface DownloadSectionProps {
   onNotify: (msg: string) => void;
   earlyAccessPass: EarlyAccessPass | null;
   onOpenEarlyAccess: () => void;
+  gamesCount: number;
 }
 
-export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess }: DownloadSectionProps) {
+export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess, gamesCount }: DownloadSectionProps) {
   const [selectedId, setSelectedId] = useState(INSTALL_TARGETS[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -155,7 +156,7 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess }
             <div>
               <h3 className="footer-col-title">Play Now (No Download)</h3>
               <ul className="footer-links">
-                <li><a href="/games">All 118+ Browser Games</a></li>
+                <li><a href="/games">All {gamesCount.toLocaleString()} Browser Games</a></li>
                 <li><a href="/games/multiplayer">Multiplayer With Friends</a></li>
                 <li><a href="/games/3d">3D &amp; WebGPU Games</a></li>
                 <li><a href="/games/racing">Racing &amp; Ghost Splits</a></li>

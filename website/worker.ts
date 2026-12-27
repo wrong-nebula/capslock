@@ -1,4 +1,9 @@
-import { handleRegistryRoutes, type D1DatabaseLike, type R2BucketRWLike } from './registry';
+import {
+  getLiveTotalGamesCount,
+  handleRegistryRoutes,
+  type D1DatabaseLike,
+  type R2BucketRWLike,
+} from './registry';
 import type { WorkersAiLike } from './embeddings';
 import { handleAnalyticsRoutes, recordServerAnalyticsEvent, recordTrafficHit } from './analytics';
 
@@ -570,6 +575,33 @@ export default {
       if (code) {
         return Response.redirect(`${url.origin}/?invite=${encodeURIComponent(code)}`, 302);
       }
+    }
+
+    // Inject live /games catalog count into the homepage HTML (zero-flicker + fresh JSON-LD)
+    if ((url.pathname === '/' || url.pathname === '/index.html') && request.method === 'GET') {
+      const assetRes = await env.ASSETS.fetch(request);
+      const contentType = assetRes.headers.get('content-type') || '';
+      if (assetRes.ok && contentType.includes('text/html')) {
+        try {
+          const today = new Date().toISOString().slice(0, 10);
+          const totalGames = await getLiveTotalGamesCount(env, url.origin, today);
+          let html = await assetRes.text();
+          html = html
+            .replace(/Launch \d+\+? free browser/g, `Launch ${totalGames} free browser`)
+            .replace(
+              '</head>',
+              `  <script>window.__CAPSLOCK_GAMES_COUNT__=${totalGames};</script>\n  </head>`
+            );
+          const headers = new Headers(assetRes.headers);
+          headers.delete('content-length');
+          headers.delete('etag');
+          headers.set('cache-control', 'public, max-age=60');
+          return new Response(html, { status: assetRes.status, headers });
+        } catch {
+          return assetRes;
+        }
+      }
+      return assetRes;
     }
 
     return env.ASSETS.fetch(request);
