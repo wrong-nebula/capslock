@@ -2530,6 +2530,9 @@ export function renderPlayPageHtml(
 
   // Only sites that allow framing. Clay, Spawn, and most portals refuse it
   // (X-Frame-Options or frame-ancestors) and would show a blank box, so they open in a tab.
+  // Each one was played inside the page in Chrome before it was added. Left out on purpose:
+  // games that ask to be played on their own site (Slow Roads, Cookie Clicker, Worldle, Flagle, Travle,
+  // LoLdle, TimeGuessr, Pokemon Showdown), and games that never start, need a login or a human check.
   const EMBEDDABLE_SLUGS = new Set([
     'sandspiel',
     'hexgl',
@@ -2540,6 +2543,37 @@ export function renderPlayPageHtml(
     'a-dark-room',
     'townscaper-web',
     'zubspace',
+    'baba-make-level',
+    'codenames',
+    'costcodle',
+    'deadshot',
+    'diep',
+    'ev-io',
+    'florr',
+    'framed',
+    'gartic-phone',
+    'globle',
+    'guessthe-game',
+    'kirka-io',
+    'little-alchemy-2',
+    'maptap',
+    'minefun-io',
+    'minesweeper-online',
+    'minute-cryptic',
+    'murdle',
+    'puzzmo',
+    'redactle',
+    'sandtris',
+    'semantle',
+    'skribbl',
+    'smash-karts',
+    'spotle',
+    'squaredle',
+    'starblast-io',
+    'suroi-io',
+    'veck-io',
+    'wordbomb-io',
+    'worldguessr',
   ]);
   const canInlineEmbed = game.sourceKind === 'bundle' || EMBEDDABLE_SLUGS.has(game.slug);
 
@@ -2705,6 +2739,27 @@ export function renderPlayPageHtml(
     .theater-pill:active { transform: scale(0.97); }
     @media (hover: hover) and (pointer: fine) {
       .theater-pill:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
+    }
+    /* On phones the game takes the whole screen. A 16:9 box in the card is too small to play in. */
+    @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+      body:has(.modal-wrap[data-theater="1"]) { overflow: hidden; }
+      .modal-wrap[data-theater="1"] { position: fixed; inset: 0; z-index: 10; max-width: none; }
+      .modal-wrap[data-theater="1"] > :not(.modal-card) { display: none; }
+      .modal-wrap[data-theater="1"] .modal-card {
+        height: 100%; display: flex; flex-direction: column;
+        border: 0; border-radius: 0; background: #090b0e; backdrop-filter: none;
+      }
+      .modal-wrap[data-theater="1"] .modal-card > :not(.theater-bar):not(.cover-wrap) { display: none; }
+      .modal-wrap[data-theater="1"] .cover-wrap {
+        flex: 1; min-height: 0; max-height: none; aspect-ratio: auto;
+        margin-bottom: env(safe-area-inset-bottom);
+      }
+      .theater-bar { flex-wrap: nowrap; padding: 8px 10px; border-radius: 0; }
+      .theater-left { min-width: 0; flex: 1; flex-wrap: nowrap; }
+      .theater-right { flex-wrap: nowrap; }
+      .theater-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .theater-pill { flex: none; }
+      #theater-fs-btn { display: none; }
     }
     .theater-pill-accent {
       background: rgba(74, 222, 128, 0.14);
