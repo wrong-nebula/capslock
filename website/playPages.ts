@@ -2680,14 +2680,14 @@ export function renderPlayPageHtml(
     .squad-banner {
       margin-bottom: 16px; padding: 11px 12px 11px 14px; border-radius: 13px;
       background: rgba(74, 222, 128, 0.08); border: 1px solid rgba(74, 222, 128, 0.28);
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
       animation: bannerIn 180ms var(--ease-out) both;
     }
     .squad-banner[hidden] { display: none; }
-    .squad-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .squad-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
     .squad-code { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600; color: var(--accent); letter-spacing: 0.02em; }
-    .squad-sub { font-size: 0.8rem; color: var(--ink-secondary); }
-    .squad-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .squad-sub { font-size: 0.79rem; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .squad-actions { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
     .squad-close {
       width: 28px; height: 28px; padding: 0; border-radius: 999px;
       border: 1px solid transparent; background: transparent; color: var(--ink-muted);
@@ -3136,6 +3136,8 @@ export function renderPlayPageHtml(
     }
     @media (max-width: 560px) {
       .body { padding: 18px 18px 22px; }
+      .squad-banner { flex-wrap: wrap; }
+      .squad-sub { white-space: normal; }
       .actions-main { width: 100%; }
       .actions-main .btn { flex: 1 1 auto; }
       .actions-utils { margin-left: auto; }
@@ -3182,7 +3184,7 @@ export function renderPlayPageHtml(
         <div class="squad-banner" id="squad-banner" hidden>
           <div class="squad-info">
             <span class="squad-code" id="squad-banner-code"></span>
-            <span class="squad-sub">Room link copied · Share with friends to play together</span>
+            <span class="squad-sub">Room link copied · Share with friends</span>
           </div>
           <div class="squad-actions">
             <a class="theater-pill theater-pill-accent" id="squad-join-app" href="${escapeHtml(game.portalUri)}">Join in CAPSLOCK</a>
