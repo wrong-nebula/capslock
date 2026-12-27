@@ -2476,7 +2476,6 @@ export function renderPlayPageHtml(
           <a href="/#download">Get CAPSLOCK →</a>
         </div>`;
 
-  const secondaryLabel = 'Play in browser';
   const EMBEDDABLE_SLUGS = new Set([
     'slow-roads',
     'polytrack',
@@ -2624,29 +2623,47 @@ export function renderPlayPageHtml(
       z-index: 2;
       width: 100%;
       max-width: 680px;
-      transition: max-width 240ms var(--ease-out);
     }
     .modal-wrap[data-theater="1"] { max-width: 1120px; }
-    .modal-wrap[data-theater="1"] .cover-wrap { max-height: 74vh; aspect-ratio: 16 / 9; }
-    .modal-wrap[data-theater="1"] .top-crumb { display: none; }
+    @keyframes stageExpand {
+      from { opacity: 0.78; transform: scale(0.985); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-wrap[data-theater="1"] .modal-card {
+      animation: stageExpand 180ms var(--ease-out) both;
+    }
+    .modal-wrap[data-theater="1"] .cover-wrap {
+      max-height: 74vh;
+      aspect-ratio: 16 / 9;
+      border-radius: 0;
+    }
+    .modal-wrap[data-theater="1"] .top-crumb,
+    .modal-wrap[data-theater="1"] .cover-play-affordance { display: none; }
     .theater-bar {
       display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
       padding: 10px 14px; background: rgba(9, 11, 14, 0.94);
       border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 20px 20px 0 0;
       font-size: 0.78rem;
     }
     .modal-wrap[data-theater="1"] .theater-bar { display: flex; }
     .theater-left, .theater-right { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .theater-title { font-weight: 700; color: var(--ink); }
     .theater-pill {
-      height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14);
+      height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.05); color: var(--ink-secondary); text-decoration: none;
       font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer;
       display: inline-flex; align-items: center; gap: 5px;
+      transition: transform 140ms var(--ease-out), color 140ms ease, border-color 140ms ease;
     }
-    .theater-pill:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
+    .theater-pill:active { transform: scale(0.97); }
+    @media (hover: hover) and (pointer: fine) {
+      .theater-pill:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
+    }
     .theater-pill-accent { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-    .theater-pill-accent:hover { color: var(--accent-ink); background: #60e893; }
+    @media (hover: hover) and (pointer: fine) {
+      .theater-pill-accent:hover { color: var(--accent-ink); background: #60e893; }
+    }
 
     .squad-banner {
       margin-bottom: 16px; padding: 12px 14px; border-radius: 13px;
@@ -2658,14 +2675,10 @@ export function renderPlayPageHtml(
     .squad-code { font-family: var(--font-mono); font-size: 0.76rem; font-weight: 600; color: var(--accent); }
     .squad-sub { font-size: 0.82rem; color: var(--ink-secondary); }
     .squad-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-    .btn-save[aria-pressed="true"] {
-      color: var(--accent); border-color: rgba(74, 222, 128, 0.5); background: rgba(74, 222, 128, 0.12);
-    }
-    .btn-save[aria-pressed="true"] svg { fill: currentColor; }
     .modal-card {
       position: relative;
       border-radius: 20px;
-      overflow: hidden;
+      overflow: visible;
       background: rgba(15, 18, 23, 0.84);
       backdrop-filter: blur(26px) saturate(160%);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -2674,7 +2687,6 @@ export function renderPlayPageHtml(
         0 8px 24px rgba(0, 0, 0, 0.34);
       animation: modalEnter 160ms var(--ease-out) both;
     }
-    .modal-card:hover .cover-media { transform: scale(1.018); }
 
     .top-crumb {
       position: absolute;
@@ -2706,34 +2718,46 @@ export function renderPlayPageHtml(
       aspect-ratio: 16 / 9;
       max-height: 320px;
       width: 100%;
+      border-radius: 20px 20px 0 0;
       overflow: hidden;
       background: #0a0c0f;
     }
+    .cover-wrap[data-embeddable="1"] { cursor: pointer; }
     .cover-melt {
       position: absolute;
       inset: 0;
       background: linear-gradient(180deg, rgba(16, 19, 24, 0) 54%, rgba(16, 19, 24, 0.92) 100%);
       pointer-events: none;
     }
-    .inline-play-btn {
+    .cover-play-affordance {
       position: absolute;
-      right: 14px;
-      bottom: 14px;
-      z-index: 4;
-      height: 32px;
-      padding: 0 12px;
-      border-radius: 999px;
-      border: 1px solid rgba(74, 222, 128, 0.45);
-      background: rgba(11, 13, 16, 0.78);
-      color: var(--accent);
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 600;
-      cursor: pointer;
-      backdrop-filter: blur(10px);
-      transition: transform 120ms var(--ease-out), background-color 140ms ease;
+      inset: 0;
+      z-index: 3;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 160ms var(--ease-out);
     }
-    .inline-play-btn:active { transform: scale(0.97); }
+    .cover-play-disc {
+      width: 56px;
+      height: 56px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      background: rgba(11, 13, 16, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: var(--ink);
+      backdrop-filter: blur(12px);
+      transform: scale(0.92);
+      transition: transform 180ms var(--ease-out), background-color 150ms ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .cover-wrap[data-embeddable="1"]:hover .cover-media { transform: scale(1.022); }
+      .cover-wrap[data-embeddable="1"]:hover .cover-play-affordance { opacity: 1; }
+      .cover-wrap[data-embeddable="1"]:hover .cover-play-disc { transform: scale(1); }
+    }
+    .cover-wrap[data-embeddable="1"]:active .cover-play-disc { transform: scale(0.95); }
     .inline-embed {
       position: absolute;
       inset: 0;
@@ -2773,38 +2797,165 @@ export function renderPlayPageHtml(
       max-width: 58ch;
     }
 
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .actions-main {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .actions-utils {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      position: relative;
+    }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      height: 42px; padding: 0 16px; border-radius: 999px; text-decoration: none;
-      font-weight: 700; font-size: 0.85rem; cursor: pointer; font-family: inherit; white-space: nowrap;
-      transition: transform 120ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+      height: 42px; padding: 0 18px; border-radius: 999px; text-decoration: none;
+      font-weight: 700; font-size: 0.86rem; cursor: pointer; font-family: inherit; white-space: nowrap;
+      transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
     }
     .btn:active { transform: scale(0.97); }
     .btn-primary {
-      background: var(--accent); color: var(--accent-ink); border: 0; padding: 0 18px;
+      background: var(--accent); color: var(--accent-ink); border: 0; padding: 0 20px;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
     }
     .btn-primary svg { transition: transform 160ms var(--ease-out); }
-    .btn-secondary { background: rgba(255, 255, 255, 0.10); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.16); }
-    .btn-subtle { background: rgba(255, 255, 255, 0.045); color: var(--ink-secondary); border: 1px solid rgba(255, 255, 255, 0.11); padding: 0 14px; }
-    .btn-copy[data-copied="1"] {
-      color: var(--accent); border-color: rgba(74, 222, 128, 0.5); background: rgba(74, 222, 128, 0.12);
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.085); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.15);
     }
-    .icon-swap { position: relative; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; }
-    .icon-swap svg {
+    .icon-btn {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 140ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn[aria-pressed="true"],
+    .icon-btn[data-active="1"] {
+      color: var(--accent);
+      border-color: rgba(74, 222, 128, 0.45);
+      background: rgba(74, 222, 128, 0.12);
+    }
+    .icon-btn[aria-pressed="true"] svg.ic-heart { fill: currentColor; }
+    .icon-btn .ic-swap {
+      position: relative; width: 16px; height: 16px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn .ic-swap svg {
       position: absolute; inset: 0;
-      transition: transform 180ms var(--ease-out), opacity 150ms ease;
+      transition: transform 180ms var(--ease-out), opacity 180ms ease, filter 180ms ease;
     }
-    .icon-swap .ic-check { opacity: 0; transform: scale(0.6); }
-    .btn-copy[data-copied="1"] .ic-copy { opacity: 0; transform: scale(0.6); }
-    .btn-copy[data-copied="1"] .ic-check { opacity: 1; transform: scale(1); }
+    .icon-btn .ic-done { opacity: 0; transform: scale(0.86); filter: blur(2px); }
+    .icon-btn[data-active="1"] .ic-base { opacity: 0; transform: scale(0.86); filter: blur(2px); }
+    .icon-btn[data-active="1"] .ic-done { opacity: 1; transform: scale(1); filter: blur(0); }
+
+    .util-tip {
+      position: absolute;
+      bottom: calc(100% + 7px);
+      left: 50%;
+      transform: translateX(-50%) scale(0.96);
+      transform-origin: bottom center;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #0d1015;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
+      transition-delay: 260ms;
+      z-index: 20;
+    }
+    .actions-utils[data-instant="1"] .util-tip {
+      transition-duration: 0ms;
+      transition-delay: 0ms;
+    }
     @media (hover: hover) and (pointer: fine) {
       .btn-primary:hover { background: #60e893; }
       .btn-primary:hover svg { transform: translateX(2px); }
-      .btn-secondary:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.25); }
-      .btn-subtle:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08); }
+      .btn-secondary:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.24); }
+      .icon-btn:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.09); }
+      .icon-btn:hover .util-tip,
+      .icon-btn:focus-visible .util-tip { opacity: 1; transform: translateX(-50%) scale(1); }
     }
+
+    /* Origin-aware More Popover (scales from trigger bottom-right, never scale(0)) */
+    .more-popover {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      z-index: 30;
+      min-width: 192px;
+      padding: 6px;
+      border-radius: 14px;
+      background: #13171d;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58);
+      transform-origin: bottom right;
+      opacity: 0;
+      transform: scale(0.96) translateY(4px);
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s linear 150ms;
+    }
+    .more-popover[data-open="1"] {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+      visibility: visible;
+      transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s;
+    }
+    .more-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out);
+    }
+    .more-item:active { transform: scale(0.98); }
+    @media (hover: hover) and (pointer: fine) {
+      .more-item:hover { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
+    }
+    .more-item-label {
+      transition: filter 180ms ease, opacity 180ms ease;
+    }
+    .more-item[data-transitioning="1"] .more-item-label {
+      filter: blur(2px);
+      opacity: 0.7;
+    }
+    .more-item[data-copied="1"] { color: var(--accent); }
 
     .ghost-box {
       margin-top: 20px; padding: 14px 16px; border-radius: 14px;
@@ -2895,24 +3046,21 @@ export function renderPlayPageHtml(
     <article class="modal-card" id="play-modal-card">
       <div class="theater-bar" id="theater-bar">
         <div class="theater-left">
-          <button type="button" class="theater-pill" id="theater-exit-btn">← Exit theater</button>
+          <button type="button" class="theater-pill" id="theater-exit-btn">← Back</button>
           <span class="theater-title">${escapeHtml(game.title)}</span>
-          ${game.hasLiveControls ? '<span class="badge-live">Live sliders</span>' : `<span class="badge-live tabular">Seed ${escapeHtml(readableDay)}</span>`}
         </div>
         <div class="theater-right">
-          <button type="button" class="theater-pill" id="theater-squad-btn">Squad invite</button>
           <button type="button" class="theater-pill" id="theater-fs-btn">Fullscreen</button>
-          <a class="theater-pill" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">Open in tab ↗</a>
-          <a class="theater-pill theater-pill-accent" href="${escapeHtml(game.portalUri)}">Open in CAPSLOCK</a>
+          <a class="theater-pill" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">↗ New tab</a>
         </div>
       </div>
       <a class="top-crumb" href="/games">← All games</a>
-      <div class="cover-wrap" id="hero-cover-wrap">
+      <div class="cover-wrap" id="hero-cover-wrap" data-embeddable="${canInlineEmbed ? '1' : '0'}" ${canInlineEmbed ? `role="button" tabindex="0" aria-label="Play ${escapeHtml(game.title)} now" data-src="${escapeHtml(game.dailySeedUrl)}"` : ''}>
         ${renderGamePreviewStack(game, true)}
         <div class="cover-melt" aria-hidden="true"></div>
         ${
           canInlineEmbed
-            ? `<button type="button" class="inline-play-btn" id="inline-play-btn" data-src="${escapeHtml(game.dailySeedUrl)}">▶ Play in theater</button>`
+            ? `<div class="cover-play-affordance" aria-hidden="true"><span class="cover-play-disc"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg></span></div>`
             : ''
         }
       </div>
@@ -2921,7 +3069,7 @@ export function renderPlayPageHtml(
         <div class="squad-banner" id="squad-banner" hidden>
           <div class="squad-info">
             <span class="squad-code" id="squad-banner-code"></span>
-            <span class="squad-sub">Join your squad with shared voice and game link</span>
+            <span class="squad-sub">Room link copied · Share with friends to play together</span>
           </div>
           <div class="squad-actions">
             <a class="theater-pill theater-pill-accent" id="squad-join-app" href="${escapeHtml(game.portalUri)}">Join in CAPSLOCK</a>
@@ -2944,34 +3092,59 @@ export function renderPlayPageHtml(
         <p class="tagline">${escapeHtml(game.tagline)}</p>
 
         <div class="actions">
-          <a class="btn btn-primary" href="${escapeHtml(game.portalUri)}" data-cl-track="portal_launch" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
-            <span>Open in CAPSLOCK</span>
-          </a>
-          <a class="btn btn-secondary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">${secondaryLabel}</a>
-          <button type="button" class="btn btn-subtle" id="squad-invite-btn" data-cl-track="copy_link" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="squad">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span id="squad-invite-label">Squad invite</span>
-          </button>
-          <a class="btn btn-subtle" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(game.slug)}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
-            <span>Remix</span>
-          </a>
-          <a class="btn btn-subtle" href="${escapeHtml(game.pinUri)}" title="Pin to native CAPSLOCK launcher">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
-            <span>Pin to app</span>
-          </a>
-          <button type="button" class="btn btn-subtle btn-save" id="play-save-btn" aria-pressed="false">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-            <span id="play-save-label">Save</span>
-          </button>
-          <button type="button" class="btn btn-subtle btn-copy" id="copy-portal-btn" data-copied="0" data-uri="${escapeHtml(game.portalUri)}" data-cl-track="copy_link" data-cl-target="${escapeHtml(game.slug)}">
-            <span class="icon-swap" aria-hidden="true">
-              <svg class="ic-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <svg class="ic-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-            </span>
-            <span id="copy-portal-label">Copy link</span>
-          </button>
+          <div class="actions-main">
+            ${
+              canInlineEmbed
+                ? `<button type="button" class="btn btn-primary" id="play-now-btn" data-src="${escapeHtml(game.dailySeedUrl)}" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="inline">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                    <span>Play now</span>
+                  </button>`
+                : `<a class="btn btn-primary" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                    <span>Play now</span>
+                  </a>`
+            }
+            <a class="btn btn-secondary" href="${escapeHtml(game.portalUri)}" data-cl-track="portal_launch" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="${escapeHtml(game.platform)}">Open in CAPSLOCK</a>
+          </div>
+
+          <div class="actions-utils" id="actions-utils" data-instant="0">
+            <button type="button" class="icon-btn" id="squad-invite-btn" data-active="0" aria-label="Squad invite" data-cl-track="copy_link" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="squad">
+              <span class="ic-swap" aria-hidden="true">
+                <svg class="ic-base" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <svg class="ic-done" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+              <span class="util-tip" id="squad-tip">Squad invite</span>
+            </button>
+
+            <button type="button" class="icon-btn" id="play-save-btn" aria-pressed="false" aria-label="Save game">
+              <svg class="ic-heart" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              <span class="util-tip" id="save-tip">Save</span>
+            </button>
+
+            <button type="button" class="icon-btn" id="more-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="more-popover" aria-label="More actions">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+              <span class="util-tip">More</span>
+            </button>
+
+            <div class="more-popover" id="more-popover" role="menu" data-open="0" aria-hidden="true">
+              <a class="more-item" role="menuitem" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(game.slug)}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+                <span>Remix in Clay</span>
+              </a>
+              <a class="more-item" role="menuitem" href="${escapeHtml(game.pinUri)}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+                <span>Pin to app</span>
+              </a>
+              <a class="more-item" role="menuitem" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener" data-cl-track="browser_play" data-cl-target="${escapeHtml(game.slug)}" data-cl-meta="new-tab">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                <span>Open in new tab</span>
+              </a>
+              <button type="button" class="more-item" role="menuitem" id="copy-portal-btn" data-copied="0" data-uri="${escapeHtml(canonicalUrl)}" data-cl-track="copy_link" data-cl-target="${escapeHtml(game.slug)}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="more-item-label" id="copy-portal-label">Copy link</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         ${ghostSectionHtml}
@@ -3043,16 +3216,17 @@ export function renderPlayPageHtml(
     } catch {}
 
     const saveBtn = document.getElementById('play-save-btn');
-    const saveLbl = document.getElementById('play-save-label');
+    const saveTip = document.getElementById('save-tip');
     function syncPlaySave() {
-      if (!saveBtn || !saveLbl) return;
+      if (!saveBtn) return;
       let isSaved = false;
       try {
         const list = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
         isSaved = Array.isArray(list) && list.some((x) => (typeof x === 'string' ? x : x.slug) === PLAY_GAME_META.slug);
       } catch {}
       saveBtn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
-      saveLbl.textContent = isSaved ? 'Saved' : 'Save';
+      saveBtn.setAttribute('aria-label', isSaved ? 'Saved' : 'Save game');
+      if (saveTip) saveTip.textContent = isSaved ? 'Saved' : 'Save';
     }
     if (saveBtn) {
       syncPlaySave();
@@ -3069,17 +3243,31 @@ export function renderPlayPageHtml(
       });
     }
 
-    // Inline Theater Stage + Fullscreen
+    // Skip tooltip delay on adjacent utility buttons once one is hovered (Emil principle)
+    const actionsUtils = document.getElementById('actions-utils');
+    if (actionsUtils) {
+      let instantTimer = 0;
+      actionsUtils.addEventListener('pointerenter', () => {
+        window.clearTimeout(instantTimer);
+        instantTimer = window.setTimeout(() => actionsUtils.setAttribute('data-instant', '1'), 280);
+      });
+      actionsUtils.addEventListener('pointerleave', () => {
+        window.clearTimeout(instantTimer);
+        actionsUtils.setAttribute('data-instant', '0');
+      });
+    }
+
+    // Inline Play Now + Cover click + Fullscreen
     const modalWrap = document.getElementById('modal-wrap');
-    const inlineBtn = document.getElementById('inline-play-btn');
+    const playNowBtn = document.getElementById('play-now-btn');
     const heroWrap = document.getElementById('hero-cover-wrap');
     const theaterExit = document.getElementById('theater-exit-btn');
     const theaterFs = document.getElementById('theater-fs-btn');
     let activeFrame = null;
 
-    function openTheater() {
-      if (!heroWrap || !inlineBtn || activeFrame) return;
-      const src = inlineBtn.getAttribute('data-src');
+    function startInlinePlay() {
+      if (!heroWrap || activeFrame) return;
+      const src = (playNowBtn && playNowBtn.getAttribute('data-src')) || heroWrap.getAttribute('data-src');
       if (!src) return;
       const frame = document.createElement('iframe');
       frame.className = 'inline-embed';
@@ -3089,20 +3277,27 @@ export function renderPlayPageHtml(
       frame.setAttribute('allowfullscreen', '');
       heroWrap.appendChild(frame);
       activeFrame = frame;
-      inlineBtn.hidden = true;
       if (modalWrap) modalWrap.setAttribute('data-theater', '1');
-      if (window.__capslockTrack) window.__capslockTrack('browser_play', PLAY_GAME_META.slug, 'theater');
+      if (window.__capslockTrack) window.__capslockTrack('browser_play', PLAY_GAME_META.slug, 'inline');
     }
-    function closeTheater() {
+    function stopInlinePlay() {
       if (activeFrame) {
         activeFrame.remove();
         activeFrame = null;
       }
-      if (inlineBtn) inlineBtn.hidden = false;
       if (modalWrap) modalWrap.setAttribute('data-theater', '0');
     }
-    if (inlineBtn) inlineBtn.addEventListener('click', openTheater);
-    if (theaterExit) theaterExit.addEventListener('click', closeTheater);
+    if (playNowBtn) playNowBtn.addEventListener('click', startInlinePlay);
+    if (heroWrap && heroWrap.getAttribute('data-embeddable') === '1') {
+      heroWrap.addEventListener('click', startInlinePlay);
+      heroWrap.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          startInlinePlay();
+        }
+      });
+    }
+    if (theaterExit) theaterExit.addEventListener('click', stopInlinePlay);
     if (theaterFs && heroWrap) {
       theaterFs.addEventListener('click', () => {
         if (heroWrap.requestFullscreen) heroWrap.requestFullscreen().catch(() => {});
@@ -3115,8 +3310,7 @@ export function renderPlayPageHtml(
     const squadJoinApp = document.getElementById('squad-join-app');
     const squadJoinWeb = document.getElementById('squad-join-web');
     const squadBtn = document.getElementById('squad-invite-btn');
-    const squadLbl = document.getElementById('squad-invite-label');
-    const theaterSquadBtn = document.getElementById('theater-squad-btn');
+    const squadTip = document.getElementById('squad-tip');
 
     function showSquadBanner(code) {
       if (!squadBanner || !squadBannerCode) return;
@@ -3137,42 +3331,68 @@ export function renderPlayPageHtml(
     const urlSquad = new URLSearchParams(window.location.search).get('squad');
     if (urlSquad) showSquadBanner(urlSquad);
 
-    async function createAndCopySquad(labelEl) {
-      const existing = new URLSearchParams(window.location.search).get('squad');
-      const code = (existing || Math.random().toString(36).slice(2, 8)).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-      const inviteUrl = window.location.origin + window.location.pathname + '?squad=' + encodeURIComponent(code);
-      window.history.replaceState({}, '', window.location.pathname + '?squad=' + encodeURIComponent(code));
-      showSquadBanner(code);
-      try {
-        await navigator.clipboard.writeText(inviteUrl);
-        if (labelEl) {
-          const prev = labelEl.textContent;
-          labelEl.textContent = 'Room link copied';
-          window.setTimeout(() => { labelEl.textContent = prev; }, 2000);
-        }
-      } catch {}
+    if (squadBtn) {
+      let squadTimer = 0;
+      squadBtn.addEventListener('click', async () => {
+        const existing = new URLSearchParams(window.location.search).get('squad');
+        const code = (existing || Math.random().toString(36).slice(2, 8)).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        const inviteUrl = window.location.origin + window.location.pathname + '?squad=' + encodeURIComponent(code);
+        window.history.replaceState({}, '', window.location.pathname + '?squad=' + encodeURIComponent(code));
+        showSquadBanner(code);
+        try { await navigator.clipboard.writeText(inviteUrl); } catch {}
+        squadBtn.setAttribute('data-active', '1');
+        if (squadTip) squadTip.textContent = 'Room link copied';
+        window.clearTimeout(squadTimer);
+        squadTimer = window.setTimeout(() => {
+          squadBtn.setAttribute('data-active', '0');
+          if (squadTip) squadTip.textContent = 'Squad invite';
+        }, 2000);
+      });
     }
-    if (squadBtn) squadBtn.addEventListener('click', () => createAndCopySquad(squadLbl));
-    if (theaterSquadBtn) theaterSquadBtn.addEventListener('click', () => createAndCopySquad(theaterSquadBtn));
+
+    // Origin-aware More menu popover + blur-masked Copy link swap
+    const moreBtn = document.getElementById('more-menu-btn');
+    const morePopover = document.getElementById('more-popover');
+    function setMoreOpen(open) {
+      if (!moreBtn || !morePopover) return;
+      morePopover.setAttribute('data-open', open ? '1' : '0');
+      morePopover.setAttribute('aria-hidden', open ? 'false' : 'true');
+      moreBtn.setAttribute('aria-expanded', String(open));
+    }
+    if (moreBtn && morePopover) {
+      moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setMoreOpen(morePopover.getAttribute('data-open') !== '1');
+      });
+      document.addEventListener('click', (e) => {
+        if (!morePopover.contains(e.target) && e.target !== moreBtn) setMoreOpen(false);
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setMoreOpen(false);
+          if (activeFrame) stopInlinePlay();
+        }
+      });
+    }
 
     const copyBtn = document.getElementById('copy-portal-btn');
     const copyLabel = document.getElementById('copy-portal-label');
     if (copyBtn && copyLabel) {
       let resetTimer = 0;
       copyBtn.addEventListener('click', async () => {
-        const uri = copyBtn.getAttribute('data-uri') || '';
-        try {
-          await navigator.clipboard.writeText(uri);
+        const uri = copyBtn.getAttribute('data-uri') || window.location.href;
+        try { await navigator.clipboard.writeText(uri); } catch {}
+        copyBtn.setAttribute('data-transitioning', '1');
+        window.setTimeout(() => {
+          copyLabel.textContent = 'Link copied';
           copyBtn.setAttribute('data-copied', '1');
-          copyLabel.textContent = 'Copied';
-          window.clearTimeout(resetTimer);
-          resetTimer = window.setTimeout(() => {
-            copyBtn.setAttribute('data-copied', '0');
-            copyLabel.textContent = 'Copy link';
-          }, 1800);
-        } catch {
-          copyLabel.textContent = uri;
-        }
+          copyBtn.setAttribute('data-transitioning', '0');
+        }, 90);
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          copyBtn.setAttribute('data-copied', '0');
+          copyLabel.textContent = 'Copy link';
+        }, 1800);
       });
     }
   </script>
