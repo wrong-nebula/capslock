@@ -52,12 +52,16 @@ export const ANALYTICS_EVENT_KINDS = new Set([
   'challenge_open',
   'search_pick',
   'play_end',
+  'play_load',
+  'play_fail',
   'app_open',
   'app_play',
 ]);
 
 /** Longest play session we record. Anything above this is an abandoned tab. */
 const MAX_PLAY_SECONDS = 4 * 3600;
+/** Load times are in milliseconds and capped at two minutes. */
+const MAX_LOAD_MS = 120_000;
 
 /**
  * Search text is only useful for finding games, so anything that looks like an email address,
@@ -462,6 +466,10 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
     missedSearchRows,
     playerRow,
     playLengthRow,
+    visitRows,
+    nextDayRow,
+    loadRows,
+    loadTotalsRow,
   ] = await Promise.all([
     db
       .prepare(
@@ -694,7 +702,7 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
                 SUM(kind != 'play_end') AS value,
                 SUM(kind = 'app_play') AS appPlays,
                 COUNT(DISTINCT CASE WHEN kind != 'play_end' THEN NULLIF(visitor_key, '') END) AS players,
-                ROUND(AVG(CASE WHEN kind = 'play_end' THEN value END)) AS avgSeconds
+                ROUND(AVG(CASE WHEN kind = 'play_end' AND value >= 3 AND meta != 'unloaded' THEN value END)) AS avgSeconds
          FROM analytics_events
          WHERE kind IN ('browser_play', 'app_play', 'play_end') AND ts >= ? AND ts <= ?
          GROUP BY target
@@ -732,10 +740,89 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
       .prepare(
         `SELECT ROUND(AVG(value)) AS avgSeconds, COUNT(*) AS measured
          FROM analytics_events
-         WHERE kind = 'play_end' AND value IS NOT NULL AND ts >= ? AND ts <= ?`
+         WHERE kind = 'play_end' AND value >= 3 AND meta != 'unloaded' AND ts >= ? AND ts <= ?`
       )
       .bind(startMs, endMs)
       .first<{ avgSeconds: number | null; measured: number }>(),
+    // Visits to a game page (one per person, game and day) and how many led to a play on the site.
+    db
+      .prepare(
+        `SELECT target AS label, COUNT(*) AS visits, SUM(played) AS played
+         FROM (
+           SELECT target, MAX(kind = 'game_view') AS viewed, MAX(kind = 'browser_play') AS played
+           FROM analytics_events
+           WHERE kind IN ('game_view', 'browser_play') AND surface = 'web' AND visitor_key != ''
+             AND ts >= ? AND ts <= ?
+           GROUP BY target, visitor_key, day
+         )
+         WHERE viewed = 1
+         GROUP BY target`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; visits: number; played: number }>(),
+    // Next-day return: people whose first play was in this range, and who played again the day after.
+    // Yesterday's and today's new players are left out because their next day is not over yet.
+    // App plays are left out because the app never sends a lasting id.
+    db
+      .prepare(
+        `SELECT COUNT(*) AS newPlayers, COALESCE(SUM(EXISTS (
+             SELECT 1 FROM analytics_events again
+             WHERE again.kind = 'browser_play' AND again.visitor_key = firsts.visitor_key
+               AND again.day = firsts.first_day + 1
+           )), 0) AS cameBack
+         FROM (
+           SELECT visitor_key, MIN(day) AS first_day
+           FROM analytics_events
+           WHERE kind = 'browser_play' AND visitor_key != ''
+           GROUP BY visitor_key
+         ) firsts
+         WHERE first_day >= ? AND first_day <= ?`
+      )
+      .bind(Math.floor(startMs / DAY_MS), Math.floor(endMs / DAY_MS) - 2)
+      .first<{ newPlayers: number; cameBack: number }>(),
+    // Per game: typical (median) load time, failed starts, and people who left right after it loaded.
+    db
+      .prepare(
+        `WITH e AS (
+           SELECT target, kind, meta, value,
+                  ROW_NUMBER() OVER (PARTITION BY target, kind ORDER BY value) AS rn,
+                  COUNT(*) OVER (PARTITION BY target, kind) AS n
+           FROM analytics_events
+           WHERE kind IN ('play_load', 'play_fail', 'play_end') AND surface = 'web' AND value IS NOT NULL
+             AND ts >= ? AND ts <= ?
+         )
+         SELECT target AS label,
+                SUM(kind = 'play_load') AS loads,
+                SUM(kind = 'play_fail') AS fails,
+                SUM(kind = 'play_end' AND meta = 'inline' AND value < 10) AS quickExits,
+                MAX(CASE WHEN kind = 'play_load' AND rn = (n + 1) / 2 THEN value END) AS medianMs
+         FROM e
+         GROUP BY target
+         HAVING SUM(kind IN ('play_load', 'play_fail')) > 0
+         ORDER BY SUM(kind = 'play_fail') DESC,
+                  SUM(kind = 'play_end' AND meta = 'inline' AND value < 10) DESC,
+                  MAX(CASE WHEN kind = 'play_load' AND rn = (n + 1) / 2 THEN value END) DESC
+         LIMIT 12`
+      )
+      .bind(startMs, endMs)
+      .all<{ label: string; loads: number; fails: number; quickExits: number; medianMs: number | null }>(),
+    db
+      .prepare(
+        `WITH e AS (
+           SELECT kind, value,
+                  ROW_NUMBER() OVER (PARTITION BY kind ORDER BY value) AS rn,
+                  COUNT(*) OVER (PARTITION BY kind) AS n
+           FROM analytics_events
+           WHERE kind IN ('play_load', 'play_fail') AND surface = 'web' AND value IS NOT NULL
+             AND ts >= ? AND ts <= ?
+         )
+         SELECT COALESCE(SUM(kind = 'play_load'), 0) AS loads,
+                COALESCE(SUM(kind = 'play_fail'), 0) AS fails,
+                MAX(CASE WHEN kind = 'play_load' AND rn = (n + 1) / 2 THEN value END) AS medianMs
+         FROM e`
+      )
+      .bind(startMs, endMs)
+      .first<{ loads: number; fails: number; medianMs: number | null }>(),
   ]);
 
   // Compute area bitmask counts
@@ -789,6 +876,10 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
   const actionsMap: Record<string, number> = {};
   for (const r of actionCountsRows.results) actionsMap[r.kind] = r.value;
 
+  const visitsByGame = new Map(visitRows.results.map((r) => [r.label, r]));
+  const visits = visitRows.results.reduce((sum, r) => sum + r.visits, 0);
+  const visitsPlayed = visitRows.results.reduce((sum, r) => sum + r.played, 0);
+
   const sessions = summaryRow?.sessions || 0;
   const visitors = summaryRow?.visitors || 0;
   const conversions = summaryRow?.conversions || 0;
@@ -820,11 +911,16 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
     devices: deviceRows.results,
     areas: areaCounts,
     games: {
-      topViewed: topViewedRows.results,
+      topViewed: topViewedRows.results.map((r) => ({
+        ...r,
+        visits: visitsByGame.get(r.label)?.visits || 0,
+        visitsPlayed: visitsByGame.get(r.label)?.played || 0,
+      })),
       topPortalLaunches: topLaunchRows.results,
       topBrowserPlays: topPlayRows.results,
       topRemixes: topRemixRows.results,
       topPlays: playRows.results,
+      loading: loadRows.results,
     },
     plays: {
       total: (actionsMap.browser_play || 0) + (actionsMap.app_play || 0),
@@ -836,6 +932,13 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
       measured: playLengthRow?.measured || 0,
       appOpens: actionsMap.app_open || 0,
       searchPicks: actionsMap.search_pick || 0,
+      visits,
+      visitsPlayed,
+      newPlayers: nextDayRow?.newPlayers || 0,
+      cameBackNextDay: nextDayRow?.cameBack || 0,
+      loads: loadTotalsRow?.loads || 0,
+      failedStarts: loadTotalsRow?.fails || 0,
+      medianLoadMs: loadTotalsRow?.medianMs ?? null,
     },
     searches: topSearchRows.results,
     missedSearches: missedSearchRows.results,
@@ -987,7 +1090,7 @@ export async function handleAnalyticsRoutes(
       const surface = body.surface === 'app' ? 'app' : 'web';
       const value =
         typeof body.value === 'number' && Number.isFinite(body.value)
-          ? Math.max(0, Math.min(MAX_PLAY_SECONDS, Math.round(body.value)))
+          ? Math.max(0, Math.min(kind === 'play_load' || kind === 'play_fail' ? MAX_LOAD_MS : MAX_PLAY_SECONDS, Math.round(body.value)))
           : null;
       const host = url.hostname.toLowerCase().replace(/^www\./, '');
       const visitorKey =

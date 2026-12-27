@@ -241,6 +241,9 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       margin-bottom: 8px;
     }
+    .clay-stats #kpi-plays { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #kpi-plays dd small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+    #plays-note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 72ch; }
     .stats-users > div {
       display: flex;
       flex-direction: column;
@@ -332,7 +335,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
 
     .stats-counts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       align-items: start;
       gap: 24px 4%;
       margin-top: 24px;
@@ -489,7 +492,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
 
     @media (max-width: 760px) {
       .stats-counts { grid-template-columns: 1fr; }
-      .clay-stats .stats-users { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .clay-stats :is(.stats-users, #kpi-plays) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 580px) {
       .clay-stats .stats-time { font-size: 12px; }
@@ -652,7 +655,18 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
             </thead>
             <tbody id="missed-table-body"></tbody>
           </table>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Loading problems</th>
+                <th scope="col">Failed · left in 10s · load</th>
+              </tr>
+            </thead>
+            <tbody id="loading-table-body"></tbody>
+          </table>
         </div>
+
+        <p id="plays-note">Load times and failed starts cover games that open inside the page. A failed start is a game that did not load in 30 seconds, or that someone left while waiting. Next-day return leaves out anyone who first played today or yesterday.</p>
 
         <div class="stats-breakdowns">
           <section class="stats-ranking" id="areas-list"></section>
@@ -725,6 +739,9 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         const r = s % 60;
         return m + 'm ' + (r < 10 ? '0' : '') + r + 's';
       }
+      function fmtShare(part, whole) { return whole > 0 ? Math.round((part / whole) * 100) + '%' : 'n/a'; }
+      function fmtShareOf(part, whole) { return whole > 0 ? fmtShare(part, whole) + '<small>' + fmtNum(part) + ' of ' + fmtNum(whole) + '</small>' : 'n/a'; }
+      function fmtLoad(ms) { return ms === null || ms === undefined ? 'n/a' : (ms / 1000).toFixed(1) + 's'; }
       function esc(str) {
         return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
@@ -885,7 +902,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         const tbody = document.getElementById('games-table-body');
         const colHead = document.getElementById('games-col-head');
         const labels = {
-          topViewed: 'Views',
+          topViewed: 'Views · visits that played',
           topPortalLaunches: 'Clicks',
           topPlays: 'Plays · avg. time',
           topRemixes: 'Remixes',
@@ -902,7 +919,8 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
             (r) =>
               '<tr><th scope="row"><a href="/play/' + encodeURIComponent(r.label) + '" target="_blank" rel="noopener">' +
               esc(r.label) + '</a></th><td>' + fmtNum(r.value) +
-              (currentGameMetric === 'topPlays' ? ' · ' + (r.avgSeconds ? fmtDur(r.avgSeconds) : 'n/a') : '') + '</td></tr>'
+              (currentGameMetric === 'topPlays' ? ' · ' + (r.avgSeconds ? fmtDur(r.avgSeconds) : 'n/a') : '') +
+              (currentGameMetric === 'topViewed' ? ' · ' + fmtShare(r.visitsPlayed, r.visits) : '') + '</td></tr>'
           )
           .join('');
       }
@@ -1037,8 +1055,12 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         const pl = report.plays || {};
         document.getElementById('kpi-plays').innerHTML = [
           ['Plays (site / app)', fmtNum(pl.web) + ' / ' + fmtNum(pl.app)],
+          ['Visits that became plays', fmtShareOf(pl.visitsPlayed, pl.visits)],
+          ['New players back next day', fmtShareOf(pl.cameBackNextDay, pl.newPlayers)],
           ['Site players back on 2+ days', fmtNum(pl.repeatPlayers) + ' of ' + fmtNum(pl.players)],
           ['Avg. play, where measured', pl.measured ? fmtDur(pl.avgSeconds) : 'n/a'],
+          ['Typical load time', fmtLoad(pl.medianLoadMs)],
+          ['Failed starts', fmtShareOf(pl.failedStarts, (pl.loads || 0) + (pl.failedStarts || 0))],
           ['App opens', fmtNum(pl.appOpens)],
         ]
           .map(([dt, dd]) => '<div><dt>' + dt + '</dt><dd>' + dd + '</dd></div>')
@@ -1062,6 +1084,15 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
             mRows.length === 0
               ? '<tr><td colspan="2" style="text-align:left;color:var(--muted)">None yet</td></tr>'
               : mRows.map((r) => '<tr><th scope="row">' + esc(r.label) + '</th><td>' + fmtNum(r.value) + '</td></tr>').join('');
+        }
+
+        const lBody = document.getElementById('loading-table-body');
+        if (lBody) {
+          const lRows = (report.games && report.games.loading) || [];
+          lBody.innerHTML =
+            lRows.length === 0
+              ? '<tr><td colspan="2" style="text-align:left;color:var(--muted)">No data yet</td></tr>'
+              : lRows.map((r) => '<tr><th scope="row">' + esc(r.label) + '</th><td>' + fmtNum(r.fails) + ' · ' + fmtNum(r.quickExits) + ' · ' + fmtLoad(r.medianMs) + '</td></tr>').join('');
         }
 
         renderClayRanking(document.getElementById('areas-list'), 'Areas used', report.areas, Math.max(1, a.sessions || 0));

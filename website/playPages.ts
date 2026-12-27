@@ -1567,7 +1567,7 @@ export function renderGamesDirectoryHtml(
       </div>
       <div>
         <h2>What we count</h2>
-        <p>We count which games get played, for how long, and what people search for, so we know what to add next. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing.</p>
+        <p>We count which games get played, for how long, how well they load, and what people search for, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing.</p>
       </div>
     </footer>
   </div>
@@ -3447,6 +3447,29 @@ export function renderPlayPageHtml(
     // How long the game was on screen. Hidden-tab time does not count.
     let playedMs = 0;
     let playVisibleSince = 0;
+    // One result per start: how long the game took to load, or that it never did.
+    // Browsers report a page that refuses to be embedded as loaded, so those show up as quick exits.
+    const LOAD_TIMEOUT_MS = 30000;
+    let loadStartedAt = 0;
+    let loadCheckTimer = 0;
+    let gameLoaded = false;
+    let loadReported = false;
+    let endReported = false;
+
+    function reportLoad(kind, reason) {
+      if (loadReported) return;
+      loadReported = true;
+      window.clearTimeout(loadCheckTimer);
+      if (window.__capslockTrack) {
+        window.__capslockTrack(kind, PLAY_GAME_META.slug, reason, Date.now() - loadStartedAt);
+      }
+    }
+    function checkLoadTimeout() {
+      if (!activeFrame || loadReported) return;
+      // Browsers slow down hidden tabs, so only judge while the player is watching.
+      if (document.hidden) loadCheckTimer = window.setTimeout(checkLoadTimeout, 5000);
+      else reportLoad('play_fail', 'timeout');
+    }
 
     function startInlinePlay() {
       if (!heroWrap || activeFrame) return;
@@ -3464,10 +3487,20 @@ export function renderPlayPageHtml(
         frame.setAttribute('data-ready', '1');
         if (embedLoader) embedLoader.setAttribute('data-loading', '0');
       };
-      frame.addEventListener('load', markReady, { once: true });
+      frame.addEventListener('load', () => {
+        markReady();
+        if (activeFrame !== frame) return;
+        gameLoaded = true;
+        reportLoad('play_load', 'inline');
+      }, { once: true });
       loadFallbackTimer = window.setTimeout(markReady, 2600);
-      heroWrap.appendChild(frame);
+      loadStartedAt = Date.now();
+      gameLoaded = false;
+      loadReported = false;
+      endReported = false;
       activeFrame = frame;
+      heroWrap.appendChild(frame);
+      loadCheckTimer = window.setTimeout(checkLoadTimeout, LOAD_TIMEOUT_MS);
       if (modalWrap) modalWrap.setAttribute('data-theater', '1');
       if (window.__capslockTrack) window.__capslockTrack('browser_play', PLAY_GAME_META.slug, 'inline');
       playedMs = 0;
@@ -3482,9 +3515,14 @@ export function renderPlayPageHtml(
       pausePlayClock();
       const seconds = Math.round(playedMs / 1000);
       playedMs = 0;
-      if (seconds >= 3 && window.__capslockTrack) {
-        window.__capslockTrack('play_end', PLAY_GAME_META.slug, 'inline', seconds);
+      // Waited at least 3 seconds and left before the game appeared.
+      if (!gameLoaded && Date.now() - loadStartedAt >= 3000) reportLoad('play_fail', 'left');
+      loadReported = true;
+      window.clearTimeout(loadCheckTimer);
+      if ((!endReported || seconds >= 3) && window.__capslockTrack) {
+        window.__capslockTrack('play_end', PLAY_GAME_META.slug, gameLoaded ? 'inline' : 'unloaded', seconds);
       }
+      endReported = true;
     }
     document.addEventListener('visibilitychange', () => {
       if (!activeFrame) return;
