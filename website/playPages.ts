@@ -1539,9 +1539,9 @@ export function renderGamesDirectoryHtml(
           required
           placeholder="https://swingverse.app or https://clay.now/?exp=flight_game"
         />
-        <button type="submit" class="btn btn-primary" id="publish-btn">Add game</button>
+        <button type="submit" class="btn btn-primary" id="publish-btn">Submit game</button>
       </div>
-      <p class="submit-help">Free, instant listing. Reads OpenGraph art, computes semantic search vectors automatically, and upgrades to Live Sliders if capslock.json is present.</p>
+      <p class="submit-help">Free to submit. We review every game before it appears on CAPSLOCK.</p>
       <p class="submit-status" id="publish-msg" role="status" aria-live="polite"></p>
     </form>
 
@@ -2336,14 +2336,14 @@ export function renderGamesDirectoryHtml(
         e.preventDefault();
         if (!urlInput || !submitBtn || !msg) return;
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Adding...';
+        submitBtn.textContent = 'Submitting...';
         msg.style.color = '#a4aebc';
-        msg.textContent = 'Reading game metadata and computing search embedding...';
+        msg.textContent = 'Reading the game page...';
         try {
           const res = await fetch('/api/v1/publish/url', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ url: urlInput.value.trim(), visibility: 'public' }),
+            body: JSON.stringify({ url: urlInput.value.trim() }),
           });
           const data = await res.json();
           if (!res.ok || !data.ok) {
@@ -2351,7 +2351,7 @@ export function renderGamesDirectoryHtml(
             msg.textContent = data.error || 'Check the URL and try again.';
           } else {
             msg.style.color = '#4ade80';
-            msg.innerHTML = 'Listed! <a href="' + data.playPageUrl + '" style="color:#4ade80;text-underline-offset:3px">Open game page →</a>';
+            msg.textContent = 'Thanks! ' + data.title + ' is waiting for review.';
             urlInput.value = '';
           }
         } catch {
@@ -2359,7 +2359,7 @@ export function renderGamesDirectoryHtml(
           msg.textContent = 'Could not reach the registry. Check your connection and try again.';
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Add game';
+          submitBtn.textContent = 'Submit game';
         }
       });
     }
@@ -3345,10 +3345,10 @@ export function renderPlayPageHtml(
 
     // Record visit into Continue Playing shelf (localStorage)
     const PLAY_GAME_META = {
-      slug: ${JSON.stringify(game.slug)},
-      title: ${JSON.stringify(game.title)},
-      thumb: ${JSON.stringify(game.thumbnailUrl || '')},
-      url: ${JSON.stringify(`/play/${encodeURIComponent(game.slug)}`)},
+      slug: ${safeJsonLd(game.slug)},
+      title: ${safeJsonLd(game.title)},
+      thumb: ${safeJsonLd(game.thumbnailUrl || '')},
+      url: ${safeJsonLd(`/play/${encodeURIComponent(game.slug)}`)},
     };
     const RECENT_KEY = 'capslock.recentGames.v1';
     const SAVED_KEY = 'capslock.savedGames.v1';

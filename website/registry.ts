@@ -1,7 +1,16 @@
 import { resolveShowcase } from './src/data/homeShowcase';
 import { CHALLENGE_PATH, createChallenge, loadChallenge, loadRecentChallenges, type Challenge } from './challenges';
 import { renderChallengeCard } from './challengeCard';
-import { checkPlayerName } from './playerName';
+import { checkPlayerName, hasBlockedLanguage } from './playerName';
+import { isCatalogOwner } from './analytics';
+import {
+  approveSubmission,
+  findUrlConflict,
+  isSlugTaken,
+  listSubmissions,
+  rejectSubmission,
+  saveSubmission,
+} from './submissions';
 import { claimPostSlot } from './postLimit';
 import { renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
 import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
@@ -971,43 +980,63 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     );
   }
 
-  // 3. Path 1: Zero-Friction URL Publish (Clay, Swingverse, itch.io, Vercel, custom domains)
+  // 3. Path 1: submit a game by URL. It waits for the owner's approval and can never change an existing game.
   if (path === '/api/v1/publish/url' && request.method === 'POST') {
     if (!env.REGISTRY_DB) {
       return jsonResponse({ ok: false, error: 'Registry database not configured.' }, 503);
     }
+    const requestOrigin = request.headers.get('origin');
+    if (requestOrigin && requestOrigin !== url.origin) {
+      return jsonResponse({ ok: false, error: 'Submit games from the CAPSLOCK site.' }, 403);
+    }
     try {
-      const body = (await request.json()) as {
+      const rawBody = await request.text();
+      if (rawBody.length > 4096) return jsonResponse({ ok: false, error: 'That request is too large.' }, 413);
+      const body = (JSON.parse(rawBody) ?? {}) as {
         url?: string;
         slug?: string;
         title?: string;
         tagline?: string;
         authorHandle?: string;
-        visibility?: 'public' | 'unlisted' | 'squad';
         tags?: string[];
       };
 
-      const rawUrl = (body.url ?? '').trim();
+      const rawUrl = String(body.url ?? '').trim();
       let parsedUrl: URL;
       try {
         parsedUrl = new URL(rawUrl);
         if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
           return jsonResponse({ ok: false, error: 'URL must start with https:// or http://.' }, 400);
         }
+        // "https://known-site.com@evil.com" opens evil.com, so refuse embedded credentials.
+        if (parsedUrl.username || parsedUrl.password || rawUrl.length > 500) {
+          return jsonResponse({ ok: false, error: 'Enter a valid game URL.' }, 400);
+        }
       } catch {
         return jsonResponse({ ok: false, error: 'Enter a valid game URL.' }, 400);
       }
 
-      const hostLower = parsedUrl.hostname.toLowerCase();
-      const isClay = hostLower.includes('clay.now') || hostLower.includes('clay.wrong.systems');
+      const isClay = /(^|\.)clay\.(now|wrong\.systems)$/.test(parsedUrl.hostname.toLowerCase());
       const clayExpSlug = isClay ? parsedUrl.searchParams.get('exp')?.trim() || '' : '';
 
-      let title = (body.title ?? '').trim();
-      let tagline = (body.tagline ?? '').trim();
+      let title = String(body.title ?? '').trim();
+      let tagline = String(body.tagline ?? '').trim();
       let thumbnailUrl: string | null = null;
       let manifestJson: string | null = null;
       let hasLiveControls = isClay;
-      let authorHandle = (body.authorHandle ?? '').trim().replace(/^@/, '') || (isClay ? 'clay' : 'indie');
+      let authorHandle = isClay ? 'clay' : 'indie';
+      if (body.authorHandle) {
+        const author = checkPlayerName(body.authorHandle);
+        if (!author.ok) return jsonResponse({ ok: false, error: author.error }, 422);
+        authorHandle = author.name;
+      }
+
+      const conflict = await findUrlConflict(env.REGISTRY_DB, parsedUrl.toString());
+      if (conflict) return jsonResponse({ ok: false, error: conflict }, 409);
+      // Claimed before the lookups below, since those fetch pages chosen by the caller.
+      if (!(await claimPostSlot(env.REGISTRY_DB, request))) {
+        return jsonResponse({ ok: false, error: 'Too many submissions from your network. Try again in 10 minutes.' }, 429, { 'retry-after': '600' });
+      }
 
       // Probe optional /.well-known/capslock.json (or Clay native manifest endpoint)
       const manifestProbeUrl =
@@ -1018,6 +1047,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       try {
         const mResp = await fetch(manifestProbeUrl, {
           headers: { 'user-agent': 'CAPSLOCK-Registry/0.1 (+https://capslock.run)' },
+          signal: AbortSignal.timeout(6000),
         });
         if (mResp.ok) {
           const manifest = (await mResp.json()) as {
@@ -1027,11 +1057,13 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
             artwork?: { cover?: string };
             liveOps?: { controls?: unknown[] };
           };
-          manifestJson = JSON.stringify(manifest);
-          if (!title && manifest.title) title = manifest.title;
-          if (!tagline && manifest.tagline) tagline = manifest.tagline;
-          if (manifest.author) authorHandle = manifest.author.replace(/^@/, '');
-          if (manifest.artwork?.cover) thumbnailUrl = manifest.artwork.cover;
+          const serialized = JSON.stringify(manifest);
+          if (serialized.length <= 20_000) manifestJson = serialized;
+          if (!title && manifest.title) title = String(manifest.title).trim();
+          if (!tagline && manifest.tagline) tagline = String(manifest.tagline).trim();
+          const author = checkPlayerName(manifest.author);
+          if (author.ok) authorHandle = author.name;
+          if (manifest.artwork?.cover) thumbnailUrl = String(manifest.artwork.cover);
           if (manifest.liveOps) hasLiveControls = true;
         }
       } catch {
@@ -1043,6 +1075,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         try {
           const pageResp = await fetch(parsedUrl.toString(), {
             headers: { 'user-agent': 'CAPSLOCK-Registry/0.1 (+https://capslock.run)' },
+            signal: AbortSignal.timeout(6000),
           });
           if (pageResp.ok && (pageResp.headers.get('content-type') || '').includes('text/html')) {
             const html = (await pageResp.text()).slice(0, 40000);
@@ -1078,82 +1111,84 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       }
 
       const finalTitle = (title || clayExpSlug || parsedUrl.hostname).slice(0, 96);
-      const slug = slugify(body.slug || clayExpSlug || finalTitle);
+      if (hasBlockedLanguage(`${finalTitle} ${tagline}`)) {
+        return jsonResponse({ ok: false, error: 'That title or description is not allowed.' }, 422);
+      }
+      if (thumbnailUrl && !/^https:\/\//i.test(thumbnailUrl)) thumbnailUrl = null;
+
+      let slug = slugify(String(body.slug || clayExpSlug || finalTitle));
+      const liveClaySlugs = (await fetchClayLiveGames(url.origin, today)).map((g) => g.slug);
+      if (clayExpSlug && liveClaySlugs.includes(clayExpSlug)) {
+        return jsonResponse({ ok: false, error: 'That game is already on CAPSLOCK.' }, 409);
+      }
+      if (liveClaySlugs.includes(slug) || (await isSlugTaken(env.REGISTRY_DB, slug))) {
+        if (body.slug) return jsonResponse({ ok: false, error: 'That short name is taken. Try another one.' }, 409);
+        slug = `${slug.slice(0, 42)}-${crypto.randomUUID().slice(0, 5)}`;
+      }
+
       const sourceKind: 'clay' | 'url' = isClay ? 'clay' : 'url';
-      const visibility =
-        body.visibility === 'unlisted' || body.visibility === 'squad' ? body.visibility : 'public';
-      const remixUrl = buildClayRemixUrl(parsedUrl.toString(), sourceKind, slug);
       const tags = Array.isArray(body.tags) && body.tags.length > 0
-        ? body.tags.slice(0, 8)
+        ? body.tags.slice(0, 8).map((t) => String(t).slice(0, 32)).filter((t) => !hasBlockedLanguage(t))
         : [isClay ? 'clay' : 'web', ...(hasLiveControls ? ['live-sliders'] : []), 'daily-seed'];
 
-      const now = Date.now();
-      await env.REGISTRY_DB.prepare(
-        `INSERT INTO games (
-          slug, title, tagline, author_handle, source_kind, play_url, remix_url,
-          thumbnail_url, manifest_json, tags_json, has_daily_seed, has_live_controls,
-          visibility, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
-        ON CONFLICT(slug) DO UPDATE SET
-          title = excluded.title,
-          tagline = excluded.tagline,
-          author_handle = excluded.author_handle,
-          source_kind = excluded.source_kind,
-          play_url = excluded.play_url,
-          remix_url = excluded.remix_url,
-          thumbnail_url = COALESCE(excluded.thumbnail_url, games.thumbnail_url),
-          manifest_json = COALESCE(excluded.manifest_json, games.manifest_json),
-          tags_json = excluded.tags_json,
-          has_live_controls = excluded.has_live_controls,
-          visibility = excluded.visibility,
-          updated_at = excluded.updated_at`
-      )
-        .bind(
-          slug,
-          finalTitle,
-          tagline.slice(0, 220),
-          authorHandle.slice(0, 32),
-          sourceKind,
-          parsedUrl.toString(),
-          remixUrl,
-          thumbnailUrl,
-          manifestJson,
-          JSON.stringify(tags),
-          hasLiveControls ? 1 : 0,
-          visibility,
-          now,
-          now
-        )
-        .run();
-      invalidateGamesCountCache();
-
-      const row = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ?')
-        .bind(slug)
-        .first<GameRow>();
-
-      const game = row ? rowToFeedItem(row, url.origin, today) : null;
-      if (game) {
-        await upsertSingleGameEmbedding(env, game);
-      }
-      return jsonResponse({
-        ok: true,
-        path: 'url',
+      const saved = await saveSubmission(env.REGISTRY_DB, {
         slug,
-        playPageUrl: `${url.origin}/play/${encodeURIComponent(slug)}`,
-        portalUri: `capslock://launch/${encodeURIComponent(slug)}`,
-        remixInClayUrl: remixUrl,
-        manifestDetected: Boolean(manifestJson),
-        game,
+        title: finalTitle,
+        tagline: tagline.slice(0, 220),
+        author_handle: authorHandle,
+        source_kind: sourceKind,
+        play_url: parsedUrl.toString(),
+        remix_url: buildClayRemixUrl(parsedUrl.toString(), sourceKind, slug),
+        thumbnail_url: thumbnailUrl,
+        manifest_json: manifestJson,
+        tags_json: JSON.stringify(tags),
+        has_live_controls: hasLiveControls ? 1 : 0,
+        created_at: Date.now(),
       });
+      if (!saved) return jsonResponse({ ok: false, error: 'Could not take that submission right now. Please try again later.' }, 503);
+      return jsonResponse({ ok: true, status: 'pending', slug, title: finalTitle }, 202);
     } catch (err) {
-      return jsonResponse({ ok: false, error: `Publish failed: ${String(err)}` }, 500);
+      if (err instanceof SyntaxError) return jsonResponse({ ok: false, error: 'That request could not be read.' }, 400);
+      console.error(JSON.stringify({ event: 'submission_error', message: String(err) }));
+      return jsonResponse({ ok: false, error: 'Could not submit that game. Please try again.' }, 500);
     }
+  }
+
+  // 3b. Review queue, for the catalog owner only
+  if (path === '/api/v1/submissions' && (request.method === 'GET' || request.method === 'POST')) {
+    if (!env.REGISTRY_DB) return jsonResponse({ ok: false, error: 'Registry database not configured.' }, 503);
+    if (!(await isCatalogOwner(request, env))) {
+      return jsonResponse({ ok: false, error: 'Only the CAPSLOCK owner can review games.' }, 403);
+    }
+    if (request.method === 'GET') {
+      return jsonResponse({ ok: true, submissions: await listSubmissions(env.REGISTRY_DB) });
+    }
+    const body = (await request.json().catch(() => null)) as { action?: string; slug?: string; playUrl?: string } | null;
+    const slug = String(body?.slug ?? '');
+    const playUrl = String(body?.playUrl ?? '');
+    if (body?.action === 'reject') {
+      return (await rejectSubmission(env.REGISTRY_DB, slug, playUrl))
+        ? jsonResponse({ ok: true })
+        : jsonResponse({ ok: false, error: 'That submission is no longer waiting.' }, 404);
+    }
+    if (body?.action !== 'approve') return jsonResponse({ ok: false, error: 'Unknown action.' }, 400);
+    if (!(await approveSubmission(env.REGISTRY_DB, slug, playUrl))) {
+      return jsonResponse({ ok: false, error: 'That submission is no longer waiting, or its short name is taken.' }, 409);
+    }
+    invalidateGamesCountCache();
+    const game = await findGameBySlug(env, slug, url.origin, today);
+    if (game) await upsertSingleGameEmbedding(env, game);
+    return jsonResponse({ ok: true, playPageUrl: `${url.origin}/play/${encodeURIComponent(slug)}` });
   }
 
   // 4. Path 2: Instant Static R2 Bundle Hosting (for vibecoders & game jams)
   if (path === '/api/v1/publish/bundle' && request.method === 'POST') {
     if (!env.REGISTRY_DB || !env.BUILDS) {
       return jsonResponse({ ok: false, error: 'Registry or builds bucket not configured.' }, 503);
+    }
+    // Hosts arbitrary HTML on this domain and can replace a game, so it stays owner-only until creator accounts exist.
+    if (!(await isCatalogOwner(request, env))) {
+      return jsonResponse({ ok: false, error: 'Bundle uploads are closed for now. Host your game elsewhere and submit its URL.' }, 403);
     }
     try {
       const body = (await request.json()) as {

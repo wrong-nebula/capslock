@@ -128,6 +128,17 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
     }
     .clay-stats .stats-share:hover { background: var(--surface-2); border-color: var(--border-strong); }
 
+    .review-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0;
+      border-top: 1px solid var(--border);
+    }
+    .review-row:first-child { border-top: 0; }
+    .review-row > div:first-child { min-width: 0; }
+    .review-row strong { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+    .review-row a { display: block; margin-top: 2px; font-size: 13px; color: var(--text); overflow-wrap: anywhere; text-underline-offset: 3px; }
+    .review-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+    @media (max-width: 560px) { .review-row { flex-direction: column; align-items: stretch; } }
+
     .stats-range {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -541,6 +552,15 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         </div>
       </div>
 
+      <article id="review-panel" hidden>
+        <header>
+          <h2>Games waiting for review</h2>
+          <span id="review-count"></span>
+        </header>
+        <div id="review-list"></div>
+        <p id="review-status" role="status" aria-live="polite"></p>
+      </article>
+
       <!-- Article 1: Audience & Traffic (matches clay.now/analytics Panel) -->
       <article data-source="capslock">
         <header>
@@ -874,6 +894,62 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           .join('');
       }
 
+      // === Game review queue (catalog owner only; the server enforces this) ===
+      const reviewPanel = document.getElementById('review-panel');
+      const reviewList = document.getElementById('review-list');
+      const reviewStatus = document.getElementById('review-status');
+      let reviewItems = [];
+
+      function renderReviewQueue() {
+        reviewPanel.hidden = false;
+        document.getElementById('review-count').textContent = reviewItems.length ? fmtNum(reviewItems.length) : '';
+        reviewList.innerHTML = reviewItems.length === 0
+          ? '<p>No games waiting.</p>'
+          : reviewItems.map((g, i) =>
+              '<div class="review-row"><div><strong>' + esc(g.title) + '</strong>' +
+              '<a href="' + esc(g.playUrl) + '" target="_blank" rel="noopener noreferrer nofollow">' + esc(g.playUrl) + '</a>' +
+              '<p>@' + esc(g.author) + ' · ' + esc(new Date(g.createdAt).toLocaleDateString()) + (g.tagline ? ' · ' + esc(g.tagline) : '') + '</p></div>' +
+              '<div class="review-actions"><button type="button" class="stats-share" data-review="reject" data-index="' + i + '">Reject</button>' +
+              '<button type="button" class="stats-share" data-review="approve" data-index="' + i + '">Approve</button></div></div>'
+            ).join('');
+      }
+
+      async function loadReviewQueue() {
+        try {
+          const res = await fetch('/api/v1/submissions', { headers: authHeaders(), cache: 'no-store' });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error);
+          reviewItems = data.submissions;
+          renderReviewQueue();
+        } catch {
+          reviewPanel.hidden = false;
+          reviewStatus.textContent = 'Could not load the review queue. Refresh to try again.';
+        }
+      }
+
+      reviewList.addEventListener('click', async (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-review]') : null;
+        const game = btn && reviewItems[Number(btn.dataset.index)];
+        if (!game) return;
+        const action = btn.dataset.review;
+        if (action === 'reject' && !window.confirm('Reject and delete "' + game.title + '"?')) return;
+        reviewList.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        try {
+          const res = await fetch('/api/v1/submissions', {
+            method: 'POST',
+            headers: { ...authHeaders(), 'content-type': 'application/json' },
+            body: JSON.stringify({ action: action, slug: game.slug, playUrl: game.playUrl }),
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error);
+          reviewItems = reviewItems.filter((g) => g !== game);
+          reviewStatus.textContent = action === 'approve' ? game.title + ' is now live.' : game.title + ' was rejected.';
+        } catch (err) {
+          reviewStatus.textContent = (err && err.message) || 'Could not save that. Try again.';
+        }
+        renderReviewQueue();
+      });
+
       function renderReport(report) {
         lastReport = report;
         gateView.hidden = true;
@@ -884,6 +960,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           viewerChip.hidden = false;
           shareBtn.hidden = false;
           signoutBtn.hidden = false;
+          if (report.viewer.ownsCatalog) loadReviewQueue();
         } else if (report.viewer?.mode === 'share') {
           const exp = new Date(report.viewer.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           viewerChip.textContent = 'shared · expires ' + exp;

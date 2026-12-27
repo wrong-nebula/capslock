@@ -50,6 +50,11 @@ function isOffensive(name: string): boolean {
   return candidates.some((c) => profanity.hasMatch(c.replace(ALLOWED, ' ')));
 }
 
+/** For free text such as titles. Checks word by word, so neighbouring words cannot combine into a match. */
+export function hasBlockedLanguage(text: string): boolean {
+  return text.split(/[^A-Za-z0-9]+/).some((word) => word.length > 1 && isOffensive(word));
+}
+
 export type PlayerNameResult = { ok: true; name: string } | { ok: false; error: string };
 
 /** ASCII-only by design: rules out lookalike letters, invisible characters, and pasted links. */

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * capslock-publish — Zero-dependency Path 1 (URL) & Path 2 (R2 static bundle) publisher for capslock.run.
+ * capslock-publish: submits game URLs for review, and uploads hosted bundles (owner only) to capslock.run.
  *
  * Examples:
  *   node cli/capslock-publish.mjs https://clay.now/?exp=flight_game
  *   node cli/capslock-publish.mjs https://swingverse.app --slug swingverse
- *   node cli/capslock-publish.mjs ./dist --slug rooftop-grapple --title "Rooftop Grapple" --with-hud --public
+ *   node cli/capslock-publish.mjs ./dist --slug rooftop-grapple --title "Rooftop Grapple" --with-hud --public   (needs CAPSLOCK_TOKEN)
  */
 
 import fs from 'node:fs';
@@ -24,12 +24,15 @@ Options:
   --title <title>        Display title
   --tagline <text>       Short one-line description
   --author <handle>      Creator handle (e.g. maya)
-  --public               List publicly in CAPSLOCK Play feed (default: unlisted for bundles, public for URLs)
-  --unlisted             Shareable link only (hidden from global feed)
-  --squad                Squad-only playtest visibility
+  --public               List a bundle in the CAPSLOCK Play feed (default: unlisted)
+  --unlisted             Shareable link only, bundles only
+  --squad                Squad-only playtest visibility, bundles only
   --no-hud               Skip auto-injecting capslock-live.js into index.html (bundles only)
   --api <origin>         Registry API origin (default: https://capslock.run)
   -h, --help             Show this help
+
+URLs are reviewed before they appear. Bundle uploads are limited to the CAPSLOCK owner:
+set CAPSLOCK_TOKEN to your Clay session token.
 `);
 }
 
@@ -99,7 +102,6 @@ async function publishUrl(opts) {
     title: opts.title || undefined,
     tagline: opts.tagline || undefined,
     authorHandle: opts.author || undefined,
-    visibility: opts.visibility || 'public',
   };
   const res = await fetch(`${opts.api}/api/v1/publish/url`, {
     method: 'POST',
@@ -111,11 +113,8 @@ async function publishUrl(opts) {
     console.error('Publish failed:', data.error || res.statusText);
     process.exit(1);
   }
-  console.log('Published (Path 1 · URL Register · $0 hosting):');
-  console.log(`  Play page:      ${data.playPageUrl}`);
-  console.log(`  CAPSLOCK URI:   ${data.portalUri}`);
-  console.log(`  Remix in Clay:  ${data.remixInClayUrl}`);
-  console.log(`  Live manifest:  ${data.manifestDetected ? 'detected (CAPSLOCK Live)' : 'auto-scraped OpenGraph'}`);
+  console.log(`Submitted for review: ${data.title}`);
+  console.log(`  Reserved link after approval: ${opts.api}/play/${data.slug}`);
 }
 
 async function publishBundle(opts) {
@@ -155,7 +154,10 @@ async function publishBundle(opts) {
 
   const res = await fetch(`${opts.api}/api/v1/publish/bundle`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(process.env.CAPSLOCK_TOKEN ? { authorization: `Bearer ${process.env.CAPSLOCK_TOKEN}` } : {}),
+    },
     body: JSON.stringify(payload),
   });
   const data = await res.json();

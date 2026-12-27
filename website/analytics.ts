@@ -56,6 +56,8 @@ export const AUTOMATED_AGENT_RE =
   /headless|phantomjs|playwright|puppeteer|lighthouse|bot|crawler|spider|facebookexternalhit|preview|curl\/|wget\/|python-|go-http-client|postmanruntime|node-fetch|^node$/i;
 
 const DEFAULT_ADMIN_GITHUB = 'wrong-nebula,heyhaigh';
+/** The only GitHub account that may change the game catalog. Viewing analytics does not grant this. */
+const CATALOG_OWNER_GITHUB = 'wrong-nebula';
 const DEFAULT_SHARE_SECRET = 'capslock-early-access-hmac-v1-capslock.run';
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -212,6 +214,7 @@ export type AnalyticsAuthResult =
       githubLogin: string;
       handle: string;
       canShare: true;
+      ownsCatalog: boolean;
     }
   | {
       ok: true;
@@ -295,6 +298,7 @@ export async function verifyAnalyticsAccess(
         githubLogin: ghLogin,
         handle: user.handle || ghLogin,
         canShare: true,
+        ownsCatalog: ghLogin === CATALOG_OWNER_GITHUB,
       };
     }
 
@@ -306,6 +310,7 @@ export async function verifyAnalyticsAccess(
         githubLogin: ghLogin || user.handle || 'owner',
         handle: user.handle || ghLogin || 'owner',
         canShare: true,
+        ownsCatalog: false,
       };
     }
 
@@ -330,6 +335,12 @@ export async function verifyAnalyticsAccess(
       error: 'Could not verify GitHub session right now.',
     };
   }
+}
+
+/** True only for the catalog owner, signed in through GitHub. Share links never qualify. */
+export async function isCatalogOwner(request: Request, env: AnalyticsEnv): Promise<boolean> {
+  const auth = await verifyAnalyticsAccess(request, env, false);
+  return auth.ok && auth.mode === 'admin' && auth.ownsCatalog;
 }
 
 export async function recordTrafficHit(
@@ -922,7 +933,7 @@ export async function handleAnalyticsRoutes(
       ok: true,
       viewer:
         auth.mode === 'admin'
-          ? { mode: 'admin', githubLogin: auth.githubLogin, handle: auth.handle, canShare: true }
+          ? { mode: 'admin', githubLogin: auth.githubLogin, handle: auth.handle, canShare: true, ownsCatalog: auth.ownsCatalog }
           : { mode: 'share', expiresAt: auth.expiresAt, canShare: false },
       ...report,
     });
