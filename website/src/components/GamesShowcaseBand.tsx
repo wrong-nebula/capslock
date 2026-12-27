@@ -71,7 +71,7 @@ export function GamesShowcaseBand() {
               className="section-heading"
               style={{ fontSize: 'clamp(1.65rem, 3vw, 2.3rem)', maxWidth: '24ch' }}
             >
-              Play 140+ browser games right now.
+              Play 200+ browser games right now.
             </h2>
 
             <a href="/games" className="btn-primary games-band-cta">

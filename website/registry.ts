@@ -500,7 +500,7 @@ async function fetchMergedFeed(
 ): Promise<{ games: FeedGameItem[]; registryCount: number; clayCount: number }> {
   let dbGames: FeedGameItem[] = [];
   const scoreMap = new Map<string, number>();
-  const dbLimit = Math.max(limit, 240);
+  const dbLimit = Math.max(limit, 320);
 
   if (env.REGISTRY_DB) {
     let rows: { results: GameRow[] };
@@ -635,7 +635,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   }
 
   if (path === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
-    const feed = await fetchMergedFeed(env, url.origin, today, 240, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 320, true);
     const urls: string[] = [
       `  <url><loc>${url.origin}/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
       `  <url><loc>${url.origin}/games</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
@@ -662,7 +662,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   }
 
   if (path === '/llms.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
-    const feed = await fetchMergedFeed(env, url.origin, today, 220, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
     const hubLines = CATEGORY_HUBS.map(
       (h) => `- [${h.label}](${url.origin}/games/${h.slug}): ${h.answerSummary}`
     ).join('\n');
@@ -706,7 +706,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const q = (url.searchParams.get('q') || '').trim();
     const limitRaw = Number(url.searchParams.get('limit') ?? 40);
     const limit = Math.max(1, Math.min(120, Number.isFinite(limitRaw) ? limitRaw : 40));
-    const feed = await fetchMergedFeed(env, url.origin, today, 220, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
     const result = await hybridSearchGames(env, feed.games, q, limit);
     return jsonResponse({ ok: true, ...result }, 200, { 'cache-control': 'public, max-age=15' });
   }
@@ -714,7 +714,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   // 1d. Batch Reindex Embeddings into D1 (runs Workers AI in 32-item batches)
   if (path === '/api/v1/embeddings/reindex' && request.method === 'POST') {
     const force = url.searchParams.get('force') === '1';
-    const feed = await fetchMergedFeed(env, url.origin, today, 240, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 320, true);
     const stats = await reindexGameEmbeddings(env, feed.games, force);
     return jsonResponse({ ok: true, model: '@cf/baai/bge-small-en-v1.5', ...stats });
   }
@@ -746,7 +746,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         400
       );
     }
-    const feed = await fetchMergedFeed(env, url.origin, today, 220, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
     const result = await analyzeClayTasteAndRecommend(env, feed.games, {
       handle,
       token,
@@ -759,8 +759,8 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   // 2. Unified Live Play Feed (D1 Path 1 + Path 2 + live Clay public experiences)
   if (path === '/api/v1/feed' && request.method === 'GET') {
     const includeClay = url.searchParams.get('includeClay') !== '0';
-    const limitRaw = Number(url.searchParams.get('limit') ?? 160);
-    const limit = Math.max(1, Math.min(240, Number.isFinite(limitRaw) ? limitRaw : 160));
+    const limitRaw = Number(url.searchParams.get('limit') ?? 260);
+    const limit = Math.max(1, Math.min(320, Number.isFinite(limitRaw) ? limitRaw : 260));
     const feed = await fetchMergedFeed(env, url.origin, today, limit, includeClay);
 
     return jsonResponse(
@@ -785,7 +785,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     (path === '/games' || path === '/games/' || path === '/play' || path === '/play/') &&
     request.method === 'GET'
   ) {
-    const feed = await fetchMergedFeed(env, url.origin, today, 220, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
     const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
     return new Response(
       renderGamesDirectoryHtml(feed.games, today, {
@@ -809,7 +809,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     if (!hub) {
       return Response.redirect(`${url.origin}/games`, 302);
     }
-    const feed = await fetchMergedFeed(env, url.origin, today, 220, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
     const filtered = feed.games.filter((g) => hub.match(g));
     const gamesToRender = filtered.length > 0 ? filtered : feed.games;
     const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
