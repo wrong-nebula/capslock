@@ -7,6 +7,7 @@ import {
 import type { WorkersAiLike } from './embeddings';
 import { fillHomeRoot, renderHomeApp } from './homePage';
 import { mentionsCapslock, readXPost } from './xPost';
+import { sliceForRange } from './byteRange';
 import { canonicalRedirect } from './canonicalHost';
 import { handleSteamRoutes } from './steam';
 import { handleAnalyticsRoutes, recordServerAnalyticsEvent, recordTrafficHit } from './analytics';
@@ -362,6 +363,22 @@ export default {
           status: 200,
           headers,
         });
+      }
+    }
+
+    // The link preview video. /images/* skips this worker, so it has its own address.
+    if (url.pathname === '/preview.mp4' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const file = await env.ASSETS.fetch(new Request(`${url.origin}/images/og-home.mp4`));
+      if (file.ok) {
+        const headers = new Headers({
+          'content-type': 'video/mp4',
+          'cache-control': 'public, max-age=86400',
+          'x-content-type-options': 'nosniff',
+        });
+        const etag = file.headers.get('etag');
+        if (etag) headers.set('etag', etag);
+        const part = sliceForRange(await file.arrayBuffer(), request.headers.get('range'), headers);
+        return request.method === 'HEAD' ? new Response(null, part) : part;
       }
     }
 
