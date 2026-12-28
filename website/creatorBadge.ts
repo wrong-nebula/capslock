@@ -1,6 +1,6 @@
-import { findProfile, profilePath } from './creatorProfiles';
+import { creatorName, creatorPath, findProfile } from './creatorProfiles';
 import { CREATORS, type Creator, type RankedCreator } from './creators';
-import { CREATORS_CHROME_CSS, creatorAnchor, renderCreatorsTopbar } from './creatorsPage';
+import { CREATORS_CHROME_CSS, renderCreatorsTopbar } from './creatorsPage';
 import { SHARED_BASE_CSS, escapeHtml } from './playPages';
 
 /** Below this place the badge leaves the rank out, because nobody shows off being 131st. */
@@ -35,9 +35,8 @@ export function renderBadgeSvg(rank: number | null): string {
 }
 
 export function badgeSnippets(creator: Creator, origin: string): { image: string; link: string; html: string; markdown: string } {
-  const profile = findProfile(creator.x);
   const image = `${origin}/badge/${encodeURIComponent(creator.x)}.svg`;
-  const link = profile ? `${origin}${profilePath(profile)}` : `${origin}/creators#${creatorAnchor(creator)}`;
+  const link = `${origin}${creatorPath(creator)}`;
   return {
     image,
     link,
@@ -64,7 +63,7 @@ export function renderBadgePageHtml(ranking: RankedCreator[], chosen: Creator | 
     .map(({ creator }) => ({ creator, name: findProfile(creator.x)?.name }))
     .sort((a, b) => a.creator.x.replace(/^_+/, '').localeCompare(b.creator.x.replace(/^_+/, ''), 'en', { sensitivity: 'base' }));
   const snippets = chosen ? badgeSnippets(chosen, origin) : null;
-  const chosenName = chosen ? (findProfile(chosen.x)?.name ?? `@${chosen.x}`) : '';
+  const chosenName = chosen ? creatorName(chosen) : '';
   const note = !chosen
     ? 'An example, for the creator in first place.'
     : rank !== null && rank <= LAST_RANK_ON_BADGE

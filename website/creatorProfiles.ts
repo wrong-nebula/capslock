@@ -26,8 +26,8 @@ export interface CreatorProfile {
 }
 
 /**
- * Creator pages exist only for people we can say something specific and sourced about. Everyone else stays a row in
- * the ranking, because a page that only repeats that row is of no use to a reader or a search engine.
+ * Profiles exist only for people we can say something specific and sourced about. Every other creator has a simple
+ * page with their games, which stays out of search engines because it repeats what the game pages already say.
  * Write what a source says, attribute claims a creator makes about their own work, and leave private life out.
  */
 export const CREATOR_PROFILES: CreatorProfile[] = [
@@ -856,7 +856,11 @@ export function findProfileByAuthor(authorHandle: string): CreatorProfile | null
   return byAuthor.get(authorHandle) ?? null;
 }
 
-export const profilePath = (profile: CreatorProfile) => `/creators/${profile.x.toLowerCase()}`;
+/** Every ranked creator has a page here, with or without a profile. */
+export const creatorPath = (creator: Pick<Creator, 'x'>) => `/creators/${creator.x.toLowerCase()}`;
+
+/** The real name when we have a source for it, otherwise the handle. */
+export const creatorName = (creator: Pick<Creator, 'x'>) => findProfile(creator.x)?.name ?? `@${creator.x}`;
 
 /** The schema.org type of a creator. */
 export const profileType = (profile: CreatorProfile) => (profile.kind === 'studio' ? 'Organization' : 'Person');

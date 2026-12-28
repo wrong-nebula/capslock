@@ -1,5 +1,5 @@
 import { AI_MADE_CHECKED, aiMadeLabel, aiUsed } from './aiMade';
-import { findProfile, profilePath } from './creatorProfiles';
+import { findProfile, creatorPath } from './creatorProfiles';
 import type { FeedGameItem } from './registry';
 
 export const AI_MADE_HUB_SLUG = 'ai-made';
@@ -100,7 +100,7 @@ export function renderAiMadeNotes(games: FeedGameItem[], escapeHtml: (s: string)
         ${times
           .map(
             ({ time, note, game, maker }) =>
-              `<li><span class="ai-time tabular">${escapeHtml(time)}</span><div><a href="/play/${encodeURIComponent(game.slug)}">${escapeHtml(game.title)}</a> <span>by <a href="${profilePath(maker)}">${escapeHtml(maker.name)}</a></span><p>${escapeHtml(note)}</p></div></li>`
+              `<li><span class="ai-time tabular">${escapeHtml(time)}</span><div><a href="/play/${encodeURIComponent(game.slug)}">${escapeHtml(game.title)}</a> <span>by <a href="${creatorPath(maker)}">${escapeHtml(maker.name)}</a></span><p>${escapeHtml(note)}</p></div></li>`
           )
           .join('\n        ')}
       </ul>

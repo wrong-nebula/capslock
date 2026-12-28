@@ -1,5 +1,5 @@
 import { AI_MADE_SLUGS, aiMadeLabel } from './aiMade';
-import { findProfile, profilePath, profileType } from './creatorProfiles';
+import { findProfile, creatorPath, profileType } from './creatorProfiles';
 import type { Creator, RankedCreator } from './creators';
 import type { FeedGameItem } from './registry';
 import { SHARED_BASE_CSS, escapeHtml, safeJsonLd } from './playPages';
@@ -98,8 +98,8 @@ function renderRow(
           <div class="maker-main">
             ${
               profile
-                ? `<a class="maker-name" href="${profilePath(profile)}">${escapeHtml(profile.name)}</a> <span class="maker-handle">@${escapeHtml(creator.x)}</span>`
-                : `<a class="maker-name" href="${xUrl(creator)}" target="_blank" rel="noopener">@${escapeHtml(creator.x)}</a>`
+                ? `<a class="maker-name" href="${creatorPath(profile)}">${escapeHtml(profile.name)}</a> <span class="maker-handle">@${escapeHtml(creator.x)}</span>`
+                : `<a class="maker-name" href="${creatorPath(creator)}">@${escapeHtml(creator.x)}</a>`
             }
             <p class="maker-works">${works.map(renderWork).join(', ')}</p>
             ${played >= MIN_SHOWN_PLAYS ? `<p class="maker-plays tabular">Played ${played.toLocaleString('en-US')} times on CAPSLOCK</p>` : ''}
@@ -157,7 +157,7 @@ export function renderCreatorsPageHtml(
                 // Without a profile we do not know if this is a person or a studio, and Thing covers both.
                 '@type': profile ? profileType(profile) : 'Thing',
                 name: profile?.name ?? `@${entry.creator.x}`,
-                url: profile ? `${origin}${profilePath(profile)}` : xUrl(entry.creator),
+                url: profile ? `${origin}${creatorPath(profile)}` : xUrl(entry.creator),
                 ...(sameAs.length ? { sameAs } : {}),
               },
             };

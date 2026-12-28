@@ -1,6 +1,5 @@
-import { editPath } from './creatorAuth';
-import type { ShownProfile } from './creatorEdits';
-import { findProfile, profilePath, profileType, type CreatorProfile } from './creatorProfiles';
+import { aiMadeLabel } from './aiMade';
+import { creatorName, creatorPath, findProfile, profileType, type CreatorProfile } from './creatorProfiles';
 import type { RankedCreator } from './creators';
 import {
   CREATORS_CHROME_CSS,
@@ -50,7 +49,7 @@ function nearestPeers(ranking: RankedCreator[], index: number) {
 
 function renderPeer(profile: CreatorProfile, entry: RankedCreator): string {
   const cover = [...entry.games, ...entry.remixes].find((g) => g.thumbnailUrl)?.thumbnailUrl;
-  return `<li><a class="peer" href="${profilePath(profile)}">
+  return `<li><a class="peer" href="${creatorPath(profile)}">
             <span class="peer-cover" aria-hidden="true">${escapeHtml(profile.name.charAt(0))}${
               cover
                 ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async" onload="this.dataset.loaded=''" onerror="this.remove()" />`
@@ -63,43 +62,58 @@ function renderPeer(profile: CreatorProfile, entry: RankedCreator): string {
 /** The number leads and its label says what it counts. */
 const renderStat = (value: string, label: string) => `<strong>${value}</strong> <span>${label}</span>`;
 
+/** All we can say about a creator without a profile: what they made. Their name is not known, so the handle stands in. */
+function summaryFromGames({ creator, games, remixes }: RankedCreator): string {
+  const list = (items: FeedGameItem[]) => new Intl.ListFormat('en').format(items.map((g) => g.title));
+  const made = [
+    games.length ? `made ${list(games)}` : '',
+    remixes.length ? `published the ${remixes.length === 1 ? 'remix' : 'remixes'} ${list(remixes)}` : '',
+  ].filter(Boolean);
+  return `@${creator.x} ${made.join(' and ')}. Free to play in the browser.`;
+}
+
 /** Opens X with a post that is ready to send. The person can still change it. */
-function shareUrl(profile: CreatorProfile, rank: number, total: number, pageUrl: string): string {
-  const text = `${profile.name} is #${rank} of ${total} browser game creators on CAPSLOCK`;
+function shareUrl(name: string, rank: number, total: number, pageUrl: string): string {
+  const text = `${name} is #${rank} of ${total} browser game creators on CAPSLOCK`;
   return `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(pageUrl)}`;
 }
 
-/** `index` is the creator's place in `ranking`, from 0. `canEdit` shows the way in for the creator. */
+/** `index` is the creator's place in `ranking`, from 0. Without a profile the page shows only what the catalog knows. */
 export function renderCreatorPageHtml(
-  profile: ShownProfile,
   ranking: RankedCreator[],
   index: number,
   origin: string,
-  { plays = new Map(), canEdit = false }: { plays?: PlayCounts; canEdit?: boolean } = {}
+  plays: PlayCounts = new Map()
 ): string {
   const entry = ranking[index];
   const { creator } = entry;
-  const canonicalUrl = `${origin}${profilePath(profile)}`;
-  const title = `${profile.name}, Creator of ${profile.knownFor} | CAPSLOCK`;
+  const profile = findProfile(creator.x);
   const works = [...entry.games, ...entry.remixes];
+  const name = creatorName(creator);
+  const summary = profile?.summary ?? summaryFromGames(entry);
+  const canonicalUrl = `${origin}${creatorPath(creator)}`;
+  const title = `${name}, Creator of ${profile?.knownFor ?? works[0].title} | CAPSLOCK`;
   const played = works.reduce((sum, g) => sum + (plays.get(g.slug.toLowerCase()) ?? 0), 0);
-  const noted = profile.games.flatMap(({ slug, notes }) => {
-    const game = works.find((g) => g.slug === slug);
-    return game ? [{ game, notes }] : [];
-  });
-  const others = works.filter((g) => !profile.games.some(({ slug }) => slug === g.slug));
+  const noted = profile
+    ? profile.games.flatMap(({ slug, notes }) => {
+        const game = works.find((g) => g.slug === slug);
+        return game ? [{ game, notes }] : [];
+      })
+    : works.map((game) => ({ game, notes: [game.tagline, aiMadeLabel(game.slug) ?? ''].filter(Boolean) }));
+  const others = works.filter((g) => !noted.some(({ game }) => game === g));
   const image = noted.find(({ game }) => game.thumbnailUrl)?.game.thumbnailUrl ?? `${origin}/images/ui-play.webp`;
   const imageUrl = new URL(image, origin).toString();
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
-      {
+      // Without a profile we do not know if this is a person or a studio, so we do not claim either.
+      ...(profile ? [{
         '@type': 'ProfilePage',
         '@id': `${canonicalUrl}#page`,
         url: canonicalUrl,
         name: title,
-        dateModified: profile.updated,
+        dateModified: profile.checked,
         isPartOf: { '@id': `${origin}/#website` },
         mainEntity: {
           '@type': profileType(profile),
@@ -109,13 +123,13 @@ export function renderCreatorPageHtml(
           description: profile.summary,
           sameAs: [xUrl(creator), ...(creator.github ? [githubUrl(creator.github)] : []), ...(profile.site ? [profile.site] : [])],
         },
-      },
+      }] : []),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'CAPSLOCK', item: origin },
           { '@type': 'ListItem', position: 2, name: 'Creators', item: `${origin}/creators` },
-          { '@type': 'ListItem', position: 3, name: profile.name, item: canonicalUrl },
+          { '@type': 'ListItem', position: 3, name, item: canonicalUrl },
         ],
       },
     ],
@@ -127,11 +141,12 @@ export function renderCreatorPageHtml(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(title)}</title>
-  <meta name="description" content="${escapeHtml(profile.summary)}" />
+  <meta name="description" content="${escapeHtml(summary)}" />
+  ${profile ? '' : '<meta name="robots" content="noindex, follow" />'}
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <meta property="og:type" content="profile" />
   <meta property="og:title" content="${escapeHtml(title)}" />
-  <meta property="og:description" content="${escapeHtml(profile.summary)}" />
+  <meta property="og:description" content="${escapeHtml(summary)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
   <meta property="og:image" content="${escapeHtml(imageUrl)}" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -154,7 +169,6 @@ export function renderCreatorPageHtml(
     .stats span { color: var(--ink-secondary); font-size: 0.9rem; font-weight: 500; }
     .stats a { display: block; text-decoration: none; }
     .stats a span { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-    .intro .own-words { margin-top: 8px; color: var(--ink-muted); font-size: 0.875rem; }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     main .actions a {
       display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 18px; border: 1px solid var(--border-strong); border-radius: 999px;
@@ -245,34 +259,32 @@ export function renderCreatorPageHtml(
     ${renderCreatorsTopbar('true')}
     <main>
       <div class="intro">
-        <h1>${escapeHtml(profile.name)}</h1>
+        <h1>${escapeHtml(name)}</h1>
         <ul class="stats tabular">
           <li><a href="/creators#${creatorAnchor(creator)}">${renderStat(`#${index + 1}`, `of ${ranking.length} creators`)}</a></li>
           ${entry.games.length ? `<li>${renderStat(String(entry.games.length), entry.games.length === 1 ? 'game' : 'games')}</li>` : ''}
           ${entry.remixes.length ? `<li>${renderStat(String(entry.remixes.length), entry.remixes.length === 1 ? 'remix' : 'remixes')}</li>` : ''}
           ${played >= MIN_SHOWN_PLAYS ? `<li>${renderStat(played.toLocaleString('en-US'), 'plays on CAPSLOCK')}</li>` : ''}
         </ul>
-        <p>${escapeHtml(profile.summary)}</p>
-        ${profile.ownBio ? `<p class="own-words">Written by @${escapeHtml(creator.x)}</p>` : ''}
+        <p>${escapeHtml(summary)}</p>
         <div class="facts">
           <a href="${xUrl(creator)}" target="_blank" rel="noopener">${X_ICON}@${escapeHtml(creator.x)}</a>
           ${creator.github ? `<a href="${githubUrl(creator.github)}" target="_blank" rel="noopener">${GITHUB_ICON}${escapeHtml(creator.github)}</a>` : ''}
-          ${profile.site ? `<a href="${escapeHtml(profile.site)}" target="_blank" rel="noopener${profile.ownSite ? ' nofollow ugc' : ''}">${escapeHtml(new URL(profile.site).host.replace(/^www\./, ''))}</a>` : ''}
+          ${profile?.site ? `<a href="${escapeHtml(profile.site)}" target="_blank" rel="noopener">${escapeHtml(new URL(profile.site).host.replace(/^www\./, ''))}</a>` : ''}
         </div>
         <div class="actions">
-          <a href="${escapeHtml(shareUrl(profile, index + 1, ranking.length, canonicalUrl))}" target="_blank" rel="noopener">${X_ICON}Share this page on X</a>
-          ${canEdit ? `<a href="${editPath(profile)}" rel="nofollow">Is this you? Edit this page</a>` : ''}
+          <a href="${escapeHtml(shareUrl(name, index + 1, ranking.length, canonicalUrl))}" target="_blank" rel="noopener">${X_ICON}Share this page on X</a>
         </div>
       </div>
       ${noted.map(({ game, notes }) => renderGame(game, notes)).join('')}
       ${
-        others.length || profile.more?.length
+        others.length || profile?.more?.length
           ? `<section class="more">
-        <h2>More by ${escapeHtml(profile.name)}</h2>
+        <h2>More by ${escapeHtml(name)}</h2>
         <ul class="more-games">
           ${[
             ...others.map((g) => `<li><a href="/play/${encodeURIComponent(g.slug)}">${escapeHtml(g.title)}</a> <span>${escapeHtml(g.tagline)}</span></li>`),
-            ...(profile.more ?? []).map(
+            ...(profile?.more ?? []).map(
               (m) => `<li><a href="${escapeHtml(m.url)}" target="_blank" rel="noopener">${escapeHtml(m.title)}</a> <span>${escapeHtml(m.note)}</span></li>`
             ),
           ].join('\n          ')}
@@ -288,11 +300,15 @@ export function renderCreatorPageHtml(
             .join('\n          ')}
         </ul>
         <a class="all-creators" href="/creators">See all ${ranking.length} creators</a>
-        <p class="badge-note">Are you ${escapeHtml(profile.name)}? <a href="/badge?x=${encodeURIComponent(creator.x)}">Get a badge</a> for your own site.</p>
+        <p class="badge-note">Are you ${escapeHtml(name)}? <a href="/badge?x=${encodeURIComponent(creator.x)}">Get a badge</a> for your own site.</p>
       </section>
-      <p class="sources">Checked <time datetime="${profile.checked}">${longDate(profile.checked)}</time>. Sources: ${profile.sources
+      ${
+        profile
+          ? `<p class="sources">Checked <time datetime="${profile.checked}">${longDate(profile.checked)}</time>. Sources: ${profile.sources
         .map((s) => `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>`)
-        .join('; ')}.</p>
+        .join('; ')}.</p>`
+          : ''
+      }
     </main>
   </div>
 </body>
