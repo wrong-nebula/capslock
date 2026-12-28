@@ -15,7 +15,7 @@ enum ClipRecorderState: Equatable, Sendable {
 }
 
 /// Records the running game's window into a `ClipBuffer`. Only that one window and its app's sound,
-/// never the whole screen and never the microphone.
+/// never the whole screen. Party voice comes from the party call itself and is kept apart from the game.
 @MainActor
 final class ClipRecorderService {
     private(set) var state: ClipRecorderState = .off {
@@ -218,6 +218,11 @@ final class ClipRecorderService {
         stream = nil
         output = nil
         Task { try? await old.stopCapture() }
+    }
+
+    func appendVoice(_ chunk: ClipVoiceChunk) {
+        guard stream != nil else { return }
+        buffer.appendVoice(chunk)
     }
 
     // MARK: - Saving

@@ -45,6 +45,7 @@ struct ClipEditorView: View {
                 preview
                 ClipTrimBar(model: model, palette: palette)
                 if !model.isUpright { framingControls }
+                if model.hasVoice { voiceSwitch }
                 Button {
                     export()
                 } label: {
@@ -53,7 +54,9 @@ struct ClipEditorView: View {
                 }
                 .buttonStyle(ShiftPrimaryButtonStyle(palette: palette))
                 .disabled(isExporting || model.duration == 0)
-                Text("Saves a new file. The original stays as it is.")
+                Text(model.hasVoice && !model.includeVoice
+                    ? "Saves a new file without the voices. The original still has them."
+                    : "Saves a new file. The original stays as it is.")
                     .font(.system(size: 10.5))
                     .foregroundStyle(palette.mutedText)
             }
@@ -108,12 +111,29 @@ struct ClipEditorView: View {
         }
     }
 
+    private var voiceSwitch: some View {
+        Toggle(isOn: $model.includeVoice) {
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text("Party voice")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(palette.primaryText)
+                Text(model.includeVoice ? "You and your friends can be heard" : "Only the game can be heard")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(palette.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .tint(palette.terminalGreen)
+    }
+
     private func export() {
         isExporting = true
         model.pause()
-        let (start, end, shape) = (model.start, model.end, model.shape)
+        let (start, end, shape, voice) = (model.start, model.end, model.shape, model.includeVoice)
         Task {
-            let saved = await store.exportClip(item, for: gameID, from: start, to: end, shape: shape)
+            let saved = await store.exportClip(item, for: gameID, from: start, to: end, shape: shape, includeVoice: voice)
             isExporting = false
             if saved { onClose() }
         }

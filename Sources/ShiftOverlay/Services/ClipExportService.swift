@@ -13,7 +13,36 @@ enum ClipShape: Equatable, Sendable {
     static let uprightSize = CGSize(width: 1080, height: 1920)
 }
 
+/// The two soundtracks of a clip that was recorded with party voice.
+struct ClipVoiceTracks: @unchecked Sendable {
+    let mixed: AVAssetTrack
+    let gameOnly: AVAssetTrack
+
+    /// `nil` when the clip has no voices to take out, or was not made by CAPSLOCK.
+    static func find(in asset: AVURLAsset) async throws -> ClipVoiceTracks? {
+        guard asset.url.lastPathComponent.hasPrefix("capslock-") else { return nil }
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        guard tracks.count == 2 else { return nil }
+        let on = [try await tracks[0].load(.isEnabled), try await tracks[1].load(.isEnabled)]
+        return on == [true, false] ? ClipVoiceTracks(mixed: tracks[0], gameOnly: tracks[1]) : nil
+    }
+}
+
 struct ClipExportService: Sendable {
+    /// The clip's picture with the given soundtracks, and nothing else from the file.
+    static func movie(of asset: AVAsset, sound: [AVAssetTrack]) async throws -> AVMutableComposition {
+        let movie = AVMutableComposition()
+        let range = CMTimeRange(start: .zero, duration: try await asset.load(.duration))
+        for track in try await asset.loadTracks(withMediaType: .video) + sound {
+            guard let copy = movie.addMutableTrack(withMediaType: track.mediaType, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                throw ClipError.writeFailed("the clip could not be read")
+            }
+            try copy.insertTimeRange(range, of: track, at: .zero)
+            if track.mediaType == .video { copy.preferredTransform = try await track.load(.preferredTransform) }
+        }
+        return movie
+    }
+
     /// Used for both the preview and the export, so what you see is what you get.
     static func composition(for asset: AVAsset, shape: ClipShape) async throws -> AVVideoComposition? {
         guard shape != .original else { return nil }
@@ -58,8 +87,13 @@ struct ClipExportService: Sendable {
         }
     }
 
-    static func export(_ source: URL, from start: Double, to end: Double, shape: ClipShape, destination: URL) async throws {
-        let asset = AVURLAsset(url: source)
+    static func export(_ source: URL, from start: Double, to end: Double, shape: ClipShape, includeVoice: Bool = true, destination: URL) async throws {
+        let file = AVURLAsset(url: source)
+        var asset: AVAsset = file
+        if let voice = try await ClipVoiceTracks.find(in: file) {
+            // Copy only the chosen soundtrack, so a clip without voices does not carry them along unheard.
+            asset = try await movie(of: file, sound: [includeVoice ? voice.mixed : voice.gameOnly])
+        }
         guard end > start, let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
             throw ClipError.writeFailed("the clip could not be read")
         }

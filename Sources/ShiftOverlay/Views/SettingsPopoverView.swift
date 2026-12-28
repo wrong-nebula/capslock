@@ -370,7 +370,7 @@ struct SettingsPopoverView: View {
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .tint(palette.terminalGreen)
-                Text("Keeps the last 30 seconds of your game's window and sound in memory. Saved only when you press the shortcut. No microphone, no upload. In browser games, sound from your other tabs is recorded too.")
+                Text("Keeps the last 30 seconds of your game's window and sound in memory. Saved only when you press the shortcut, never uploaded. In a party, clips include everyone's voices, and you can remove them before sharing. In browser games, sound from your other tabs is recorded too.")
                     .font(.system(size: 11))
                     .foregroundStyle(palette.mutedText)
                     .fixedSize(horizontal: false, vertical: true)

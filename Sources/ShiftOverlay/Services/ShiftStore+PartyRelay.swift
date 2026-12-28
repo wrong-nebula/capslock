@@ -32,7 +32,7 @@ extension ShiftStore {
             self.activeIncomingPing = ping
             self.onHUDSettingsChanged?()
             if !self.isOverlayVisible {
-                NSSound(named: NSSound.Name("Glass"))?.play()
+                AlertSound.saved.play()
             }
             self.postBanner("⚡ \(ping.senderName): \(ping.message)")
         }

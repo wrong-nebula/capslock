@@ -1,4 +1,5 @@
 import AppKit
+import CoreMedia
 import Foundation
 import WebKit
 
@@ -22,6 +23,7 @@ struct PartyVoicePeer: Identifiable, Sendable, Equatable {
 @MainActor
 final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
     private var webView: WKWebView?
+    private var hostWindow: NSWindow?
     private var isEngineLoaded = false
     private var pendingJoinScript: String?
 
@@ -32,6 +34,10 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
     var onVoiceStateChanged: (@MainActor (_ joined: Bool, _ statusText: String) -> Void)?
     var onPeersChanged: (@MainActor ([PartyVoicePeer]) -> Void)?
     var onLocalSpeakingChanged: (@MainActor (Bool) -> Void)?
+    /// The party's voices while a game is being recorded: yours as the party hears it, and what you hear.
+    var onClipVoice: (@MainActor (ClipVoiceChunk) -> Void)?
+    private var isClipTapOn = false
+    private var clipClock = ClipVoiceClock()
 
     func joinVoice(relayBaseURL: String, roomCode: String, peerID: String, handle: String, authToken: String) {
         guard let wsBase = PartyE2EECrypto.sanitizeRelayURL(relayBaseURL) else {
@@ -84,10 +90,23 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
         webView?.evaluateJavaScript("window.__capslockVoice && window.__capslockVoice.setDeafened(\(deafened ? "true" : "false"));")
     }
 
+    /// Hands the voices over for clips. Only while a game is being recorded.
+    func setClipTap(_ on: Bool) {
+        guard on != isClipTapOn else { return }
+        isClipTapOn = on
+        sendClipTap()
+    }
+
+    private func sendClipTap() {
+        webView?.evaluateJavaScript("window.__capslockVoice && window.__capslockVoice.setClipTap(\(isClipTapOn ? "true" : "false"));")
+    }
+
     func teardown() {
         leaveVoice()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "capslockVoice")
         webView = nil
+        hostWindow?.contentView = nil
+        hostWindow = nil
         isEngineLoaded = false
     }
 
@@ -100,6 +119,11 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
         let wv = WKWebView(frame: NSRect(x: 0, y: 0, width: 1, height: 1), configuration: config)
         wv.uiDelegate = self
         wv.loadHTMLString(Self.voiceBridgeHTML, baseURL: URL(string: "https://capslock-party-relay.deadweb.workers.dev"))
+        // WebKit does not let a page start any sound until it sits in a window. This one is never shown.
+        let window = NSWindow(contentRect: wv.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = wv
+        hostWindow = window
         webView = wv
     }
 
@@ -121,6 +145,7 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
         switch event {
         case "ready":
             isEngineLoaded = true
+            sendClipTap()
             if let script = pendingJoinScript {
                 pendingJoinScript = nil
                 webView?.evaluateJavaScript(script)
@@ -146,6 +171,15 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
             onPeersChanged?(peers)
         case "speaking":
             onLocalSpeakingChanged?((dict["speaking"] as? Bool) ?? false)
+        case "clipVoiceStart":
+            clipClock = ClipVoiceClock()
+        case "clipVoice":
+            guard isClipTapOn, let pcm = dict["pcm"] as? String, let rate = dict["rate"] as? Double, let ended = dict["t"] as? Double else { return }
+            let samples = ClipVoice.decode(base64: pcm, rate: rate)
+            guard !samples.isEmpty else { return }
+            let end = clipClock.endTime(pageTime: ended, arrival: CMClockGetTime(CMClockGetHostTimeClock()).seconds)
+            let start = end - Double(samples.count) / ClipVoice.rate
+            onClipVoice?(ClipVoiceChunk(start: CMTime(seconds: start, preferredTimescale: 48_000), samples: samples))
         default:
             break
         }
@@ -169,7 +203,70 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
       let isMuted = false;
       let isDeafened = false;
       let isSpeaking = false;
+      let tap = null;
+      let tapOn = false;
       let iceServers = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:53"] }];
+
+      // Clips: mixes the voices and hands them to the app. Nothing here is heard or sent anywhere else.
+      function startTap() {
+        if (tap || !tapOn || !(localStream || remoteAudios.size)) return;
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const mine = ctx.createGain(), theirs = ctx.createGain(), silent = ctx.createGain();
+          const proc = ctx.createScriptProcessor(4096, 1, 1);
+          theirs.gain.value = isDeafened ? 0 : 1;
+          silent.gain.value = 0;
+          mine.connect(proc); theirs.connect(proc); proc.connect(silent); silent.connect(ctx.destination);
+          tap = { ctx, mine, theirs, proc, sources: new Map() };
+          post({ event: "clipVoiceStart" });
+          proc.onaudioprocess = (e) => {
+            const x = e.inputBuffer.getChannelData(0);
+            const out = new Int16Array(x.length);
+            let peak = 0;
+            for (let i = 0; i < x.length; i++) {
+              const v = Math.max(-1, Math.min(1, x[i]));
+              peak = Math.max(peak, Math.abs(v));
+              out[i] = Math.round(v * 32767);
+            }
+            if (peak < 0.0005) return;
+            const bytes = new Uint8Array(out.buffer);
+            let text = "";
+            for (let i = 0; i < bytes.length; i += 1024) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 1024));
+            post({ event: "clipVoice", pcm: btoa(text), rate: ctx.sampleRate, t: e.playbackTime });
+          };
+          ctx.resume().catch(() => {});
+          if (localStream) tapStream("me", localStream, tap.mine);
+          for (const [id, el] of remoteAudios) tapStream(id, el.srcObject, tap.theirs);
+        } catch { stopTap(); }
+      }
+
+      function tapStream(id, stream, bus) {
+        if (!tap || !stream) return;
+        untapStream(id);
+        try {
+          const source = tap.ctx.createMediaStreamSource(stream);
+          source.connect(bus);
+          tap.sources.set(id, source);
+        } catch {}
+      }
+
+      function untapStream(id) {
+        const source = tap && tap.sources.get(id);
+        if (source) { source.disconnect(); tap.sources.delete(id); }
+      }
+
+      function stopTap() {
+        if (!tap) return;
+        const old = tap;
+        tap = null;
+        old.proc.onaudioprocess = null;
+        try { old.ctx.close(); } catch {}
+      }
+
+      function setClipTap(on) {
+        tapOn = Boolean(on);
+        if (tapOn) startTap(); else stopTap();
+      }
 
       function emitPeers() {
         post({ event: "peers", peers: Array.from(peersMap.values()) });
@@ -204,6 +301,7 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
           el.srcObject = e.streams[0];
           el.muted = isDeafened;
           el.play().catch(() => {});
+          if (tap) tapStream(remoteId, el.srcObject, tap.theirs); else startTap();
         };
 
         if (shouldOffer) {
@@ -217,6 +315,7 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
       function closePeer(remoteId) {
         const pc = pcs.get(remoteId);
         if (pc) { try { pc.close(); } catch {} pcs.delete(remoteId); }
+        untapStream(remoteId);
         const el = remoteAudios.get(remoteId);
         if (el) { el.remove(); remoteAudios.delete(remoteId); }
       }
@@ -274,6 +373,7 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
             video: false
           });
           startVAD(localStream);
+          startTap();
         } catch (err) {
           post({ event: "status", joined: true, text: "Voice room joined (listen-only · mic unavailable)" });
         }
@@ -345,6 +445,7 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
         if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
         if (ws) { try { ws.close(); } catch {} ws = null; }
         for (const id of Array.from(pcs.keys())) closePeer(id);
+        stopTap();
         if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
         if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
         peersMap.clear();
@@ -361,11 +462,12 @@ final class PartyVoiceService: NSObject, WKScriptMessageHandler, WKUIDelegate {
       function setDeafened(d) {
         isDeafened = Boolean(d);
         for (const el of remoteAudios.values()) el.muted = isDeafened;
+        if (tap) tap.theirs.gain.value = isDeafened ? 0 : 1;
         if (isDeafened) setMuted(true);
         sendWS({ t: "set_state", deafened: isDeafened, muted: isMuted });
       }
 
-      window.__capslockVoice = { join, leave, setMuted, setDeafened };
+      window.__capslockVoice = { join, leave, setMuted, setDeafened, setClipTap };
       post({ event: "ready" });
     })();
     </script>

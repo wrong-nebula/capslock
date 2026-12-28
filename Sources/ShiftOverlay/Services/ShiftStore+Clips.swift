@@ -7,7 +7,15 @@ extension ShiftStore {
 
     /// Turns clips back on at launch if they were on before.
     func restoreClipSetting() {
-        clipRecorder.onStateChanged = { [weak self] in self?.clipState = $0 }
+        clipRecorder.onStateChanged = { [weak self] state in
+            self?.clipState = state
+            if case .recording = state {
+                self?.partyVoiceService.setClipTap(true)
+            } else {
+                self?.partyVoiceService.setClipTap(false)
+            }
+        }
+        partyVoiceService.onClipVoice = { [weak self] in self?.clipRecorder.appendVoice($0) }
         guard UserDefaults.standard.bool(forKey: Self.clipsDefaultsKey) else { return }
         turnClips(on: true)
     }
@@ -62,7 +70,7 @@ extension ShiftStore {
     func saveClip() {
         guard clipsEnabled, !isSavingClip else { return }
         guard let game = clipRecorder.game else {
-            NSSound(named: "Basso")?.play()
+            AlertSound.failed.play()
             postBanner(clipState == .needsPermission ? Self.screenRecordingHint : "No game is being recorded")
             return
         }
@@ -72,23 +80,23 @@ extension ShiftStore {
             defer { self.isSavingClip = false }
             do {
                 let seconds = try await self.clipRecorder.save(to: url)
-                NSSound(named: "Glass")?.play()
+                AlertSound.saved.play()
                 self.postBanner("Saved the last \(Int(seconds.rounded())) seconds of \(game.title)")
                 self.logTimeline(kind: .system, title: "Saved Clip", detail: game.title)
                 self.refreshSelectedCaptures(for: game.id)
             } catch {
-                NSSound(named: "Basso")?.play()
+                AlertSound.failed.play()
                 self.postBanner(error.localizedDescription)
             }
         }
     }
 
-    func exportClip(_ item: CapturedMediaItem, for gameID: String, from start: Double, to end: Double, shape: ClipShape) async -> Bool {
+    func exportClip(_ item: CapturedMediaItem, for gameID: String, from start: Double, to end: Double, shape: ClipShape, includeVoice: Bool) async -> Bool {
         let destination = mediaGallery.newClipURL(for: gameID, suffix: shape == .original ? "trim" : "short")
         do {
             try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             try await ClipExportService.export(
-                URL(fileURLWithPath: item.filePath), from: start, to: end, shape: shape, destination: destination
+                URL(fileURLWithPath: item.filePath), from: start, to: end, shape: shape, includeVoice: includeVoice, destination: destination
             )
             postBanner("Saved \(destination.lastPathComponent)")
             refreshSelectedCaptures(for: gameID)

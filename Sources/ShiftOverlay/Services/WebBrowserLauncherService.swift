@@ -92,15 +92,26 @@ struct WebBrowserLauncherService: Sendable {
             args.append("--profile-directory=\(profile)")
         }
 
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: browser.executablePath)
-        proc.arguments = args
-        do {
-            try proc.run()
-            return "\(browser.name) App Window"
-        } catch {
-            NSWorkspace.shared.open(url)
-            return "Default Browser"
+        Self.openBrowser(appPath: browser.appPath, arguments: args) { opened in
+            if !opened { NSWorkspace.shared.open(url) }
+        }
+        return "\(browser.name) App Window"
+    }
+
+    /// Starts the browser as an app of its own. As a child process of CAPSLOCK, macOS counts the two as
+    /// one app: clips of the game could pick up CAPSLOCK's sounds and party voices.
+    /// A new instance is needed for the arguments to arrive. If the browser is already open, it takes
+    /// over the window and the new instance quits by itself.
+    @MainActor
+    static func openBrowser(appPath: String, arguments: [String], completion: @escaping @MainActor (Bool) -> Void) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = arguments
+        configuration.createsNewApplicationInstance = true
+        configuration.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: appPath), configuration: configuration) { @Sendable _, error in
+            // Called on a background thread, so this closure must not belong to the main actor.
+            let opened = error == nil
+            Task { @MainActor in completion(opened) }
         }
     }
 

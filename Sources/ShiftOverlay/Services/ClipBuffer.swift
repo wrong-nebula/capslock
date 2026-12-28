@@ -24,6 +24,7 @@ final class ClipBuffer: @unchecked Sendable {
     private struct Snapshot: @unchecked Sendable {
         let video: [CMSampleBuffer]
         let audio: [CMSampleBuffer]
+        let voice: [ClipVoiceChunk]
         let start: CMTime
         let end: CMTime
     }
@@ -41,6 +42,7 @@ final class ClipBuffer: @unchecked Sendable {
     private let ringLock = NSLock()
     private var video: [CMSampleBuffer] = []
     private var audio: [CMSampleBuffer] = []
+    private var voice: [ClipVoiceChunk] = []
     private var generation = 0
 
     init(seconds: Double = 30, framesPerSecond: Int32 = 60) {
@@ -79,6 +81,16 @@ final class ClipBuffer: @unchecked Sendable {
         }
     }
 
+    /// Party voice is kept apart from the game, so it can be left out later.
+    func appendVoice(_ chunk: ClipVoiceChunk) {
+        guard !chunk.samples.isEmpty else { return }
+        ringLock.lock()
+        defer { ringLock.unlock() }
+        voice.append(chunk)
+        let cutoff = chunk.start - CMTime(seconds: seconds + 1, preferredTimescale: 600)
+        voice.removeAll { $0.end < cutoff }
+    }
+
     func reset() {
         encoderLock.lock()
         if let session { VTCompressionSessionInvalidate(session) }
@@ -91,13 +103,14 @@ final class ClipBuffer: @unchecked Sendable {
         generation += 1
         video.removeAll()
         audio.removeAll()
+        voice.removeAll()
         ringLock.unlock()
     }
 
     var bytesHeld: Int {
         ringLock.lock()
         defer { ringLock.unlock() }
-        return (video + audio).reduce(0) { $0 + CMSampleBufferGetTotalSampleSize($1) }
+        return (video + audio).reduce(voice.reduce(0) { $0 + $1.samples.count * 4 }) { $0 + CMSampleBufferGetTotalSampleSize($1) }
     }
 
     // MARK: - Saving
@@ -133,6 +146,7 @@ final class ClipBuffer: @unchecked Sendable {
                 let t = CMSampleBufferGetPresentationTimeStamp($0)
                 return t >= start && t < now
             },
+            voice: voice.filter { $0.end > start && $0.start < now },
             start: start,
             end: now
         )
@@ -161,8 +175,17 @@ final class ClipBuffer: @unchecked Sendable {
         videoInput.expectsMediaDataInRealTime = false
         writer.add(videoInput)
 
-        var audioInput: AVAssetWriterInput?
-        if !clip.audio.isEmpty {
+        // With party voice there are two soundtracks: the mix, which plays, and the game alone, which is
+        // switched off and only used to make a copy without the voices.
+        var soundtracks = clip.audio.isEmpty ? [] : [clip.audio]
+        if !clip.voice.isEmpty {
+            guard let both = ClipVoice.tracks(game: clip.audio, voice: clip.voice, start: clip.start, end: clip.end) else {
+                throw ClipError.writeFailed("the party voice could not be added")
+            }
+            soundtracks = [both.mixed, both.gameOnly]
+        }
+        var feeds = [Feed(input: videoInput, samples: clip.video)]
+        for (index, samples) in soundtracks.enumerated() {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: 48_000,
@@ -170,8 +193,9 @@ final class ClipBuffer: @unchecked Sendable {
                 AVEncoderBitRateKey: 160_000
             ])
             input.expectsMediaDataInRealTime = false
+            input.marksOutputTrackAsEnabled = index == 0
             writer.add(input)
-            audioInput = input
+            feeds.append(Feed(input: input, samples: samples))
         }
 
         guard writer.startWriting() else {
@@ -179,7 +203,6 @@ final class ClipBuffer: @unchecked Sendable {
         }
         writer.startSession(atSourceTime: clip.start)
 
-        let feeds = [Feed(input: videoInput, samples: clip.video)] + (audioInput.map { [Feed(input: $0, samples: clip.audio)] } ?? [])
         await withTaskGroup(of: Void.self) { group in
             for feed in feeds {
                 group.addTask { await feed.run() }
@@ -232,6 +255,7 @@ final class ClipBuffer: @unchecked Sendable {
         generation += 1
         video.removeAll()
         audio.removeAll()
+        voice.removeAll()
         ringLock.unlock()
 
         var created: VTCompressionSession?
@@ -300,16 +324,19 @@ final class ClipBuffer: @unchecked Sendable {
         guard CMSampleBufferCopyPCMDataIntoAudioBufferList(
             sample, at: 0, frameCount: Int32(frames), into: pcm.mutableAudioBufferList
         ) == noErr else { return nil }
+        return Self.sample(from: pcm, at: CMSampleBufferGetPresentationTimeStamp(sample))
+    }
 
+    static func sample(from pcm: AVAudioPCMBuffer, at time: CMTime) -> CMSampleBuffer? {
         var timing = CMSampleTimingInfo(
-            duration: CMTime(value: 1, timescale: CMTimeScale(audioFormat.sampleRate)),
-            presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(sample),
+            duration: CMTime(value: 1, timescale: CMTimeScale(pcm.format.sampleRate)),
+            presentationTimeStamp: time,
             decodeTimeStamp: .invalid
         )
         var copy: CMSampleBuffer?
         guard CMSampleBufferCreate(
             allocator: nil, dataBuffer: nil, dataReady: false, makeDataReadyCallback: nil, refcon: nil,
-            formatDescription: format, sampleCount: frames, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+            formatDescription: pcm.format.formatDescription, sampleCount: Int(pcm.frameLength), sampleTimingEntryCount: 1, sampleTimingArray: &timing,
             sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &copy
         ) == noErr, let copy else { return nil }
         guard CMSampleBufferSetDataBufferFromAudioBufferList(

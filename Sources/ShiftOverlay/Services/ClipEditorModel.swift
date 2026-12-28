@@ -26,8 +26,11 @@ final class ClipEditorModel {
     private(set) var end: Double = 0
     var framing: Framing = .original
     var position: Double = 0.5
+    private(set) var hasVoice = false
+    var includeVoice = true { didSet { applyVoice() } }
 
     @ObservationIgnored private var timeObserver: Any?
+    @ObservationIgnored private var soundIDs: (mixed: CMPersistentTrackID, gameOnly: CMPersistentTrackID)?
 
     init(url: URL) {
         self.url = url
@@ -64,6 +67,7 @@ final class ClipEditorModel {
             return
         }
         end = duration
+        await loadVoice(from: asset)
         watchTime()
 
         let generator = AVAssetImageGenerator(asset: asset)
@@ -74,6 +78,31 @@ final class ClipEditorModel {
             guard !Task.isCancelled else { return }
             if let image = try? result.image { frames.append(NSImage(cgImage: image, size: .zero)) }
         }
+    }
+
+    /// Plays both soundtracks with one silenced, so the switch is heard at once while the clip runs.
+    private func loadVoice(from asset: AVURLAsset) async {
+        guard let voice = try? await ClipVoiceTracks.find(in: asset),
+              let movie = try? await ClipExportService.movie(of: asset, sound: [voice.mixed, voice.gameOnly]) else { return }
+        let sound = movie.tracks(withMediaType: .audio)
+        guard sound.count == 2, !Task.isCancelled else { return }
+        soundIDs = (sound[0].trackID, sound[1].trackID)
+        player.replaceCurrentItem(with: AVPlayerItem(asset: movie))
+        hasVoice = true
+        applyVoice()
+        await applyFraming()
+    }
+
+    private func applyVoice() {
+        guard let soundIDs, let item = player.currentItem else { return }
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = [(soundIDs.mixed, includeVoice), (soundIDs.gameOnly, !includeVoice)].map { id, on in
+            let part = AVMutableAudioMixInputParameters()
+            part.trackID = id
+            part.setVolume(on ? 1 : 0, at: .zero)
+            return part
+        }
+        item.audioMix = mix
     }
 
     func applyFraming() async {
