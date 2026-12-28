@@ -1,4 +1,4 @@
-import { CREATOR_PROFILES, profilePath, type CreatorProfile } from './creatorProfiles';
+import { findProfile, profilePath, profileType, type CreatorProfile } from './creatorProfiles';
 import type { RankedCreator } from './creators';
 import {
   CREATORS_CHROME_CSS,
@@ -32,9 +32,22 @@ function renderGame(game: FeedGameItem, notes: string[]): string {
       </section>`;
 }
 
-function renderPeer(profile: CreatorProfile, ranking: RankedCreator[]): string {
-  const entry = ranking.find((e) => e.creator.x === profile.x);
-  const cover = entry && [...entry.games, ...entry.remixes].find((g) => g.thumbnailUrl)?.thumbnailUrl;
+const PEER_COUNT = 6;
+
+/** The creators with a page whose rank is closest to `index`, best rank first. */
+function nearestPeers(ranking: RankedCreator[], index: number) {
+  return ranking
+    .flatMap((entry, rank) => {
+      const profile = rank === index ? null : findProfile(entry.creator.x);
+      return profile ? [{ profile, entry, rank }] : [];
+    })
+    .sort((a, b) => Math.abs(a.rank - index) - Math.abs(b.rank - index))
+    .slice(0, PEER_COUNT)
+    .sort((a, b) => a.rank - b.rank);
+}
+
+function renderPeer(profile: CreatorProfile, entry: RankedCreator): string {
+  const cover = [...entry.games, ...entry.remixes].find((g) => g.thumbnailUrl)?.thumbnailUrl;
   return `<li><a class="peer" href="${profilePath(profile)}">
             <span class="peer-cover" aria-hidden="true">${escapeHtml(profile.name.charAt(0))}${
               cover
@@ -76,7 +89,7 @@ export function renderCreatorPageHtml(
         dateModified: profile.checked,
         isPartOf: { '@id': `${origin}/#website` },
         mainEntity: {
-          '@type': 'Person',
+          '@type': profileType(profile),
           '@id': `${canonicalUrl}#person`,
           name: profile.name,
           alternateName: `@${creator.x}`,
@@ -164,6 +177,9 @@ export function renderCreatorPageHtml(
     .peer-name { font-weight: 600; }
     .peer-game { color: var(--ink-secondary); font-size: 0.875rem; }
 
+    .peer-game::first-letter { text-transform: uppercase; }
+    .all-creators { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; font-weight: 600; }
+
     .sources { margin: 48px 0 0; color: var(--ink-muted); font-size: 0.75rem; line-height: 1.6; text-wrap: pretty; }
     main .sources a { color: inherit; }
 
@@ -228,10 +244,11 @@ export function renderCreatorPageHtml(
       <section class="more">
         <h2>Other creators</h2>
         <ul class="peers">
-          ${CREATOR_PROFILES.filter((p) => p !== profile)
-            .map((p) => renderPeer(p, ranking))
+          ${nearestPeers(ranking, index)
+            .map((peer) => renderPeer(peer.profile, peer.entry))
             .join('\n          ')}
         </ul>
+        <a class="all-creators" href="/creators">See all ${ranking.length} creators</a>
       </section>
       <p class="sources">Checked <time datetime="${profile.checked}">${longDate(profile.checked)}</time>. Sources: ${profile.sources
         .map((s) => `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>`)

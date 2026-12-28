@@ -41,7 +41,20 @@ test("a creator page shows the summary, every note and its rank", () => {
     // The test library has no covers, so no page may leave an empty frame for one.
     expect(html).not.toContain('class="work-cover"');
     const ld = html.match(/<script type="application\/ld\+json">([^]*?)<\/script>/)![1]!;
-    expect(JSON.parse(ld)["@graph"][0].mainEntity.name).toBe(profile.name);
+    const entity = JSON.parse(ld)["@graph"][0].mainEntity;
+    expect(entity.name).toBe(profile.name);
+    expect(entity["@type"]).toBe(profile.kind === "studio" ? "Organization" : "Person");
+    const peers = [...html.matchAll(/class="peer" href="([^"]+)"/g)].map((m) => m[1]);
+    expect(peers.length).toBe(Math.min(6, CREATOR_PROFILES.length - 1));
+    expect(peers).not.toContain(profilePath(profile));
+  }
+});
+
+test("profiles are unique and never call a creator he or she", () => {
+  expect(new Set(CREATOR_PROFILES.map((p) => p.x.toLowerCase())).size).toBe(CREATOR_PROFILES.length);
+  for (const profile of CREATOR_PROFILES) {
+    const text = [profile.summary, ...profile.games.flatMap((g) => g.notes), ...(profile.more ?? []).map((m) => m.note)].join(" ");
+    expect(text).not.toMatch(/\b(he|she|his|her|hers|him)\b/i);
   }
 });
 

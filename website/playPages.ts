@@ -1,5 +1,5 @@
 import type { FeedGameItem, GhostRow } from './registry';
-import { findProfileByAuthor, profilePath } from './creatorProfiles';
+import { findProfileByAuthor, profilePath, profileType } from './creatorProfiles';
 import { CATEGORY_HUBS, hasTag, type CategoryHub } from './categories';
 import { CLAY_API_ORIGIN } from './clayTaste';
 import {
@@ -2472,7 +2472,7 @@ export function renderPlayPageHtml(
         gamePlatform: ['Web Browser', 'macOS', 'Windows', 'Linux'],
         playMode: hasTag(game, ['multiplayer', 'party', 'co-op', 'coop', 'pvp', 'mmo', 'mmorpg', 'io']) ? ['MultiPlayer', 'SinglePlayer'] : ['SinglePlayer'],
         author: {
-          '@type': 'Person',
+          '@type': maker ? profileType(maker) : 'Person',
           ...(maker
             ? { '@id': `${origin}${profilePath(maker)}#person`, name: maker.name, url: `${origin}${profilePath(maker)}` }
             : { name: `@${game.authorHandle}` }),

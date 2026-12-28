@@ -1,4 +1,4 @@
-import { findProfile, profilePath } from './creatorProfiles';
+import { findProfile, profilePath, profileType } from './creatorProfiles';
 import type { Creator, RankedCreator } from './creators';
 import type { FeedGameItem } from './registry';
 import { SHARED_BASE_CSS, escapeHtml, safeJsonLd } from './playPages';
@@ -125,8 +125,8 @@ export function renderCreatorsPageHtml(ranking: RankedCreator[], origin: string)
               '@type': 'ListItem',
               position: index + 1,
               item: {
-                // Some entries are studios, and Thing covers both without guessing.
-                '@type': profile ? 'Person' : 'Thing',
+                // Without a profile we do not know if this is a person or a studio, and Thing covers both.
+                '@type': profile ? profileType(profile) : 'Thing',
                 name: profile?.name ?? `@${entry.creator.x}`,
                 url: profile ? `${origin}${profilePath(profile)}` : xUrl(entry.creator),
                 ...(sameAs.length ? { sameAs } : {}),
