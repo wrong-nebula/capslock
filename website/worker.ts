@@ -304,9 +304,16 @@ function parseXStatusURL(raw: string): { normalizedUrl: string; handle: string; 
 export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContextLike): Promise<Response> {
     const url = new URL(request.url);
+    // First, so http://www goes to the main address in one step.
     const redirect = canonicalRedirect(request);
     if (redirect) return redirect;
-
+    // Local development can also report this hostname over http, but only Cloudflare adds cf-ray.
+    if (url.protocol === 'http:' && /(^|\.)capslock\.run$/.test(url.hostname) && request.headers.has('cf-ray')) {
+      url.protocol = 'https:';
+      // 308 keeps the method and body of anything that is not a plain page load.
+      const isRead = request.method === 'GET' || request.method === 'HEAD';
+      return new Response(null, { status: isRead ? 301 : 308, headers: { location: url.toString(), 'cache-control': 'public, max-age=3600' } });
+    }
     const secret = env.INVITE_SECRET || DEFAULT_SECRET;
     const bg = (p: Promise<unknown>) => {
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p);

@@ -13,31 +13,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": [
-      "/",
-      "/index.html",
-      "/api/*",
-      "/i/*",
-      "/downloads/*",
-      "/install.sh",
-      "/install.ps1",
-      "/play",
-      "/play/*",
-      "/r/*",
-      "/games",
-      "/games/*",
-      "/creators",
-      "/creators/",
-      "/privacy",
-      "/analytics",
-      "/analytics/*",
-      "/hosted/*",
-      "/sdk/*",
-      "/.well-known/*",
-      "/sitemap.xml",
-      "/robots.txt",
-      "/llms.txt"
-    ]
+    // Everything goes through the worker so http can be redirected; pages only load these files over https.
+    "run_worker_first": ["/*", "!/assets/*", "!/images/*"]
   },
   "rules": [
     {
