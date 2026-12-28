@@ -1,5 +1,6 @@
 import type { FeedGameItem, GhostRow } from './registry';
 import { findProfileByAuthor, profilePath, profileType } from './creatorProfiles';
+import { usesDailySeed } from './runs';
 import { CATEGORY_HUBS, hasTag, type CategoryHub } from './categories';
 import { CLAY_API_ORIGIN } from './clayTaste';
 import {
@@ -613,12 +614,12 @@ export function renderPlayMarkdown(
     `- **Platform / Genre:** ${game.genre}`,
     `- **Categories:** ${catLinks}`,
     `- **Price:** Free ($0, no download required)`,
-    `- **Daily Seed (${today}):** ${game.hasDailySeed ? 'Enabled' : 'Standard'}`,
+    usesDailySeed(game.slug) ? `- **Daily Seed (${today}):** Enabled` : '',
     `- **Live Physics Sliders:** ${game.hasLiveControls ? 'Supported (capslock-live.js / Clay)' : 'Standard browser game'}`,
     game.tags.length > 0 ? `- **Tags:** ${game.tags.join(', ')}` : '',
     '',
     '## Quick Answer',
-    `${game.title} is a free browser game by @${game.authorHandle} you can play immediately with zero download on CAPSLOCK. Launch it directly in your browser or press Caps Lock in the native CAPSLOCK app for macOS, Windows, and Linux/Omarchy to race daily ghost splits and hop into encrypted squad voice.`,
+    `${game.title} is a free browser game by @${game.authorHandle} you can play immediately with zero download on CAPSLOCK. Launch it directly in your browser or press Caps Lock in the native CAPSLOCK app for macOS, Windows, and Linux/Omarchy to hop into encrypted squad voice.`,
     '',
     relatedGames.length > 0 ? '## Related Games' : '',
     relLines,
@@ -657,7 +658,7 @@ export function renderGamesDirectoryHtml(
     ? `Play ${games.length} free browser games like ${similarTo.anchor.title} with no download on CAPSLOCK.`
     : category
       ? category.description
-      : `Play ${allCount}+ free browser, 3D WebGPU, itch.io, Spawn, and Clay games with no download. Ultra-fast semantic search, daily ghost seeds, and Clay.now taste recommendations.`;
+      : `Play ${allCount}+ free browser, 3D WebGPU, itch.io, Spawn, and Clay games with no download. Ultra-fast semantic search and Clay.now taste recommendations.`;
   const heroHeading = similarTo
     ? `Games like ${similarTo.anchor.title}`
     : category
@@ -667,7 +668,7 @@ export function renderGamesDirectoryHtml(
     ? ''
     : category
       ? category.answerSummary
-      : 'Launch any web, Spawn, itch.io, or Clay game with zero download. Search by vibe or title, race today’s daily seed, or press R for a surprise.';
+      : 'Launch any web, Spawn, itch.io, or Clay game with zero download. Search by vibe or title, or press R for a surprise.';
 
   const featured =
     (!category &&
@@ -783,7 +784,7 @@ export function renderGamesDirectoryHtml(
               `<span class="daily-ghost-chip"><strong>#${i + 1}</strong> @${escapeHtml(g.player_handle)} · ${(g.elapsed_ms / 1000).toFixed(2)}s</span>`
           )
           .join('')}</div>`
-      : featured && featured.hasDailySeed
+      : featured && usesDailySeed(featured.slug)
         ? `<p class="daily-ghost-empty tabular">Seed ${escapeHtml(today)} · Be the first to post a ghost run today</p>`
         : '';
 
@@ -796,7 +797,7 @@ export function renderGamesDirectoryHtml(
       </a>
       <div class="spotlight-body">
         <div class="meta-row">
-          <span class="tag tag-accent">Today’s challenge · ${escapeHtml(readableDay)}</span>
+          <span class="tag tag-accent">${usesDailySeed(featured.slug) ? 'Today’s challenge' : 'Game of the day'} · ${escapeHtml(readableDay)}</span>
           <span class="tag">${escapeHtml(sourceLabel(featured))}</span>
         </div>
         <h2 class="spotlight-title">
@@ -807,7 +808,7 @@ export function renderGamesDirectoryHtml(
         <div class="spotlight-actions">
           <a class="btn btn-primary" href="${escapeHtml(featured.playPageUrl)}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
-            <span>Race today’s seed</span>
+            <span>${usesDailySeed(featured.slug) ? 'Race today’s seed' : 'Play now'}</span>
           </a>
           <a class="btn btn-secondary" href="${escapeHtml(featured.portalUri)}" data-cl-track="portal_launch" data-cl-target="${escapeHtml(featured.slug)}">Open in CAPSLOCK</a>
           <a class="btn btn-ghost" href="${escapeHtml(featured.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(featured.slug)}">Remix in Clay</a>
@@ -1570,7 +1571,7 @@ export function renderGamesDirectoryHtml(
     <footer class="seo-footer">
       <div>
         <h2>Play free browser games, no download required</h2>
-        <p>Every game on CAPSLOCK runs directly in your browser with zero installs or launcher bloat. Install the native <a href="/#download">CAPSLOCK app</a> on macOS, Windows, or Linux/Omarchy to launch any title from your Caps Lock key with encrypted squad voice, live physics sliders, and daily ghost splits.</p>
+        <p>Every game on CAPSLOCK runs directly in your browser with zero installs or launcher bloat. Install the native <a href="/#download">CAPSLOCK app</a> on macOS, Windows, or Linux/Omarchy to launch any title from your Caps Lock key with encrypted squad voice.</p>
       </div>
       <div>
         <h2>Open web discovery</h2>
@@ -2440,7 +2441,7 @@ export function renderPlayPageHtml(
   const pageTitle = shareTitle ?? `Play ${game.title} Free Online (No Download) | CAPSLOCK`;
   const pageDescription = challenge
     ? `Play ${game.title} free in your browser and send your own score back. No download, no login.`
-    : `${game.tagline} Play ${game.title} free in your browser with zero download, or open in CAPSLOCK for daily ghost splits and squad voice.`;
+    : `${game.tagline} Play ${game.title} free in your browser with zero download, or open in CAPSLOCK for squad voice.`;
 
   const jsonLdGraph = {
     '@context': 'https://schema.org',
@@ -2504,17 +2505,32 @@ export function renderPlayPageHtml(
             name: `Does ${game.title} require a download?`,
             acceptedAnswer: {
               '@type': 'Answer',
-              text: `No. ${game.title} runs directly in your web browser for free with zero download. You can also open it via ${game.portalUri} inside the native CAPSLOCK overlay for full-screen focus, squad voice, and daily ghost splits.`,
+              text: `No. ${game.title} runs directly in your web browser for free with zero download. You can also open it via ${game.portalUri} inside the native CAPSLOCK overlay for full-screen focus and squad voice.`,
             },
           },
           {
             '@type': 'Question',
-            name: `Can I remix ${game.title} or race daily ghosts?`,
+            name: `Can I remix ${game.title}?`,
             acceptedAnswer: {
               '@type': 'Answer',
-              text: `${game.title} supports shared daily seeds (${today}) on CAPSLOCK and one-click remixing via Clay.now.`,
+              text:
+                game.sourceKind === 'clay'
+                  ? `Yes. ${game.title} runs on Clay.now, where you can remix it in one click.`
+                  : `CAPSLOCK can start a new Clay.now project inspired by ${game.title}. It does not change or copy the original game.`,
             },
           },
+          ...(usesDailySeed(game.slug)
+            ? [
+                {
+                  '@type': 'Question',
+                  name: `Does ${game.title} have a daily seed?`,
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: `Yes. Everyone who plays ${game.title} on CAPSLOCK on ${today} gets the same course.`,
+                  },
+                },
+              ]
+            : []),
         ],
       },
     ],

@@ -422,7 +422,7 @@ function explainRecommendation(game: FeedGameItem, axes: string[], signals: RawC
     return `3D tactile diorama with instant Clay remixing`;
   }
   if (hay.includes('slipstream') || hay.includes('flight') || hay.includes('swing')) {
-    return `Aerial 3D physics & daily seeds matching your spatial taste`;
+    return `Aerial 3D physics matching your spatial taste`;
   }
   if (hay.includes('sand') || hay.includes('cellular') || hay.includes('automata')) {
     return `Cellular physics sandbox close to your Clay ${signals.studios[0] || 'playground'} work`;

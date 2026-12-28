@@ -16,13 +16,15 @@ import { TechnicalBento } from './components/TechnicalBento';
 import { DownloadSection } from './components/DownloadSection';
 import { EarlyAccessModal, type EarlyAccessPass } from './components/EarlyAccessModal';
 import { DownloadButton } from './components/DownloadButton';
+import type { ShowcaseGame } from './data/homeShowcase';
 
 const PASS_STORAGE_KEY = 'capslock.earlyAccessPass.v1';
 const FALLBACK_GAMES_COUNT = 209;
 
-function readInjectedGamesCount(): number | null {
-  const injected = (window as Window & { __CAPSLOCK_GAMES_COUNT__?: unknown }).__CAPSLOCK_GAMES_COUNT__;
-  return typeof injected === 'number' && Number.isFinite(injected) && injected > 0 ? injected : null;
+export interface AppProps {
+  /** Live catalog size from the worker. Null when the page was served without it. */
+  initialGamesCount: number | null;
+  showcase: ShowcaseGame[];
 }
 
 function readStoredPass(): EarlyAccessPass | null {
@@ -39,17 +41,23 @@ function readStoredPass(): EarlyAccessPass | null {
   }
 }
 
-export function App() {
+/** The worker renders this too, so the first render must not read `window`, `navigator` or storage. */
+export function App({ initialGamesCount, showcase }: AppProps) {
   const [modeId, setModeId] = useState<'play' | 'squad' | 'ship'>('play');
   const [toast, setToast] = useState<{ message: string; open: boolean }>({ message: '', open: false });
   const [earlyAccessOpen, setEarlyAccessOpen] = useState(false);
-  const [earlyAccessPass, setEarlyAccessPass] = useState<EarlyAccessPass | null>(() => readStoredPass());
+  const [earlyAccessPass, setEarlyAccessPass] = useState<EarlyAccessPass | null>(null);
   const [incomingInvite, setIncomingInvite] = useState<string | undefined>(undefined);
-  const [gamesCount, setGamesCount] = useState<number>(() => readInjectedGamesCount() ?? FALLBACK_GAMES_COUNT);
+  const [gamesCount, setGamesCount] = useState<number>(initialGamesCount ?? FALLBACK_GAMES_COUNT);
   const toastTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    if (readInjectedGamesCount() !== null) return;
+    const stored = readStoredPass();
+    if (stored) setEarlyAccessPass(stored);
+  }, []);
+
+  useEffect(() => {
+    if (initialGamesCount !== null) return;
     fetch('/api/v1/games/count')
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { ok?: boolean; count?: number } | null) => {
@@ -58,7 +66,7 @@ export function App() {
         }
       })
       .catch(() => undefined);
-  }, []);
+  }, [initialGamesCount]);
 
   const notify = useCallback((message: string) => {
     setToast({ message, open: true });
@@ -225,7 +233,7 @@ export function App() {
         </section>
 
         {/* 5b. Live Playable Games Directory Preview (links capslock.run <-> /games + category hubs) */}
-        <GamesShowcaseBand gamesCount={gamesCount} />
+        <GamesShowcaseBand gamesCount={gamesCount} games={showcase} />
 
         {/* 6. Carousel #1: Play & Squad */}
         <RulerCarousel

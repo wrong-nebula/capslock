@@ -42,9 +42,9 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     h1: 'Free multiplayer browser games to play with friends.',
     title: 'Free Multiplayer Browser Games (No Download) | CAPSLOCK',
     description:
-      'Play free multiplayer browser games with friends right now. No download, no install, instant party rooms, daily seeds, and encrypted squad voice in CAPSLOCK.',
+      'Play free multiplayer browser games with friends right now. No download, no install, instant party rooms, and encrypted squad voice in CAPSLOCK.',
     answerSummary:
-      'CAPSLOCK lists free multiplayer browser games you can launch instantly with zero download, including competitive arenas, co-op shooters, drawing parties, and daily ghost races.',
+      'CAPSLOCK lists free multiplayer browser games you can launch instantly with zero download, including competitive arenas, co-op shooters, and drawing parties.',
     keywords: ['multiplayer browser games', 'browser games with friends', 'no download multiplayer', 'io games'],
     match: (g) =>
       hasTag(g, ['io']) ||
@@ -70,9 +70,9 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     h1: 'Free browser racing and driving games, no install.',
     title: 'Free Browser Racing & Driving Games (No Download) | CAPSLOCK',
     description:
-      'Play free browser racing, drifting, and scenic driving games with ghost replays and daily seeds. Slow Roads, PolyTrack, HexGL, Drift Hunters, and more.',
+      'Play free browser racing, drifting, and scenic driving games. Slow Roads, PolyTrack, HexGL, Drift Hunters, and more.',
     answerSummary:
-      'Race time-trial tracks, drift circuits, and procedural highways straight in your browser with zero install, daily seeds, and verifiable rival ghost splits.',
+      'Race time-trial tracks, drift circuits, and procedural highways straight in your browser with zero install.',
     keywords: ['browser racing games', 'free driving games no download', 'trackmania browser', 'ghost race games'],
     match: (g) => hasAny(g, ['racing', 'racer', 'driving', 'drift', 'car', 'track', 'slipstream', 'speed', 'flight', 'rally', 'hexgl', 'polytrack']),
   },
@@ -85,7 +85,7 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     description:
       'Sharp browser puzzle, stacker, strategy, and word games you can play in 5-minute sessions with no download and no clutter.',
     answerSummary:
-      'Play fast browser puzzle, strategy, chess, stacker, and sandbox logic games with instant startup and daily challenge seeds.',
+      'Play fast browser puzzle, strategy, chess, stacker, and sandbox logic games with instant startup.',
     keywords: ['browser puzzle games', 'short browser games', 'free strategy games no download', 'daily puzzle games'],
     match: (g) => hasAny(g, ['puzzle', 'strategy', 'chess', 'word', 'stack', 'tetris', 'tetr', 'logic', 'card', 'roguelike', 'tower', 'minesweeper', '2048', 'maze']),
   },
@@ -109,9 +109,9 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     h1: 'Free arcade and action browser games.',
     title: 'Free Arcade & Action Browser Games (No Download) | CAPSLOCK',
     description:
-      'Fast-paced browser arcade, platformer, shooter, and runner games built for instant replay and daily leaderboard runs.',
+      'Fast-paced browser arcade, platformer, shooter, and runner games built for instant replay.',
     answerSummary:
-      'Launch arcade runners, retro shooters, platformers, and physics action games right in your browser with instant restart and ghost splits.',
+      'Launch arcade runners, retro shooters, platformers, and physics action games right in your browser with instant restart.',
     keywords: ['arcade browser games', 'action web games', 'free platformer browser games', 'browser runner games'],
     match: (g) => hasAny(g, ['arcade', 'action', 'runner', 'platform', 'platformer', 'shoot', 'shooter', 'retro', 'dash', 'dodge', 'roguelike', 'survival', 'bullet']),
   },
@@ -124,7 +124,7 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     description:
       'Explore live WebGPU games, shaders, and interactive sandboxes built on Clay. Tweak physics sliders live and remix any world in one click.',
     answerSummary:
-      'Every Clay experience on CAPSLOCK runs live in the browser with real-time parameter sliders, deterministic daily seeds, and one-click remixing on clay.now.',
+      'Every Clay experience on CAPSLOCK runs live in the browser with real-time parameter sliders and one-click remixing on clay.now.',
     keywords: ['clay.now games', 'webgpu sandbox', 'live shader games', 'remixable web games'],
     match: (g) => g.sourceKind === 'clay' || g.hasLiveControls,
   },

@@ -5,6 +5,8 @@ import {
   type R2BucketRWLike,
 } from './registry';
 import type { WorkersAiLike } from './embeddings';
+import { fillHomeRoot, renderHomeApp } from './homePage';
+import { canonicalRedirect } from './canonicalHost';
 import { handleSteamRoutes } from './steam';
 import { handleAnalyticsRoutes, recordServerAnalyticsEvent, recordTrafficHit } from './analytics';
 
@@ -302,6 +304,9 @@ function parseXStatusURL(raw: string): { normalizedUrl: string; handle: string; 
 export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContextLike): Promise<Response> {
     const url = new URL(request.url);
+    // First, so http://www goes to the main address in one step.
+    const redirect = canonicalRedirect(request);
+    if (redirect) return redirect;
     // Local development can also report this hostname over http, but only Cloudflare adds cf-ray.
     if (url.protocol === 'http:' && /(^|\.)capslock\.run$/.test(url.hostname) && request.headers.has('cf-ray')) {
       url.protocol = 'https:';
@@ -596,7 +601,7 @@ export default {
       }
     }
 
-    // Inject the live /games catalog count and showcase picks into the homepage HTML (zero-flicker + fresh JSON-LD)
+    // Render the homepage with the live /games count and showcase picks (readable without JavaScript + fresh JSON-LD)
     if ((url.pathname === '/' || url.pathname === '/index.html') && request.method === 'GET') {
       const assetRes = await env.ASSETS.fetch(request);
       const contentType = assetRes.headers.get('content-type') || '';
@@ -604,8 +609,8 @@ export default {
         try {
           const today = new Date().toISOString().slice(0, 10);
           const { count: totalGames, showcase } = await getHomepageSnapshot(env, url.origin, today);
-          let html = await assetRes.text();
-          html = html
+          const appHtml = renderHomeApp(totalGames, showcase);
+          const html = fillHomeRoot(await assetRes.text(), appHtml)
             .replace(/Launch \d+\+? free browser/g, `Launch ${totalGames} free browser`)
             .replace(
               '</head>',
