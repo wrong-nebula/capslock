@@ -33,6 +33,8 @@ interface Env {
   CAPSLOCK_SEARCH_CONSOLE?: string;
   CLAY_SEARCH_CONSOLE?: string;
   STEAM_WEB_API_KEY?: string;
+  X_CLIENT_ID?: string;
+  X_CLIENT_SECRET?: string;
 }
 
 interface ExecutionContextLike {

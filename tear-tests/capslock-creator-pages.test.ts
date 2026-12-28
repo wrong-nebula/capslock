@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { withEdits } from "../website/creatorEdits";
 import { renderCreatorPageHtml } from "../website/creatorPage";
 import { CREATOR_PROFILES, findProfile, findProfileByAuthor, profilePath } from "../website/creatorProfiles";
 import { AI_MADE_CHECKED, AI_MADE_SLUGS, aiMadeLabel } from "../website/aiMade";
@@ -33,9 +34,9 @@ test("every profile belongs to a ranked creator and names its sources", () => {
 test("a creator page shows the summary, every note and its rank", () => {
   for (const profile of CREATOR_PROFILES) {
     const index = ranking.findIndex((e) => e.creator.x === profile.x);
-    const html = renderCreatorPageHtml(profile, ranking, index, ORIGIN);
+    const html = renderCreatorPageHtml(withEdits(profile, new Map()), ranking, index, ORIGIN);
     expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${profilePath(profile)}" />`);
-    expect(html).toContain(`#${index + 1} of ${ranking.length} creators`);
+    expect(html).toContain(`<strong>#${index + 1}</strong> <span>of ${ranking.length} creators</span>`);
     expect(html.split("<section class=\"work\">").length - 1).toBe(profile.games.length);
     for (const { slug } of profile.games) expect(html).toContain(`href="/play/${slug}"`);
     expect(html).not.toContain("undefined");

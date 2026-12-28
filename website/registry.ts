@@ -20,6 +20,9 @@ import { renderCreatorsPageHtml } from './creatorsPage';
 import { fetchPlayCounts } from './playCounts';
 import { findCreator, renderBadgePageHtml, renderBadgeSvg } from './creatorBadge';
 import { renderCreatorPageHtml } from './creatorPage';
+import { editingIsOpen, handleCreatorAuth, type CreatorAuthEnv } from './creatorAuth';
+import { handleCreatorEdit } from './creatorEditPage';
+import { loadEdits, withEdits } from './creatorEdits';
 import { CREATOR_PROFILES, findProfile, profilePath } from './creatorProfiles';
 import { escapeHtml, renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
 import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
@@ -60,7 +63,7 @@ export interface R2BucketRWLike {
   put(key: string, value: ArrayBuffer | Uint8Array | string, options?: R2PutOptionsLike): Promise<unknown>;
 }
 
-export interface RegistryEnv {
+export interface RegistryEnv extends CreatorAuthEnv {
   REGISTRY_DB?: D1DatabaseLike;
   BUILDS?: R2BucketRWLike;
   AI?: WorkersAiLike;
@@ -724,14 +727,17 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   }
 
   if (path === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
-    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
+    const [feed, edits] = await Promise.all([
+      fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true),
+      loadEdits(env.REGISTRY_DB),
+    ]);
     const urls: string[] = [
       `  <url><loc>${url.origin}/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
       `  <url><loc>${url.origin}/games</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
       `  <url><loc>${url.origin}/creators</loc><lastmod>${rankingUpdatedOn(feed.games)}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
       ...CREATOR_PROFILES.map(
         (p) =>
-          `  <url><loc>${url.origin}${profilePath(p)}</loc><lastmod>${p.checked}</lastmod><changefreq>monthly</changefreq><priority>0.80</priority></url>`
+          `  <url><loc>${url.origin}${profilePath(p)}</loc><lastmod>${withEdits(p, edits).updated}</lastmod><changefreq>monthly</changefreq><priority>0.80</priority></url>`
       ),
     ];
     for (const hub of CATEGORY_HUBS) {
@@ -762,6 +768,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
 
   if (path === '/llms.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
     const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
+    // Only our own text goes in here. AI tools read this file, so nobody else gets to write in it.
     const hubLines = CATEGORY_HUBS.map(
       (h) => `- [${h.label}](${url.origin}/games/${h.slug}): ${h.answerSummary}`
     ).join('\n');
@@ -1038,16 +1045,25 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     });
   }
 
+  // 2d-3. A creator signs in with X and edits their own page
+  const auth = await handleCreatorAuth(request, env);
+  if (auth) return auth;
+  if (path.startsWith('/creators/') && path.endsWith('/edit')) return handleCreatorEdit(request, env);
+
   // 2e. One creator, for the few we have a sourced profile of
   if (path.startsWith('/creators/') && (request.method === 'GET' || request.method === 'HEAD')) {
     const profile = findProfile(path.slice('/creators/'.length).replace(/\/+$/, ''));
     if (!profile) return null; // The worker answers with the 404 page.
     if (path !== profilePath(profile)) return Response.redirect(`${url.origin}${profilePath(profile)}`, 301);
-    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
+    const [feed, plays, edits] = await Promise.all([
+      fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true),
+      fetchPlayCounts(env.REGISTRY_DB),
+      loadEdits(env.REGISTRY_DB),
+    ]);
     const ranking = rankCreators(feed.games);
     const index = ranking.findIndex((entry) => entry.creator.x === profile.x);
     if (index < 0) return null;
-    const html = renderCreatorPageHtml(profile, ranking, index, url.origin);
+    const html = renderCreatorPageHtml(withEdits(profile, edits), ranking, index, url.origin, { plays, canEdit: editingIsOpen(env) });
     return new Response(request.method === 'HEAD' ? null : html, {
       status: 200,
       headers: {

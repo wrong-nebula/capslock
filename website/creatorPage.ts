@@ -1,14 +1,18 @@
+import { editPath } from './creatorAuth';
+import type { ShownProfile } from './creatorEdits';
 import { findProfile, profilePath, profileType, type CreatorProfile } from './creatorProfiles';
 import type { RankedCreator } from './creators';
 import {
   CREATORS_CHROME_CSS,
   GITHUB_ICON,
   X_ICON,
+  creatorAnchor,
   githubUrl,
   longDate,
   renderCreatorsTopbar,
   xUrl,
 } from './creatorsPage';
+import { MIN_SHOWN_PLAYS, type PlayCounts } from './playCounts';
 import { SHARED_BASE_CSS, escapeHtml, safeJsonLd } from './playPages';
 import type { FeedGameItem } from './registry';
 
@@ -56,18 +60,29 @@ function renderPeer(profile: CreatorProfile, entry: RankedCreator): string {
           </a></li>`;
 }
 
-/** `index` is the creator's place in `ranking`, from 0. */
+/** The number leads and its label says what it counts. */
+const renderStat = (value: string, label: string) => `<strong>${value}</strong> <span>${label}</span>`;
+
+/** Opens X with a post that is ready to send. The person can still change it. */
+function shareUrl(profile: CreatorProfile, rank: number, total: number, pageUrl: string): string {
+  const text = `${profile.name} is #${rank} of ${total} browser game creators on CAPSLOCK`;
+  return `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(pageUrl)}`;
+}
+
+/** `index` is the creator's place in `ranking`, from 0. `canEdit` shows the way in for the creator. */
 export function renderCreatorPageHtml(
-  profile: CreatorProfile,
+  profile: ShownProfile,
   ranking: RankedCreator[],
   index: number,
-  origin: string
+  origin: string,
+  { plays = new Map(), canEdit = false }: { plays?: PlayCounts; canEdit?: boolean } = {}
 ): string {
   const entry = ranking[index];
   const { creator } = entry;
   const canonicalUrl = `${origin}${profilePath(profile)}`;
   const title = `${profile.name}, Creator of ${profile.knownFor} | CAPSLOCK`;
   const works = [...entry.games, ...entry.remixes];
+  const played = works.reduce((sum, g) => sum + (plays.get(g.slug.toLowerCase()) ?? 0), 0);
   const noted = profile.games.flatMap(({ slug, notes }) => {
     const game = works.find((g) => g.slug === slug);
     return game ? [{ game, notes }] : [];
@@ -84,7 +99,7 @@ export function renderCreatorPageHtml(
         '@id': `${canonicalUrl}#page`,
         url: canonicalUrl,
         name: title,
-        dateModified: profile.checked,
+        dateModified: profile.updated,
         isPartOf: { '@id': `${origin}/#website` },
         mainEntity: {
           '@type': profileType(profile),
@@ -132,8 +147,21 @@ export function renderCreatorPageHtml(
     main { overflow-wrap: anywhere; }
 
     .intro { padding: 56px 0 40px; border-bottom: 1px solid var(--border); }
-    .intro h1 { margin: 0 0 14px; font-size: clamp(2.25rem, 7vw, 3.5rem); line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
+    .intro h1 { margin: 0 0 20px; font-size: clamp(2.25rem, 7vw, 3.5rem); line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
     .intro p { margin: 0; max-width: 58ch; color: var(--ink-secondary); font-size: 1.125rem; line-height: 1.55; text-wrap: pretty; }
+    .stats { display: flex; flex-wrap: wrap; gap: 16px 36px; margin: 0 0 24px; padding: 0; list-style: none; }
+    .stats strong { display: block; font-size: 1.9rem; line-height: 1.1; letter-spacing: -0.03em; }
+    .stats span { color: var(--ink-secondary); font-size: 0.9rem; font-weight: 500; }
+    .stats a { display: block; text-decoration: none; }
+    .stats a span { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+    .intro .own-words { margin-top: 8px; color: var(--ink-muted); font-size: 0.875rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    main .actions a {
+      display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 18px; border: 1px solid var(--border-strong); border-radius: 999px;
+      font-size: 0.9rem; font-weight: 600; line-height: 1.25; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 150ms ease;
+    }
+    main .actions a:active { transform: scale(0.97); }
+    .actions svg { flex-shrink: 0; }
     .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; margin-top: 16px; font-size: 0.9rem; font-weight: 600; }
     .facts a { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; text-decoration: none; }
     .facts svg { flex-shrink: 0; }
@@ -185,13 +213,14 @@ export function renderCreatorPageHtml(
 
     /* The name leads and the links settle just behind it. The games below stay still, so the page never has a hole. */
     @keyframes rise { from { opacity: 0; transform: translateY(var(--rise, 10px)); } }
-    .intro h1, .intro p { animation: rise 500ms var(--ease-out) backwards; }
-    .facts { --rise: 6px; animation: rise 450ms var(--ease-out) 60ms backwards; }
+    .intro h1, .intro p, .stats { animation: rise 500ms var(--ease-out) backwards; }
+    .facts, .actions { --rise: 6px; animation: rise 450ms var(--ease-out) 60ms backwards; }
     /* Covers fade in when they arrive. Without scripts nothing marks them loaded, so they just show. */
     @media (scripting: enabled) { .work-cover img:not([data-loaded]), .peer-cover img:not([data-loaded]) { opacity: 0; } }
 
     @media (hover: hover) and (pointer: fine) {
       main a:hover { color: var(--accent); text-decoration-color: currentColor; }
+      main .actions a:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
       main a.work-play:hover { background: #6ee79a; color: var(--accent-ink); }
       main .sources a:hover { color: var(--ink); }
       .work-cover:hover img, .peer:hover .peer-cover img { transform: scale(1.03); }
@@ -206,8 +235,8 @@ export function renderCreatorPageHtml(
     }
     @media (max-width: 560px) { .peers { grid-template-columns: minmax(0, 1fr); } }
     @media (prefers-reduced-motion: reduce) {
-      .intro h1, .intro p, .facts { animation: none; }
-      .work-cover:hover img, .peer:hover .peer-cover img, main a.work-play:active, main a.peer:active { transform: none; }
+      .intro h1, .intro p, .stats, .facts, .actions { animation: none; }
+      .work-cover:hover img, .peer:hover .peer-cover img, main a.work-play:active, main a.peer:active, main .actions a:active { transform: none; }
     }
   </style>
 </head>
@@ -217,12 +246,22 @@ export function renderCreatorPageHtml(
     <main>
       <div class="intro">
         <h1>${escapeHtml(profile.name)}</h1>
+        <ul class="stats tabular">
+          <li><a href="/creators#${creatorAnchor(creator)}">${renderStat(`#${index + 1}`, `of ${ranking.length} creators`)}</a></li>
+          ${entry.games.length ? `<li>${renderStat(String(entry.games.length), entry.games.length === 1 ? 'game' : 'games')}</li>` : ''}
+          ${entry.remixes.length ? `<li>${renderStat(String(entry.remixes.length), entry.remixes.length === 1 ? 'remix' : 'remixes')}</li>` : ''}
+          ${played >= MIN_SHOWN_PLAYS ? `<li>${renderStat(played.toLocaleString('en-US'), 'plays on CAPSLOCK')}</li>` : ''}
+        </ul>
         <p>${escapeHtml(profile.summary)}</p>
+        ${profile.ownBio ? `<p class="own-words">Written by @${escapeHtml(creator.x)}</p>` : ''}
         <div class="facts">
-          <a class="tabular" href="/creators">#${index + 1} of ${ranking.length} creators</a>
           <a href="${xUrl(creator)}" target="_blank" rel="noopener">${X_ICON}@${escapeHtml(creator.x)}</a>
           ${creator.github ? `<a href="${githubUrl(creator.github)}" target="_blank" rel="noopener">${GITHUB_ICON}${escapeHtml(creator.github)}</a>` : ''}
-          ${profile.site ? `<a href="${escapeHtml(profile.site)}" target="_blank" rel="noopener">${escapeHtml(new URL(profile.site).host.replace(/^www\./, ''))}</a>` : ''}
+          ${profile.site ? `<a href="${escapeHtml(profile.site)}" target="_blank" rel="noopener${profile.ownSite ? ' nofollow ugc' : ''}">${escapeHtml(new URL(profile.site).host.replace(/^www\./, ''))}</a>` : ''}
+        </div>
+        <div class="actions">
+          <a href="${escapeHtml(shareUrl(profile, index + 1, ranking.length, canonicalUrl))}" target="_blank" rel="noopener">${X_ICON}Share this page on X</a>
+          ${canEdit ? `<a href="${editPath(profile)}" rel="nofollow">Is this you? Edit this page</a>` : ''}
         </div>
       </div>
       ${noted.map(({ game, notes }) => renderGame(game, notes)).join('')}
