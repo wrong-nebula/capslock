@@ -481,6 +481,9 @@ const CLAY_FLAGSHIP_POPULARITY: Record<string, number> = {
   fluid: 92.1,
 };
 
+/** Every game in the library, for pages that list or search all of it. */
+const FULL_LIBRARY_LIMIT = 1000;
+
 async function fetchMergedFeed(
   env: RegistryEnv,
   origin: string,
@@ -490,7 +493,7 @@ async function fetchMergedFeed(
 ): Promise<{ games: FeedGameItem[]; registryCount: number; clayCount: number }> {
   let dbGames: FeedGameItem[] = [];
   const scoreMap = new Map<string, number>();
-  const dbLimit = Math.max(limit, 1000);
+  const dbLimit = Math.max(limit, FULL_LIBRARY_LIMIT);
 
   if (env.REGISTRY_DB) {
     let rows: { results: GameRow[] };
@@ -695,7 +698,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   }
 
   if (path === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
-    const feed = await fetchMergedFeed(env, url.origin, today, 320, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const urls: string[] = [
       `  <url><loc>${url.origin}/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
       `  <url><loc>${url.origin}/games</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
@@ -727,7 +730,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   }
 
   if (path === '/llms.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
-    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const hubLines = CATEGORY_HUBS.map(
       (h) => `- [${h.label}](${url.origin}/games/${h.slug}): ${h.answerSummary}`
     ).join('\n');
@@ -771,7 +774,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const q = (url.searchParams.get('q') || '').trim();
     const limitRaw = Number(url.searchParams.get('limit') ?? 40);
     const limit = Math.max(1, Math.min(120, Number.isFinite(limitRaw) ? limitRaw : 40));
-    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const result = await hybridSearchGames(env, feed.games, q, limit);
     return jsonResponse({ ok: true, ...result }, 200, { 'cache-control': 'public, max-age=15' });
   }
@@ -783,7 +786,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       return jsonResponse({ ok: false, error: 'Only the CAPSLOCK owner can rebuild the search index.' }, 403);
     }
     const force = url.searchParams.get('force') === '1';
-    const feed = await fetchMergedFeed(env, url.origin, today, 320, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const stats = await reindexGameEmbeddings(env, feed.games, force);
     return jsonResponse({ ok: true, model: '@cf/baai/bge-small-en-v1.5', ...stats });
   }
@@ -823,7 +826,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const likedSlugs = likedRaw
       ? likedRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 32)
       : [];
-    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const result = await analyzeClayTasteAndRecommend(env, feed.games, {
       handle,
       token,
@@ -926,7 +929,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   if (path.startsWith('/games/like/') && request.method === 'GET') {
     const rawSlug = decodeURIComponent(path.slice('/games/like/'.length).replace(/\/+$/, ''));
     const targetSlug = slugify(rawSlug);
-    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const anchor = feed.games.find((g) => g.slug === targetSlug);
     if (!anchor) {
       return Response.redirect(`${url.origin}/games`, 302);
@@ -963,7 +966,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     if (!hub) {
       return Response.redirect(`${url.origin}/games`, 302);
     }
-    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const filtered = feed.games.filter((g) => hub.match(g));
     const gamesToRender = filtered.length > 0 ? filtered : feed.games;
     const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
@@ -1485,7 +1488,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     let game: FeedGameItem | null = null;
     let ghosts: GhostRow[] = [];
 
-    const feed = await fetchMergedFeed(env, url.origin, today, 300, true);
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
 
     if (env.REGISTRY_DB) {
       const row = await env.REGISTRY_DB.prepare('SELECT * FROM games WHERE slug = ? AND removed_at IS NULL')
