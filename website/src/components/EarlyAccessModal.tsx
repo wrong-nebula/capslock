@@ -14,8 +14,16 @@ import {
   X,
 } from 'lucide-react';
 import { CAPSLOCK_THEMES, INSTALL_TARGETS } from '../data/capslockData';
-import { LAUNCH_LOCK, SHARE_INTENT_URL } from '../data/launch';
+import {
+  LAUNCH_LOCK,
+  MAX_ANSWER_LENGTH,
+  SHARE_QUESTIONS,
+  buildSharePost,
+  shareIntentUrl,
+  type ShareQuestion,
+} from '../data/launch';
 import { detectInstallTarget } from '../utils/installTarget';
+import { ShareAfterDownload } from './ShareAfterDownload';
 import { isSfxEnabled, playClayUi, setSfxEnabled } from '../utils/clayUiSound';
 
 export interface EarlyAccessPass {
@@ -35,24 +43,6 @@ interface EarlyAccessModalProps {
   onNotify: (message: string) => void;
 }
 
-const POST_VIBES = [
-  {
-    id: 'punchy',
-    label: 'Punchy',
-    text: 'Getting early access to CAPSLOCK: one key to launch web & Steam games, hop into private squad voice, and race friends ghosts without alt-tabbing. https://capslock.run',
-  },
-  {
-    id: 'squad',
-    label: 'Squad callout',
-    text: 'Moving our Swingverse & Steam nights onto CAPSLOCK. One tap on Caps Lock for frameless web games, encrypted squad voice, and live ghost splits. https://capslock.run',
-  },
-  {
-    id: 'builder',
-    label: 'Builder flex',
-    text: 'Trying CAPSLOCK (0.16ms native Swift overlay + 1-line live sliders for web games + squad playtests). Get it at https://capslock.run',
-  },
-] as const;
-
 export function EarlyAccessModal({
   open,
   pass,
@@ -63,8 +53,8 @@ export function EarlyAccessModal({
   onNotify,
 }: EarlyAccessModalProps) {
   const [mode, setMode] = useState<'share' | 'invite'>(initialInviteCode ? 'invite' : 'share');
-  const [vibeId, setVibeId] = useState<(typeof POST_VIBES)[number]['id']>('punchy');
-  const [tweetText, setTweetText] = useState<string>(POST_VIBES[0].text);
+  const [question, setQuestion] = useState<ShareQuestion>(SHARE_QUESTIONS[0]);
+  const [answers, setAnswers] = useState<Partial<Record<ShareQuestion['id'], string>>>({});
   const [postUrl, setPostUrl] = useState('');
   const [inviteCode, setInviteCode] = useState(initialInviteCode ?? '');
   const [loading, setLoading] = useState(false);
@@ -79,6 +69,8 @@ export function EarlyAccessModal({
 
   const postInputRef = useRef<HTMLInputElement>(null);
   const confettiRef = useRef<HTMLCanvasElement>(null);
+  const answer = answers[question.id] ?? '';
+  const post = buildSharePost(question, answer);
   const theme = CAPSLOCK_THEMES[themeIdx] ?? CAPSLOCK_THEMES[0];
 
   useEffect(() => {
@@ -198,8 +190,7 @@ export function EarlyAccessModal({
   const handleOpenXIntent = () => {
     playClayUi('press');
     window.setTimeout(() => playClayUi('release'), 100);
-    const intentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
-    window.open(intentUrl, '_blank', 'noopener,noreferrer');
+    window.open(shareIntentUrl(post), '_blank', 'noopener,noreferrer');
     setStep1Opened(true);
     setError('');
     window.setTimeout(() => postInputRef.current?.focus(), 220);
@@ -454,12 +445,7 @@ export function EarlyAccessModal({
             )}
 
             {downloadStarted && pass.method !== 'x-post' && (
-              <p className="ea-share-after">
-                <span>Your download has started. While you wait, tell people on X about CAPSLOCK.</span>
-                <a className="btn-surface" href={SHARE_INTENT_URL} target="_blank" rel="noopener noreferrer">
-                  Post on X
-                </a>
-              </p>
+              <ShareAfterDownload />
             )}
 
             {currentInstall.gatekeeperNote && (
@@ -577,37 +563,54 @@ export function EarlyAccessModal({
                   <span className="ea-step-pill" data-done={step1Opened}>
                     {step1Opened ? <Check size={12} strokeWidth={2.8} /> : '1'}
                   </span>
-                  <span className="ea-label">Pick a vibe &amp; post on X</span>
-                  <div className="ea-vibe-chips" role="group" aria-label="Post presets">
-                    {POST_VIBES.map((v) => (
+                  <span className="ea-label">Answer one quick question</span>
+                  <div className="ea-vibe-chips" role="group" aria-label="Choose a question">
+                    {SHARE_QUESTIONS.map((q) => (
                       <button
-                        key={v.id}
+                        key={q.id}
                         type="button"
                         className="ea-vibe-chip"
-                        data-active={vibeId === v.id}
+                        data-active={question.id === q.id}
+                        aria-pressed={question.id === q.id}
                         onMouseEnter={() => playClayUi('hover')}
                         onClick={() => {
-                          setVibeId(v.id);
-                          setTweetText(v.text);
+                          setQuestion(q);
                           playClayUi('select');
                         }}
                       >
-                        {v.label}
+                        {q.label}
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <textarea
-                  id="ea-tweet"
-                  className="ea-textarea"
-                  rows={3}
-                  value={tweetText}
-                  onChange={(e) => setTweetText(e.target.value)}
-                  maxLength={280}
+                <label className="ea-question" htmlFor="ea-answer">
+                  {question.question}
+                </label>
+                <input
+                  id="ea-answer"
+                  type="text"
+                  className="ea-input"
+                  placeholder="Your answer"
+                  autoComplete="off"
+                  maxLength={MAX_ANSWER_LENGTH}
+                  value={answer}
+                  onChange={(e) => setAnswers((prev) => ({ ...prev, [question.id]: e.target.value }))}
+                  onKeyDown={(e) => {
+                    // This form checks the pasted link, so Enter here opens X instead of submitting it.
+                    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                    e.preventDefault();
+                    if (post) handleOpenXIntent();
+                  }}
                 />
+                {post && (
+                  <p className="ea-post-preview">
+                    {post}
+                    <span>You can change it on X before you post.</span>
+                  </p>
+                )}
 
-                <button type="button" className="btn-dark ea-full-btn ea-tactile-btn" onClick={handleOpenXIntent}>
+                <button type="button" className="btn-dark ea-full-btn ea-tactile-btn" disabled={!post} onClick={handleOpenXIntent}>
                   <span>{step1Opened ? 'Post opened on X (re-open)' : 'Post on X'}</span>
                   <ArrowUpRight size={15} />
                 </button>

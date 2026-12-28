@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp, Check, Copy, Download, KeyRound, Share2, ShieldAlert } from 'lucide-react';
 import { INSTALL_TARGETS } from '../data/capslockData';
-import { LAUNCH_LOCK, SHARE_INTENT_URL } from '../data/launch';
+import { LAUNCH_LOCK } from '../data/launch';
 import { detectInstallTarget } from '../utils/installTarget';
 import type { EarlyAccessPass } from './EarlyAccessModal';
+import { ShareAfterDownload } from './ShareAfterDownload';
 
 interface DownloadSectionProps {
   onNotify: (msg: string) => void;
@@ -141,30 +142,26 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess, 
               <p className="install-meta">{current.meta}</p>
 
               <div className="install-bonus">
-                <p>
-                  {askForPost ? (
-                    <>
-                      <strong>Your download has started.</strong> While you wait, tell people on X about CAPSLOCK.
-                    </>
-                  ) : earlyAccessPass ? (
-                    <>
-                      <strong>Pass {earlyAccessPass.passNumber} is yours.</strong> Your squad invite links are ready to send.
-                    </>
-                  ) : (
-                    <>
-                      <strong>Bringing your squad?</strong> Share CAPSLOCK on X or use a friend&apos;s invite to get a
-                      numbered pass and 3 invite links.
-                    </>
-                  )}
-                </p>
                 {askForPost ? (
-                  <a className="btn-surface" href={SHARE_INTENT_URL} target="_blank" rel="noopener noreferrer">
-                    Post on X
-                  </a>
+                  <ShareAfterDownload />
                 ) : (
-                  <button type="button" className="btn-surface" onClick={() => onOpenEarlyAccess()}>
-                    {earlyAccessPass ? 'View invite links' : 'Get squad invites'}
-                  </button>
+                  <>
+                    <p>
+                      {earlyAccessPass ? (
+                        <>
+                          <strong>Pass {earlyAccessPass.passNumber} is yours.</strong> Your squad invite links are ready to send.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Bringing your squad?</strong> Share CAPSLOCK on X or use a friend&apos;s invite to get a
+                          numbered pass and 3 invite links.
+                        </>
+                      )}
+                    </p>
+                    <button type="button" className="btn-surface" onClick={() => onOpenEarlyAccess()}>
+                      {earlyAccessPass ? 'View invite links' : 'Get squad invites'}
+                    </button>
+                  </>
                 )}
               </div>
             </>

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderHomeApp } from "../website/homePage";
 import { renderInstallDrawer } from "../website/installDrawer";
-import { LAUNCH_LOCK } from "../website/src/data/launch";
+import { LAUNCH_LOCK, MAX_ANSWER_LENGTH, SHARE_QUESTIONS, buildSharePost } from "../website/src/data/launch";
 import { isCapslockUrl, mentionsCapslock, readXPost } from "../website/xPost";
 
 const oembed = (body: string, author = "jack") => ({
@@ -39,4 +39,19 @@ test("the homepage and the drawer follow the launch lock", () => {
   const drawer = renderInstallDrawer({ title: "Game", portalUri: "capslock://play/game" } as any, (s) => s);
   expect(drawer.includes('id="install-gate"')).toBe(LAUNCH_LOCK);
   expect(drawer.includes('id="install-options" hidden')).toBe(LAUNCH_LOCK);
+});
+
+test("every answer becomes a different post that passes our own check", async () => {
+  const [game] = SHARE_QUESTIONS;
+  expect(buildSharePost(game, "  Hades ")).toBe("Hades. Getting CAPSLOCK to launch it with one key: https://capslock.run");
+  expect(buildSharePost(game, "Hades!")).toStartWith("Hades! Getting");
+  for (const question of SHARE_QUESTIONS) {
+    expect(buildSharePost(question, "x".repeat(MAX_ANSWER_LENGTH)).length).toBeLessThanOrEqual(280);
+    expect(await mentionsCapslock(readXPost(oembed(buildSharePost(question, "Hades")))!, offline)).toBe(true);
+  }
+});
+
+test("there is no post without a real answer", () => {
+  for (const answer of ["", "   ", "...", "?!"]) expect(buildSharePost(SHARE_QUESTIONS[0], answer)).toBe("");
+  for (const answer of ["原神", "🎮", "2048"]) expect(buildSharePost(SHARE_QUESTIONS[0], answer)).not.toBe("");
 });

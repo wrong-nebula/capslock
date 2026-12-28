@@ -2128,20 +2128,57 @@ img {
 }
 
 .ea-share-after {
+  flex: 1;
+  min-width: 0;
   margin: 14px 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  font-size: 0.86rem;
+  display: grid;
+  gap: 10px;
+  font-size: 0.88rem;
   line-height: 1.45;
   color: var(--ink-secondary);
 }
 
-.ea-share-after a,
-.install-bonus a {
+.install-bonus .ea-share-after {
+  margin: 0;
+}
+
+.ea-share-after strong {
+  color: var(--ink);
+}
+
+.ea-question {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ea-post-preview,
+.install-bonus .ea-post-preview {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 17, 21, 0.05);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ea-post-preview span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.ea-form .btn-dark:disabled,
+.ea-share-after .btn-dark:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ea-input-row .btn-dark {
   flex: 0 0 auto;
-  text-decoration: none;
 }
 
 .ea-optional {
@@ -2481,7 +2518,6 @@ img {
   color: var(--ink-primary);
 }
 
-.ea-textarea,
 .ea-input {
   width: 100%;
   border-radius: 12px;
@@ -2494,16 +2530,10 @@ img {
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.ea-textarea:focus,
 .ea-input:focus {
   outline: none;
   border-color: #16a34a;
   background: #ffffff;
-}
-
-.ea-textarea {
-  resize: vertical;
-  line-height: 1.45;
 }
 
 .ea-full-btn {
@@ -2518,6 +2548,7 @@ img {
 
 .ea-input-row .ea-input {
   flex: 1;
+  min-width: 0;
 }
 
 .ea-error {
