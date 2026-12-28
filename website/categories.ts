@@ -12,9 +12,26 @@ export interface CategoryHub {
   match: (game: FeedGameItem) => boolean;
 }
 
+const wordPatterns = new Map<string, RegExp>();
+
+/** Whole words only (a plural s is fine), so "io" does not match "action" and "car" does not match "card". */
+export function hasWord(text: string, word: string): boolean {
+  let pattern = wordPatterns.get(word);
+  if (!pattern) {
+    pattern = new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?(?![\\p{L}\\p{N}])`, 'iu');
+    wordPatterns.set(word, pattern);
+  }
+  return pattern.test(text);
+}
+
 function hasAny(game: FeedGameItem, needles: string[]): boolean {
-  const hay = `${game.slug} ${game.title} ${game.tagline} ${game.genre} ${game.platform} ${game.tags.join(' ')}`.toLowerCase();
-  return needles.some((n) => hay.includes(n));
+  const hay = `${game.slug} ${game.title} ${game.tagline} ${game.genre} ${game.platform} ${game.tags.join(' ')}`;
+  return needles.some((n) => hasWord(hay, n));
+}
+
+/** Tags only. The genre text says "itch.io", which must not count as an io game. */
+export function hasTag(game: FeedGameItem, words: string[]): boolean {
+  return game.tags.some((tag) => words.some((w) => hasWord(tag, w)));
 }
 
 export const CATEGORY_HUBS: CategoryHub[] = [
@@ -29,7 +46,9 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     answerSummary:
       'CAPSLOCK lists free multiplayer browser games you can launch instantly with zero download, including competitive arenas, co-op shooters, drawing parties, and daily ghost races.',
     keywords: ['multiplayer browser games', 'browser games with friends', 'no download multiplayer', 'io games'],
-    match: (g) => hasAny(g, ['multiplayer', 'io', 'party', 'squad', 'co-op', 'coop', 'arena', 'mmo', 'battle', 'pvp', 'fps', 'friends']),
+    match: (g) =>
+      hasTag(g, ['io']) ||
+      hasAny(g, ['multiplayer', 'party', 'squad', 'co-op', 'coop', 'arena', 'mmo', 'mmorpg', 'pvp', 'friends']),
   },
   {
     slug: '3d',
@@ -94,7 +113,7 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     answerSummary:
       'Launch arcade runners, retro shooters, platformers, and physics action games right in your browser with instant restart and ghost splits.',
     keywords: ['arcade browser games', 'action web games', 'free platformer browser games', 'browser runner games'],
-    match: (g) => hasAny(g, ['arcade', 'action', 'runner', 'platform', 'shoot', 'retro', 'dash', 'dodge', 'roguelike', 'survival', 'bullet']),
+    match: (g) => hasAny(g, ['arcade', 'action', 'runner', 'platform', 'platformer', 'shoot', 'shooter', 'retro', 'dash', 'dodge', 'roguelike', 'survival', 'bullet']),
   },
   {
     slug: 'clay',

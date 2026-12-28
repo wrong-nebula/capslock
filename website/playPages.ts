@@ -1,5 +1,5 @@
 import type { FeedGameItem, GhostRow } from './registry';
-import { CATEGORY_HUBS, type CategoryHub } from './categories';
+import { CATEGORY_HUBS, hasTag, type CategoryHub } from './categories';
 import { CLAY_API_ORIGIN } from './clayTaste';
 import {
   CHALLENGE_CSS,
@@ -2457,7 +2457,7 @@ export function renderPlayPageHtml(
         applicationCategory: 'Game',
         operatingSystem: 'Web Browser, macOS, Windows, Linux',
         gamePlatform: ['Web Browser', 'macOS', 'Windows', 'Linux'],
-        playMode: game.tags.some((t) => /multi|party|coop|pvp|io/i.test(t)) ? ['MultiPlayer', 'SinglePlayer'] : ['SinglePlayer'],
+        playMode: hasTag(game, ['multiplayer', 'party', 'co-op', 'coop', 'pvp', 'mmo', 'mmorpg', 'io']) ? ['MultiPlayer', 'SinglePlayer'] : ['SinglePlayer'],
         author: {
           '@type': 'Person',
           name: `@${game.authorHandle}`,
