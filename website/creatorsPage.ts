@@ -1,7 +1,9 @@
+import { AI_MADE_SLUGS, aiMadeLabel } from './aiMade';
 import { findProfile, profilePath, profileType } from './creatorProfiles';
 import type { Creator, RankedCreator } from './creators';
 import type { FeedGameItem } from './registry';
 import { SHARED_BASE_CSS, escapeHtml, safeJsonLd } from './playPages';
+import { MIN_SHOWN_PLAYS, type PlayCounts } from './playCounts';
 
 export const X_ICON =
   '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
@@ -10,6 +12,9 @@ export const GITHUB_ICON =
 
 export const xUrl = (creator: Creator) => `https://x.com/${encodeURIComponent(creator.x)}`;
 export const githubUrl = (login: string) => `https://github.com/${encodeURIComponent(login)}`;
+
+export const longDate = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
 /** Page frame shared by the ranking and the creator pages. */
 export const CREATORS_CHROME_CSS = `
@@ -63,13 +68,18 @@ function madeLabel(entry: RankedCreator): string {
     .join(', ');
 }
 
-function renderRow(entry: RankedCreator, rank: number, works: FeedGameItem[], made: string): string {
+function renderWork(game: FeedGameItem): string {
+  const label = aiMadeLabel(game.slug);
+  return `<a href="/play/${encodeURIComponent(game.slug)}">${escapeHtml(game.title)}</a>${
+    label ? ` <span class="ai-made">${escapeHtml(label).replace(/GPT-[\d.]+/g, '<span>$&</span>')}</span>` : ''
+  }`;
+}
+
+function renderRow(entry: RankedCreator, rank: number, works: FeedGameItem[], made: string, plays: PlayCounts): string {
   const { creator } = entry;
   const profile = findProfile(creator.x);
   const cover = works.find((g) => g.thumbnailUrl)?.thumbnailUrl;
-  const links = works
-    .map((g) => `<a href="/play/${encodeURIComponent(g.slug)}">${escapeHtml(g.title)}</a>`)
-    .join(', ');
+  const played = works.reduce((sum, g) => sum + (plays.get(g.slug.toLowerCase()) ?? 0), 0);
   return `
         <li class="maker">
           <span class="maker-rank tabular">${rank}</span>
@@ -82,7 +92,8 @@ function renderRow(entry: RankedCreator, rank: number, works: FeedGameItem[], ma
                 ? `<a class="maker-name" href="${profilePath(profile)}">${escapeHtml(profile.name)}</a> <span class="maker-handle">@${escapeHtml(creator.x)}</span>`
                 : `<a class="maker-name" href="${xUrl(creator)}" target="_blank" rel="noopener">@${escapeHtml(creator.x)}</a>`
             }
-            <p class="maker-works">${links}</p>
+            <p class="maker-works">${works.map(renderWork).join(', ')}</p>
+            ${played >= MIN_SHOWN_PLAYS ? `<p class="maker-plays tabular">Played ${played.toLocaleString('en-US')} times on CAPSLOCK</p>` : ''}
           </div>
           <span class="maker-count tabular">${made}</span>
           <span class="maker-links">
@@ -96,12 +107,20 @@ function renderRow(entry: RankedCreator, rank: number, works: FeedGameItem[], ma
         </li>`;
 }
 
-export function renderCreatorsPageHtml(ranking: RankedCreator[], origin: string): string {
+/** `updated` is the day the ranking last changed, as YYYY-MM-DD. */
+export function renderCreatorsPageHtml(
+  ranking: RankedCreator[],
+  origin: string,
+  updated: string,
+  plays: PlayCounts = new Map()
+): string {
   const canonicalUrl = `${origin}/creators`;
   const remixers = ranking.filter((entry) => entry.remixes.length > 0);
   const gamesCount = ranking.reduce((sum, entry) => sum + entry.games.length + entry.remixes.length, 0);
+  const works = ranking.flatMap((entry) => [...entry.games, ...entry.remixes]);
+  const aiMadeCount = works.filter((g) => AI_MADE_SLUGS.includes(g.slug)).length;
   const title = `Top ${ranking.length} Browser Game Creators on X | CAPSLOCK`;
-  const description = `The ${ranking.length} people and small studios on X behind ${gamesCount} free browser games and remixes, ranked, with their GitHub when they have one.`;
+  const description = `The ${ranking.length} people and small studios on X behind ${gamesCount} free browser games and remixes, ranked. ${aiMadeCount} of the games are AI-made, most with the AI named.`;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -112,6 +131,7 @@ export function renderCreatorsPageHtml(ranking: RankedCreator[], origin: string)
         url: canonicalUrl,
         name: title,
         description,
+        dateModified: updated,
         isPartOf: { '@id': `${origin}/#website` },
         mainEntity: {
           '@type': 'ItemList',
@@ -170,7 +190,11 @@ export function renderCreatorsPageHtml(ranking: RankedCreator[], origin: string)
     .intro { padding: 44px 0 24px; }
     .intro h1 { margin: 0 0 10px; font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
     .intro p { margin: 0; max-width: 60ch; color: var(--ink-secondary); line-height: 1.55; }
-    .intro a { color: var(--ink); }
+    .intro a, .method a { color: var(--ink); }
+    .intro .updated { margin-top: 12px; font-size: 0.85rem; color: var(--ink-muted); }
+    .method { margin-top: 48px; max-width: 68ch; }
+    .method h2 { margin-top: 0; }
+    .method p { margin: 0 0 10px; color: var(--ink-secondary); font-size: 0.9rem; line-height: 1.55; }
     h2 { margin: 48px 0 6px; font-size: 1.25rem; letter-spacing: -0.02em; }
     .section-note { margin: 0 0 14px; color: var(--ink-secondary); font-size: 0.9rem; line-height: 1.5; }
 
@@ -189,6 +213,9 @@ export function renderCreatorsPageHtml(ranking: RankedCreator[], origin: string)
     .maker-handle { color: var(--ink-muted); font-size: 0.85rem; overflow-wrap: anywhere; }
     .maker-works { margin: 3px 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--ink-muted); }
     .maker-works a { color: var(--ink-secondary); text-decoration: none; }
+    .ai-made { color: var(--ink-muted); font-size: 0.78rem; }
+    .ai-made span { white-space: nowrap; }
+    .maker-plays { margin: 3px 0 0; font-size: 0.82rem; color: var(--ink-secondary); }
     .maker-count { color: var(--ink-secondary); font-size: 0.82rem; white-space: nowrap; }
     .maker-links { display: flex; gap: 4px; }
     .maker-link {
@@ -217,10 +244,11 @@ export function renderCreatorsPageHtml(ranking: RankedCreator[], origin: string)
     <main>
       <div class="intro">
         <h1>Top browser game creators on X</h1>
-        <p>The ${ranking.length} people and small studios behind ${gamesCount} games and remixes you can play here for free. The higher their games sit in <a href="/games">our games list</a>, the higher they rank, and every extra game or remix adds to it.</p>
+        <p>The ${ranking.length} people and small studios behind ${gamesCount} games and remixes you can play here for free. The higher their games sit in <a href="/games">our games list</a>, the higher they rank, and every extra game or remix adds to it. ${aiMadeCount} of the games are AI-made and marked that way.</p>
+        <p class="updated">Updated <time datetime="${updated}">${longDate(updated)}</time></p>
       </div>
       <ol class="makers">${ranking
-        .map((entry, index) => renderRow(entry, index + 1, [...entry.games, ...entry.remixes], madeLabel(entry)))
+        .map((entry, index) => renderRow(entry, index + 1, [...entry.games, ...entry.remixes], madeLabel(entry), plays))
         .join('')}
       </ol>
       ${
@@ -229,12 +257,17 @@ export function renderCreatorsPageHtml(ranking: RankedCreator[], origin: string)
       <p class="section-note">Creators who published their own version of an existing game or scene.</p>
       <ol class="makers">${remixers
         .map((entry, index) =>
-          renderRow(entry, index + 1, entry.remixes, countLabel(entry.remixes.length, 'remix', 'remixes'))
+          renderRow(entry, index + 1, entry.remixes, countLabel(entry.remixes.length, 'remix', 'remixes'), plays)
         )
         .join('')}
       </ol>`
           : ''
       }
+      <section class="method">
+        <h2>How this list works</h2>
+        <p>A game is marked AI-made when its maker, press coverage or its page on <a href="https://gamehunt.lol" target="_blank" rel="noopener">GameHunt</a> says AI built it. No label means we found no such source, not that no AI was used.</p>
+        <p>Play counts do not change the ranking. They count each player once a day per game, and appear once a creator’s games reach ${MIN_SHOWN_PLAYS} plays on CAPSLOCK.</p>
+      </section>
     </main>
   </div>
 </body>
