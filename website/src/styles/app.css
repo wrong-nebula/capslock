@@ -2102,6 +2102,92 @@ img {
   }
 }
 
+.ea-gate-card {
+  max-width: 620px;
+  margin: 24px auto 0;
+  padding: 26px 28px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid rgba(22, 22, 22, 0.1);
+  text-align: center;
+}
+
+.ea-gate-card p {
+  margin: 0 0 18px;
+  color: var(--ink-secondary);
+  font-size: 0.98rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.ea-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ea-share-after {
+  flex: 1;
+  min-width: 0;
+  margin: 14px 0;
+  display: grid;
+  gap: 10px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.install-bonus .ea-share-after {
+  margin: 0;
+}
+
+.ea-share-after strong {
+  color: var(--ink);
+}
+
+.ea-question {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ea-post-preview,
+.install-bonus .ea-post-preview {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 17, 21, 0.05);
+  transition: color 150ms ease;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ea-post-preview[data-empty='true'],
+.install-bonus .ea-post-preview[data-empty='true'] {
+  color: var(--ink-tertiary);
+}
+
+.ea-post-preview small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.ea-form .btn-dark:disabled,
+.ea-share-after .btn-dark:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ea-input-row .btn-dark {
+  flex: 0 0 auto;
+  height: auto;
+}
+
 .ea-optional {
   margin: 6px 0 14px;
   font-size: 0.86rem;
@@ -2115,9 +2201,10 @@ img {
   background: rgba(10, 12, 16, 0.56);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  display: grid;
-  place-items: center;
+  display: flex;
   padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: eaFadeIn 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
@@ -2126,8 +2213,11 @@ img {
   overflow: hidden;
   width: 100%;
   max-width: 540px;
+  /* Centres the window, and keeps its top reachable when it is taller than the screen. */
+  margin: auto;
+  flex-shrink: 0;
   background: #fbfaf7;
-  color: var(--ink-primary);
+  color: var(--ink);
   border-radius: 26px;
   border: 1px solid rgba(15, 17, 21, 0.1);
   box-shadow:
@@ -2152,7 +2242,7 @@ img {
   border-radius: 999px;
   border: 1px solid rgba(15, 17, 21, 0.1);
   background: #f1efe9;
-  color: var(--ink-primary);
+  color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 600;
@@ -2291,7 +2381,7 @@ img {
   height: 22px;
   border-radius: 999px;
   background: #eae7df;
-  color: var(--ink-primary);
+  color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
@@ -2304,7 +2394,7 @@ img {
 
 .ea-step-pill[data-done='true'],
 .ea-step-pill[data-active='true'] {
-  background: #16a34a;
+  background: var(--phosphor-deep);
   color: #ffffff;
 }
 
@@ -2315,8 +2405,9 @@ img {
 }
 
 .ea-vibe-chip {
-  height: 24px;
-  padding: 0 9px;
+  position: relative;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   border: 1px solid rgba(15, 17, 21, 0.11);
   background: #f2f0ea;
@@ -2331,6 +2422,19 @@ img {
   background: #14161a;
   color: #ffffff;
   border-color: #14161a;
+}
+
+.ea-vibe-chip::after {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ea-vibe-chip:not([data-active='true']):hover {
+    background: #e8e5dc;
+    color: var(--ink);
+  }
 }
 
 .ea-vibe-chip:active {
@@ -2375,17 +2479,24 @@ img {
 }
 
 .ea-close-btn {
+  position: relative;
   width: 32px;
   height: 32px;
   border-radius: 999px;
   border: 1px solid rgba(15, 17, 21, 0.1);
   background: #f5f6f8;
-  color: var(--ink-primary);
+  color: var(--ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease;
+}
+
+.ea-close-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .ea-close-btn:hover {
@@ -2436,32 +2547,36 @@ img {
 .ea-label {
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--ink-primary);
+  color: var(--ink);
 }
 
-.ea-textarea,
 .ea-input {
   width: 100%;
   border-radius: 12px;
   border: 1px solid rgba(15, 17, 21, 0.14);
   background: #fafafa;
-  color: var(--ink-primary);
+  color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  padding: 10px 12px;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  min-height: 42px;
+  padding: 9px 12px;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
-.ea-textarea:focus,
+.ea-input::placeholder {
+  color: var(--ink-tertiary);
+  opacity: 1;
+}
+
+.ea-input[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
 .ea-input:focus {
   outline: none;
-  border-color: #16a34a;
+  border-color: var(--phosphor-deep);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
   background: #ffffff;
-}
-
-.ea-textarea {
-  resize: vertical;
-  line-height: 1.45;
 }
 
 .ea-full-btn {
@@ -2476,6 +2591,7 @@ img {
 
 .ea-input-row .ea-input {
   flex: 1;
+  min-width: 0;
 }
 
 .ea-error {
@@ -2510,10 +2626,15 @@ img {
 
 .ea-download-btn {
   width: 100%;
-  height: 44px;
+  height: auto;
+  min-height: 44px;
+  padding: 9px 18px;
   justify-content: center;
   text-decoration: none;
+  text-align: center;
+  text-wrap: balance;
   font-size: 0.9rem;
+  line-height: 1.25;
 }
 
 .ea-gatekeeper-note {
@@ -2627,6 +2748,91 @@ img {
   border-radius: 10px;
   background: #f5f6f8;
   font-size: 0.78rem;
+}
+
+.ea-title:focus,
+.ea-unlocked-head h2:focus {
+  outline: none;
+}
+
+@media (max-width: 600px) {
+  .ea-backdrop {
+    padding: 12px;
+  }
+
+  .ea-modal {
+    padding: 18px;
+    border-radius: 24px;
+  }
+
+  .ea-gate-card {
+    padding: 22px 20px;
+  }
+
+  .ea-gate-actions > button {
+    width: 100%;
+    height: 44px;
+  }
+
+  .ea-vibe-chips {
+    display: flex;
+    width: 100%;
+    margin-left: 0;
+    gap: 6px;
+  }
+
+  .ea-vibe-chip {
+    flex: 1;
+    height: 34px;
+    font-size: 0.8rem;
+  }
+
+  .ea-vibe-chip::after {
+    inset: -5px -3px;
+  }
+
+  .ea-full-btn {
+    height: 44px;
+  }
+
+  /* The label takes two lines here, so keep it narrow enough for the icon to sit beside it. */
+  .ea-download-btn span {
+    max-width: 23ch;
+  }
+}
+
+/* Small laptops: keep both steps on screen without scrolling. */
+@media (max-height: 760px) and (min-width: 601px) {
+  .ea-backdrop {
+    padding: 12px;
+  }
+
+  .ea-modal {
+    padding: 16px 22px 18px;
+  }
+
+  .ea-modal-top,
+  .ea-toy-card,
+  .ea-mode-tabs {
+    margin-bottom: 12px;
+  }
+
+  .ea-toy-card {
+    padding: 12px 16px 10px;
+  }
+
+  .ea-toy-swatches {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+}
+
+/* iPhones zoom the page in when a focused input has text smaller than 16px. */
+@media (max-width: 600px), (pointer: coarse) {
+  .ea-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
 }
 
 .ea-copy-small {
