@@ -127,7 +127,9 @@
     .on-site .bar { flex-wrap: nowrap; min-height: 58px; }
     .on-site #restart-btn { background: #1d2026; color: var(--fg); border-color: var(--border); }
     .on-site:not(.has-played) #restart-btn { display: none; }
-    .on-site #score-readout { font-variant-numeric: tabular-nums; }
+    .on-site .bar .pill { font-variant-numeric: tabular-nums; }
+    #best-readout[hidden] { display: none; }
+    #best-readout.beaten { color: var(--accent); border-color: rgba(46,230,122,0.45); }
     .on-site .controls { justify-content: center; text-align: center; line-height: 1.5; }
     .on-site .overlay {
       position: absolute; inset: 0 0 22%; padding: 12px 20px;
@@ -137,6 +139,7 @@
     .on-site .overlay[hidden] { display: none; }
     .overlay strong { font-size: clamp(22px, 5vw, 32px); line-height: 1.15; letter-spacing: -0.02em; }
     .overlay span { max-width: 44ch; font-size: 14px; line-height: 1.45; color: #c3cad4; }
+    #overlay-detail { white-space: pre-line; }
     .overlay span:empty { display: none; }
     .overlay .hint { margin-top: 4px; color: var(--accent); font-weight: 600; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -145,8 +148,17 @@
       .on-site .bar { min-height: 70px; }
     }
     .on-site .bar :is(strong, .pill) { white-space: nowrap; }
+    /* The page around the game already shows its name. */
+    @media (max-width: 480px) {
+      .on-site .bar > :first-child { display: none !important; }
+      .on-site .bar > :last-child { flex: 1; }
+      .on-site #restart-btn { margin-left: auto; }
+    }
     @media (max-width: 360px) {
       .on-site .bar { padding-inline: 10px; }
+      .on-site .bar > :last-child { gap: 6px !important; }
+      .on-site .bar .pill { padding-inline: 6px; font-size: 11px; }
+      .on-site #restart-btn { padding-inline: 10px; }
       .on-site .overlay { padding: 6px 10px; gap: 3px; }
       .on-site .overlay strong { font-size: 19px; }
       .on-site .overlay span { font-size: 12px; line-height: 1.35; }
@@ -163,6 +175,7 @@
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
       <span id="score-readout" class="pill">Score: 0</span>
+      <span id="best-readout" class="pill" hidden></span>
       <span id="delta-readout" class="pill">Delta: 0.00s</span>
       <button class="primary" id="restart-btn">Start / Restart (Space)</button>
       <button id="propose-btn">Simulate AI Patch [!]</button>
@@ -186,7 +199,7 @@
   </div>
 
   <script src="./capslock-live.js"></script>
-  <script src="./neon-dash-sim.js?v=1"></script>
+  <script src="./neon-dash-sim.js?v=2"></script>
   <script>
     const qs = new URLSearchParams(location.search);
     let seed = qs.get("seed") || new Date().toISOString().slice(0, 10);
@@ -252,7 +265,7 @@
     if (ON_SITE) {
       document.title = "Neon Dash · CAPSLOCK";
       document.getElementById("restart-btn").textContent = "Restart";
-      showOverlay(`${PRESS} to start`, TARGET ? `Get past the flag to beat @${RIVAL}'s ${TARGET.toLocaleString("en-US")} points.` : "Jump over the blocks for as long as you can.");
+      showOverlay(`${PRESS} to start`, TARGET ? `Get past the flag to beat @${RIVAL}'s ${TARGET.toLocaleString("en-US")} points.` : "Jump over the blocks for as long as you can. The pace keeps picking up.");
     }
     // The rules live in neon-dash-sim.js, which the server also uses to check posted runs.
     const Sim = NeonDashSim;
@@ -272,6 +285,44 @@
 
     const RUN_KEY = "capslock.checkedRun.v1:neon-dash";
     const DAY_MS = 86400000;
+    const BEST_KEY = "capslock.best.v1:neon-dash";
+    const NAME_KEY = "capslock.playerName.v1";
+
+    function readStored(key) {
+      try { return localStorage.getItem(key); } catch { return null; }
+    }
+
+    // The best checked result on this course, on this device.
+    function readBest() {
+      try {
+        const best = JSON.parse(readStored(BEST_KEY) || "null");
+        return best && best.seed === seed && Number.isSafeInteger(best.value) ? best.value : 0;
+      } catch {
+        return 0;
+      }
+    }
+    let best = readBest();
+
+    function showBest(value = best) {
+      const pill = document.getElementById("best-readout");
+      pill.hidden = !ON_SITE || !best;
+      pill.textContent = `Best: ${value}`;
+      pill.classList.toggle("beaten", value > best);
+    }
+    showBest();
+
+    function saveBest(value) {
+      if (value > best) best = value;
+      try { localStorage.setItem(BEST_KEY, JSON.stringify({ seed, value: best })); } catch {}
+      if (!running) showBest();
+    }
+
+    const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
+
+    function describePlacing({ place, ahead }) {
+      const gap = !ahead ? "" : ahead.by ? `, ${ahead.by.toLocaleString("en-US")} behind @${ahead.handle}` : `, level with @${ahead.handle}`;
+      return `Good for ${ordinal(place)} today${gap}. `;
+    }
 
     function setStatus(text) {
       document.getElementById("status-msg").textContent = text;
@@ -291,7 +342,8 @@
       return res.json();
     }
 
-    // The server starts the clock, so the run waits for its answer.
+    // The server starts the clock, so the run waits for its answer. It also picks the course: today's,
+    // even when this page was opened yesterday, or the one from a challenge.
     async function startRun() {
       if (starting) return;
       starting = true;
@@ -300,11 +352,12 @@
       let started = null;
       if (ON_SITE) showOverlay("Get ready…");
       if (ON_SITE && isStandardPhysics()) {
-        started = await postJSON("/api/v1/runs", { slug: "neon-dash", seed }).catch(() => null);
+        started = await postJSON("/api/v1/runs", TARGET ? { slug: "neon-dash", seed } : { slug: "neon-dash" }).catch(() => null);
       }
       if (started && started.ok) {
         seed = started.seed;
         showSeed();
+        best = readBest();
         checkedRun = { id: started.id, jumps: [] };
       }
       run = Sim.createRun(seed);
@@ -317,6 +370,7 @@
       starting = false;
       dropCheckedRunIfChanged();
       overlay.hidden = true;
+      showBest();
       document.body.classList.add("has-played");
       setStatus(checkedRun ? "LIVE RUN · Racing " + RIVAL : "PRACTICE RUN · Racing " + RIVAL);
     }
@@ -341,14 +395,30 @@
       const { id, jumps } = checkedRun;
       checkedRun = null;
       showOverlay(points, "Checking your run…", again);
-      const answer = await postJSON(`/api/v1/runs/${id}/finish`, { inputs: jumps }).catch(() => null);
-      const kept = answer && answer.ok && keepBestRun(answer);
+      const answer = await postJSON(`/api/v1/runs/${id}/finish`, { inputs: jumps, player: readStored(NAME_KEY) || "" }).catch(() => null);
+      const checked = Boolean(answer && answer.ok);
+      const kept = checked && keepBestRun(answer);
+      const previousBest = best;
+      if (checked) saveBest(answer.value);
       // Another run may have started while this one was being checked.
       if (running || starting) return;
       const lead = TARGET ? score - TARGET : 0;
       const versus = !TARGET ? "" : lead > 0 ? `You beat @${RIVAL} by ${lead.toLocaleString("en-US")}. ` : lead < 0 ? `${(-lead).toLocaleString("en-US")} short of @${RIVAL}. ` : `You tied with @${RIVAL}. `;
       const where = window.top === window ? "Post it from the Neon Dash page on CAPSLOCK." : "Post it with the button above.";
-      showOverlay(points, kept ? versus + where : (answer && answer.error) || "This run could not be checked, so it cannot be posted.", again);
+      if (!checked) {
+        showBest();
+        showOverlay(points, (answer && answer.error) || "This run could not be checked, so it cannot be posted.", again);
+        return;
+      }
+      const standing = score < previousBest
+        ? `Your best today is ${previousBest.toLocaleString("en-US")}. `
+        : answer.placing ? describePlacing(answer.placing) : "";
+      const isNewBest = previousBest > 0 && score > previousBest;
+      showOverlay(
+        isNewBest ? `New best: ${points}` : points,
+        `${(versus || standing).trim()}\n`.trimStart() + (kept ? where : "This browser blocks storage, so it cannot be posted."),
+        again
+      );
     }
 
     // The CAPSLOCK game page reads this to offer the run for posting.
@@ -464,6 +534,7 @@
         const expectedRivalScore = rivalScoreRate * (elapsedMs / 1000);
         const deltaMs = Math.round(((expectedRivalScore - score) / Math.max(rivalScoreRate, 1)) * 1000);
         document.getElementById("score-readout").textContent = `Score: ${Math.round(score)}`;
+        if (running && checkedRun && score > best) showBest(Math.round(score));
         document.getElementById("delta-readout").textContent = `Delta: ${deltaMs <= 0 ? "" : "+"}${(deltaMs / 1000).toFixed(2)}s`;
 
         ShiftLive.telemetry({
@@ -520,13 +591,14 @@
         ctx.fillText(RIVAL + " (Ghost)", gx - 10, gy - player.h - 8);
       }
 
-      // Where the challenger's run ended
-      const flagX = player.x + player.w + (TARGET - score) / 0.22;
-      if (TARGET && running && flagX > -120 && flagX < viewWidth) {
+      // Where the challenger's run ended, or your own best one
+      const flagScore = TARGET || (ON_SITE ? best : 0);
+      const flagX = player.x + player.w + (flagScore - score) / Sim.POINTS_PER_PX;
+      if (flagScore && running && flagX > -120 && flagX < viewWidth) {
         ctx.fillStyle = "#facc15";
         ctx.fillRect(flagX, GROUND_Y - 110, 2, 110);
         ctx.font = "600 13px ui-monospace, Menlo, monospace";
-        ctx.fillText(`@${RIVAL}`, flagX + 8, GROUND_Y - 98);
+        ctx.fillText(TARGET ? `@${RIVAL}` : "Your best", flagX + 8, GROUND_Y - 98);
       }
 
       // Obstacles

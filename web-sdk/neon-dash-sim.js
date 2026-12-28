@@ -16,6 +16,19 @@
   /** The physics every posted run is played with. */
   const STANDARD_PARAMS = Object.freeze({ gravity: 0.85, speed: 1, jumpForce: 1 });
 
+  // The run starts slow with wide gaps, and reaches full pace after RAMP_TICKS. Gaps are in
+  // seconds, so they shrink because the game gets harder and not just because it is faster.
+  const RAMP_TICKS = 90 * TICKS_PER_SECOND;
+  const START = { speed: 320, gap: 1.25, extraGap: 0.9 };
+  const FULL = { speed: 600, gap: 0.72, extraGap: 0.6 };
+  const POINTS_PER_PX = 0.22;
+
+  /** `key` of the pace at this tick, between START and FULL. */
+  function pace(ticks, key) {
+    const progress = ticks < RAMP_TICKS ? ticks / RAMP_TICKS : 1;
+    return START[key] + (FULL[key] - START[key]) * progress;
+  }
+
   // Seeded random numbers, so everyone on the same seed gets the same obstacles.
   function mulberry32(seedStr) {
     let h = 1779033703 ^ seedStr.length;
@@ -54,9 +67,10 @@
   function step(run, params = STANDARD_PARAMS) {
     if (run.over) return;
     const { player, obstacles } = run;
-    const movePx = 370 * params.speed * TICK;
+    const speed = pace(run.ticks, 'speed') * params.speed;
+    const movePx = speed * TICK;
     run.ticks++;
-    run.score += movePx * 0.22;
+    run.score += movePx * POINTS_PER_PX;
 
     player.vy += 32 * params.gravity * TICK;
     player.y += player.vy * (TICK * 60);
@@ -71,7 +85,7 @@
       const h = 28 + Math.floor(run.rng() * 38);
       const w = 18 + Math.floor(run.rng() * 20);
       obstacles.push({ x: WIDTH + 30, w, h });
-      run.spawnDist = 230 + run.rng() * 220;
+      run.spawnDist = speed * (pace(run.ticks, 'gap') + run.rng() * pace(run.ticks, 'extraGap'));
     }
 
     for (let i = obstacles.length - 1; i >= 0; i--) {
@@ -105,5 +119,5 @@
     return { score: Math.round(run.score), elapsedMs: elapsedMs(run) };
   }
 
-  global.NeonDashSim = { TICK, WIDTH, GROUND_Y, STANDARD_PARAMS, createRun, jump, step, elapsedMs, replay };
+  global.NeonDashSim = { TICK, WIDTH, GROUND_Y, POINTS_PER_PX, STANDARD_PARAMS, createRun, jump, step, elapsedMs, replay };
 })(globalThis);

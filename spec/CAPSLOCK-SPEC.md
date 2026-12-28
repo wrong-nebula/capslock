@@ -150,4 +150,6 @@ capslock.run never accepts a score or time from a browser. A game can post resul
 2. `POST /api/v1/runs/{id}/finish` with `{ inputs }` sends what the player pressed and when. The server replays it, works out the result, and rejects it if its length does not match the clock.
 3. `POST /api/v1/challenges` with `{ runId, handle }` publishes the server's result. Each run can be posted once.
 
+Every day has one course, and the day's top 10 ranks each name's best posted result on it. `GET /api/v1/boards/{slug}` returns those rows as HTML. When a run on today's course is finished, the answer also has `placing`: the place it would take, and who is just ahead.
+
 To add a game, give it fixed time steps and seeded randomness, keep its rules in a file that both the page and the server load, and register it in `website/runs.ts`. Neon Dash (`web-sdk/neon-dash-sim.js`) is the example.

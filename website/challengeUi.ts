@@ -1,5 +1,6 @@
 import type { FeedGameItem } from './registry';
-import { challengeHeadline, describeResult, type Challenge } from './challenges';
+import { challengeHeadline, describeResult, formatAmount, type Challenge } from './challenges';
+import { BOARD_SIZE, type BoardRow } from './dailyBoard';
 import { SHEET_CLOSE_ICON } from './sheet';
 
 type Escape = (input: string) => string;
@@ -17,10 +18,23 @@ export const CHALLENGE_CSS = `
       position: relative; flex: 0 0 auto; padding: 8px 0; border: 0; background: none; cursor: pointer; font-family: var(--font-sans);
       font-size: 0.8rem; font-weight: 600; color: var(--accent); transition: opacity 140ms ease;
     }
+    .board-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 10px; }
+    .board-head h2 { margin: 0; font-size: 1rem; line-height: 1.3; letter-spacing: -0.015em; }
+    .board-head p { margin: 2px 0 0; white-space: nowrap; font-size: 0.8rem; color: var(--ink-secondary); }
+    .board-head .runs-link { padding: 2px 0; }
+    .board-rows { list-style: none; margin: 0; padding: 0; }
+    .board-empty { margin: 0; padding: 12px 0 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.88rem; color: var(--ink-secondary); }
     .runs-row {
-      display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 8px 0;
+      display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 48px; align-items: center; gap: 12px; padding: 8px 0;
       border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.84rem;
     }
+    .runs-row > a { justify-self: end; }
+    .runs-row .place { color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+    .runs-row.is-you .player, .runs-row[value="1"] .player { color: var(--ink); font-weight: 600; }
+    .runs-row.is-you { margin: 0 -10px; padding-inline: 10px; border-radius: 8px; border-top-color: transparent; background: rgba(74, 222, 128, 0.10); }
+    .runs-row.is-you + .runs-row { border-top-color: transparent; }
+    .runs-row.is-below { margin-top: 8px; }
+    .you { margin-left: 8px; font-size: 0.74rem; font-weight: 600; color: var(--accent); }
     .runs-row .player { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-secondary); }
     .runs-row .amount { font-weight: 700; font-variant-numeric: tabular-nums; }
     .runs-link[hidden] { display: none; }
@@ -50,7 +64,12 @@ export const CHALLENGE_CSS = `
     .challenge-share .btn-primary { flex: 1; width: auto; }
     .challenge-share .btn-secondary { height: 44px; }
     @media (max-width: 360px) {
+      .theater-title { display: none; }
       .theater-bar:has(.theater-target) a.theater-pill { display: none; }
+    }
+    @media (max-width: 480px) {
+      .board-head { gap: 8px; }
+      .runs-row .unit { display: none; }
     }
     @media (max-width: 560px) {
       .theater-title:has(+ .theater-target) { display: none; }
@@ -82,28 +101,42 @@ export function renderTheaterTarget(challenge: Challenge | null, esc: Escape): s
   return `<span class="theater-target">Beat ${esc(describeResult(challenge.kind, challenge.value))}</span>`;
 }
 
-export function renderRecentRuns(runs: Challenge[], canPost: boolean, esc: Escape): string {
-  if (!canPost && runs.length === 0) return '';
-  const post = canPost ? '<button type="button" class="runs-link" data-post-score>Post your score</button>' : '';
-  if (runs.length === 0) {
-    return `
-        <div class="ghost-line">
-          <span>No runs posted yet</span>
-          ${post}
-        </div>`;
-  }
+/** Also served on its own by /api/v1/boards/<slug>, so an open page can refresh the list. */
+export function renderBoardRows(rows: BoardRow[], player: string, esc: Escape): string {
+  if (rows.length === 0) return '<p class="board-empty">No one has posted today. The top spot is open.</p>';
+  return `<ol class="board-rows">${rows
+    .map((row) => {
+      const isYou = row.handle.toLowerCase() === player;
+      const result = describeResult(row.kind, row.value);
+      return `
+            <li class="runs-row${isYou ? ' is-you' : ''}${row.place > BOARD_SIZE ? ' is-below' : ''}" value="${row.place}">
+              <span class="place">${row.place}</span>
+              <span class="player">@${esc(row.handle)}${isYou ? '<span class="you">You</span>' : ''}</span>
+              <span class="amount">${esc(formatAmount(row.kind, row.value))}${row.kind === 'score' ? `<span class="unit"> ${row.value === 1 ? 'point' : 'points'}</span>` : ''}</span>
+              ${isYou ? `<a href="/r/${row.id}" rel="nofollow" aria-label="Open your score page">View</a>` : `<a href="/r/${row.id}" rel="nofollow" aria-label="${esc(`Beat @${row.handle}, ${result}`)}">Beat it</a>`}
+            </li>`;
+    })
+    .join('')}
+          </ol>`;
+}
+
+/** Mirrors timeLeft() in CHALLENGE_JS, which keeps it up to date. */
+function timeUntilNextCourse(now: number): string {
+  const minutes = Math.ceil((86_400_000 - (now % 86_400_000)) / 60_000);
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+export function renderDailyBoard(slug: string, rows: BoardRow[], canPostHere: boolean, esc: Escape): string {
   return `
-        <section class="ghost-box" aria-label="Recent runs">
-          <div class="ghost-head"><span>Recent runs</span>${post}</div>
-          ${runs
-            .map(
-              (c) => `<div class="runs-row">
-            <span class="player">@${esc(c.handle)}</span>
-            <span class="amount">${esc(describeResult(c.kind, c.value))}</span>
-            <a href="/r/${c.id}" rel="nofollow" aria-label="${esc(`Beat @${c.handle}, ${describeResult(c.kind, c.value)}`)}">Beat it</a>
-          </div>`
-            )
-            .join('')}
+        <section class="ghost-box board" aria-labelledby="board-title">
+          <div class="board-head">
+            <div>
+              <h2 id="board-title">Today’s top ${BOARD_SIZE}</h2>
+              <p>New course in <span class="tabular" id="board-left">${timeUntilNextCourse(Date.now())}</span></p>
+            </div>
+            ${canPostHere ? '<button type="button" class="runs-link" data-post-score>Post score</button>' : ''}
+          </div>
+          <div id="board-rows" data-slug="${esc(slug)}">${renderBoardRows(rows, '', esc)}</div>
         </section>`;
 }
 
@@ -115,7 +148,7 @@ export function renderChallengeDialog(
   const heading = challenge ? `Did you beat @${challenge.handle}?` : 'Post your score';
   const lead = challenge
     ? `They got ${describeResult(challenge.kind, challenge.value)} in ${game.title}. Post yours and send it back.`
-    : `Get a link that challenges friends to beat you in ${game.title}.`;
+    : 'Get on today’s board, with a link to challenge friends.';
 
   return `<dialog class="sheet" id="challenge-dialog" data-open="0" data-parent="${challenge?.id ?? ''}" data-seed="${esc(challenge?.seed ?? '')}" aria-labelledby="challenge-title">
       <div class="sheet-head">
@@ -127,17 +160,18 @@ export function renderChallengeDialog(
         <button type="button" class="btn btn-primary" id="challenge-play">Play now</button>
       </div>
       <form class="challenge-view" id="challenge-form" novalidate>
-        <p class="sheet-lead">${esc(lead)}</p>
+        <p class="sheet-lead" id="challenge-lead">${esc(lead)}</p>
         <p class="challenge-result" id="challenge-result"></p>
         <label class="challenge-field">
           <span>Your name</span>
           <input id="challenge-name" type="text" autocomplete="nickname" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="maya" aria-describedby="challenge-error" />
         </label>
         <p class="challenge-error" id="challenge-error" role="alert"></p>
-        <button type="submit" class="btn btn-primary" id="challenge-submit">Create challenge link</button>
+        <button type="submit" class="btn btn-primary" id="challenge-submit">Post score</button>
         <p class="challenge-note">Your name and result will be public.</p>
       </form>
       <div class="challenge-view" id="challenge-done" hidden>
+        <p class="sheet-lead" id="challenge-place"></p>
         <img class="challenge-card" id="challenge-card" alt="" width="1200" height="630" />
         <div class="challenge-share">
           <button type="button" class="btn btn-primary" id="challenge-copy" data-cl-track="copy_link" data-cl-target="${esc(game.slug)}" data-cl-meta="challenge"><span aria-live="polite">Copy challenge</span></button>
@@ -172,6 +206,11 @@ export const CHALLENGE_JS = `
       const copyBtn = document.getElementById('challenge-copy');
       const xLink = document.getElementById('challenge-x');
       const formTitle = title.textContent;
+      const leadLine = document.getElementById('challenge-lead');
+      const placeLine = document.getElementById('challenge-place');
+      const formLead = leadLine.textContent;
+      const boardRows = document.getElementById('board-rows');
+      const boardLeft = document.getElementById('board-left');
       const parentId = dialog.dataset.parent || '';
       const canShare = typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
       const copyText = canShare ? 'Share challenge' : 'Copy challenge';
@@ -195,6 +234,32 @@ export const CHALLENGE_JS = `
         syncPostButtons();
       }
 
+      function savedName() {
+        try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; }
+      }
+      const today = () => new Date().toISOString().slice(0, 10);
+      const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th');
+
+      // The page can be cached, and other people post while it is open.
+      async function refreshBoard() {
+        try {
+          const res = await fetch('/api/v1/boards/' + boardRows.dataset.slug + '?player=' + encodeURIComponent(savedName()));
+          const rows = res.ok && await res.text();
+          // Leaves the list alone while someone is using it with the keyboard.
+          if (rows && !boardRows.contains(document.activeElement)) boardRows.innerHTML = rows;
+        } catch {}
+      }
+      function timeLeft() {
+        const minutes = Math.ceil((86400000 - (Date.now() % 86400000)) / 60000);
+        return minutes >= 60 ? Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm' : minutes + 'm';
+      }
+      window.setInterval(() => {
+        boardLeft.textContent = timeLeft();
+        if (!document.hidden) refreshBoard();
+      }, 60000);
+      boardLeft.textContent = timeLeft();
+      refreshBoard();
+
       function describeRun(r) {
         if (r.kind === 'score') return r.value.toLocaleString('en-US') + (r.value === 1 ? ' point' : ' points');
         const minutes = Math.floor(r.value / 60000);
@@ -216,8 +281,11 @@ export const CHALLENGE_JS = `
         form.hidden = !run;
         done.hidden = true;
         resultLine.textContent = run ? describeRun(run) : '';
+        leadLine.textContent = run && !parentId && run.seed !== today()
+          ? 'This run was on an earlier course, so it is not on today’s board. You still get a link to challenge friends.'
+          : formLead;
         showError('', null);
-        try { nameInput.value = nameInput.value || localStorage.getItem(NAME_KEY) || ''; } catch {}
+        nameInput.value = nameInput.value || savedName();
         sheet.open();
         (run ? nameInput : playBtn).focus();
       }
@@ -225,13 +293,15 @@ export const CHALLENGE_JS = `
       function showPosted(data) {
         posted = data;
         const versus = data.versus;
+        const place = data.place && ordinal(data.place) + ' today';
         title.textContent = !versus
-          ? 'Your challenge is ready'
+          ? place ? 'You’re ' + place : 'Your challenge is ready'
           : versus.outcome === 'beat'
             ? 'You beat @' + versus.handle + ' by ' + versus.margin
             : versus.outcome === 'tied'
               ? 'You tied with @' + versus.handle
               : versus.margin + (run.kind === 'time' ? ' behind @' : ' short of @') + versus.handle;
+        placeLine.textContent = versus && place ? 'That puts you ' + place + '.' : 'Send your score to a friend and see if they can beat it.';
         card.src = '/r/' + data.id + '/card.png';
         card.alt = 'Preview of your challenge card';
         xLink.href = 'https://x.com/intent/tweet?text=' + encodeURIComponent(data.postText) + '&url=' + encodeURIComponent(data.url);
@@ -246,12 +316,12 @@ export const CHALLENGE_JS = `
         if (submit.disabled || !run) return;
         const handle = nameInput.value.trim().replace(/^@/, '');
         if (!handle) {
-          showError('Add a name so friends know who to beat.', nameInput);
+          showError('Add a name so others know who to beat.', nameInput);
           return;
         }
         showError('', null);
         submit.disabled = true;
-        submit.textContent = 'Creating link...';
+        submit.textContent = 'Posting…';
         try {
           const res = await fetch('/api/v1/challenges', {
             method: 'POST',
@@ -268,11 +338,12 @@ export const CHALLENGE_JS = `
           try { localStorage.setItem(NAME_KEY, handle); } catch {}
           if (window.__capslockTrack) window.__capslockTrack('challenge_post', PLAY_GAME_META.slug, data.versus ? data.versus.outcome : 'new');
           showPosted(data);
+          refreshBoard();
         } catch {
           showError('Could not reach CAPSLOCK. Check your connection and try again.', null);
         } finally {
           submit.disabled = false;
-          submit.textContent = 'Create challenge link';
+          submit.textContent = 'Post score';
         }
       });
 

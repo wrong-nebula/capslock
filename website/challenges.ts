@@ -1,3 +1,4 @@
+import { loadBoard, readPlayer } from './dailyBoard';
 import type { D1DatabaseLike } from './registry';
 import { checkPlayerName } from './playerName';
 import { claimPostSlot } from './postLimit';
@@ -64,26 +65,6 @@ export async function loadChallenge(db: D1DatabaseLike | undefined, id: string):
   return db.prepare(`SELECT ${COLUMNS} FROM challenges WHERE id = ? AND hidden = 0 AND run_id IS NOT NULL`).bind(id).first<Challenge>();
 }
 
-/** Newest first, one per player. Not ranked, because each day has its own course. */
-export async function loadRecentChallenges(db: D1DatabaseLike | undefined, slug: string): Promise<Challenge[]> {
-  if (!db) return [];
-  try {
-    const rows = await db
-      .prepare(`SELECT ${COLUMNS} FROM challenges WHERE slug = ? AND hidden = 0 AND run_id IS NOT NULL ORDER BY created_at DESC LIMIT 30`)
-      .bind(slug)
-      .all<Challenge>();
-    const seen = new Set<string>();
-    return rows.results
-      .filter((c) => {
-        const key = c.handle.toLowerCase();
-        return seen.has(key) ? false : Boolean(seen.add(key));
-      })
-      .slice(0, 5);
-  } catch {
-    return [];
-  }
-}
-
 function reply(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -108,6 +89,7 @@ export async function createChallenge(
   request: Request,
   db: D1DatabaseLike | undefined,
   origin: string,
+  today: string,
   findGame: (slug: string) => Promise<{ slug: string; title: string } | null>
 ): Promise<Response> {
   if (!db) return fail(503, 'Posting is unavailable right now.');
@@ -168,6 +150,9 @@ export async function createChallenge(
 
     const url = `${origin}/r/${id}`;
     const result = parent ? compareToParent(kind, value, parent) : null;
+    const player = readPlayer(name.name);
+    // The post is saved by now, so a board that cannot be read must not look like a failure.
+    const board = seed === today ? await loadBoard(db, game.slug, seed, kind, player).catch(() => []) : [];
     const line =
       parent && result?.outcome === 'beat'
         ? `${describeResult(kind, value)}, beating ${parent.handle} by ${result.margin}`
@@ -178,6 +163,7 @@ export async function createChallenge(
       url,
       shareText: `${game.title} on CAPSLOCK\n${line}\nCan you beat it? ${url}`,
       postText: `${line} in ${game.title}. Can you beat it?`,
+      place: board.find((row) => row.handle.toLowerCase() === player)?.place ?? null,
       versus: parent && result ? { handle: parent.handle, ...result } : null,
     });
   } catch (err) {

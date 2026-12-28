@@ -12,10 +12,11 @@ import {
   challengePlayLabel,
   renderChallengeBanner,
   renderChallengeDialog,
-  renderRecentRuns,
+  renderDailyBoard,
   renderTheaterTarget,
 } from './challengeUi';
 import { challengeHeadline, type Challenge } from './challenges';
+import type { BoardRow } from './dailyBoard';
 import { SHEET_CSS, SHEET_JS } from './sheet';
 import { INSTALL_DRAWER_CSS, INSTALL_DRAWER_JS, renderInstallDrawer } from './installDrawer';
 
@@ -585,7 +586,8 @@ export interface PlayPageRenderOptions {
   canPost?: boolean;
   /** Set when the page is opened through a /r/<id> challenge link. */
   challenge?: Challenge | null;
-  recentRuns?: Challenge[];
+  /** Today's top 10, for games whose results can be posted. */
+  board?: BoardRow[];
   relatedGames?: RelatedGameCard[];
   categories?: CategoryHub[];
 }
@@ -3505,7 +3507,7 @@ export function renderPlayPageHtml(
         </div>
 
         ${ghostSectionHtml}
-        ${challenge && !opts.recentRuns?.length ? '' : renderRecentRuns(opts.recentRuns ?? [], canPost, escapeHtml)}
+        ${canPost ? renderDailyBoard(game.slug, opts.board ?? [], !challenge || challenge.seed === today, escapeHtml) : ''}
       </div>
     </article>
     ${guide ? renderGuide(guide, game.title, maker && { name: maker.name, path: profilePath(maker) }, escapeHtml) : ''}
