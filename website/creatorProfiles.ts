@@ -703,9 +703,9 @@ export const CREATOR_PROFILES: CreatorProfile[] = [
       {
         slug: 'sort-the-court',
         notes: [
-          'It was made in 72 hours in December 2015 for Ludum Dare 34, which had two themes: growing, and two buttons. The team used both. Borland wrote the code and dialogue, Gerardy drew the art and Rybak composed the music. It came third.',
+          'It was made in 72 hours in December 2015 for Ludum Dare 34, which had two themes: growing, and two buttons. The team used both. Borland wrote the code and dialogue, Gerardy drew the art and Rybak composed the music.',
           'Subjects walk up to the throne one at a time and ask you something. Each yes or no has a consequence for the kingdom, and the town grows with your choices.',
-          'The French YouTuber Amixem played it in 2016, and Markiplier and Jacksepticeye did too. Poki puts the total at more than 100 million YouTube views. In 2026 Borland rebuilt the game for Poki, and that is the version to play on a phone.',
+          'Markiplier and Jacksepticeye both played it on YouTube, and Poki puts the total at more than 100 million views. In 2026 Borland rebuilt the game for Poki, and that is the version to play on a phone.',
         ],
       },
     ],
@@ -713,7 +713,6 @@ export const CREATOR_PROFILES: CreatorProfile[] = [
     sources: [
       { title: 'Sort the Court!, Graeme Borland', url: 'https://www.graemeborland.com/games/sort-the-court/' },
       { title: 'Developer Spotlight, Poki', url: 'https://poki.com/blog/developer-spotlight-graeme-borland' },
-      { title: 'Sorting out success, Working Draft', url: 'https://workingdraftmagazine.com/sorting-out-success/' },
     ],
     checked: '2026-12-28',
   },
