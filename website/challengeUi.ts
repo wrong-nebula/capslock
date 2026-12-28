@@ -1,5 +1,5 @@
 import type { FeedGameItem } from './registry';
-import { challengeHeadline, describeResult, type Challenge, type ChallengeKind } from './challenges';
+import { challengeHeadline, describeResult, type Challenge } from './challenges';
 import { SHEET_CLOSE_ICON } from './sheet';
 
 type Escape = (input: string) => string;
@@ -33,7 +33,7 @@ export const CHALLENGE_CSS = `
     }
     .challenge-field input::placeholder { color: var(--ink-muted); font-weight: 500; }
     .challenge-field input[aria-invalid="true"] { border-color: #f87171; }
-    #challenge-value { height: 60px; font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .challenge-result { margin: 0 0 16px; font-size: 1.9rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
     .challenge-error { margin: 0 0 12px; font-size: 0.84rem; line-height: 1.45; color: #fca5a5; }
     .challenge-error:empty { display: none; }
     .challenge-note { margin: 10px 0 0; text-align: center; font-size: 0.78rem; color: var(--ink-secondary); }
@@ -54,13 +54,13 @@ export const CHALLENGE_CSS = `
     }
 `;
 
-export function renderChallengeBanner(challenge: Challenge, esc: Escape): string {
+export function renderChallengeBanner(challenge: Challenge, canPost: boolean, esc: Escape): string {
   return `<div class="challenge-banner">
           <div>
             <strong>${esc(challengeHeadline(challenge))}</strong>
             <span>Beat it, then send yours back.</span>
           </div>
-          <button type="button" class="runs-link" data-post-score>${challenge.kind === 'time' ? 'Post your time' : 'Post your score'}</button>
+          ${canPost ? `<button type="button" class="runs-link" data-post-score>${challenge.kind === 'time' ? 'Post your time' : 'Post your score'}</button>` : ''}
         </div>`;
 }
 
@@ -74,8 +74,9 @@ export function renderTheaterTarget(challenge: Challenge | null, esc: Escape): s
   return `<span class="theater-target">Beat ${esc(describeResult(challenge.kind, challenge.value))}</span>`;
 }
 
-export function renderRecentRuns(runs: Challenge[], esc: Escape): string {
-  const post = '<button type="button" class="runs-link" data-post-score>Post your score</button>';
+export function renderRecentRuns(runs: Challenge[], canPost: boolean, esc: Escape): string {
+  if (!canPost && runs.length === 0) return '';
+  const post = canPost ? '<button type="button" class="runs-link" data-post-score>Post your score</button>' : '';
   if (runs.length === 0) {
     return `
         <div class="ghost-line">
@@ -101,40 +102,32 @@ export function renderRecentRuns(runs: Challenge[], esc: Escape): string {
 export function renderChallengeDialog(
   game: FeedGameItem,
   challenge: Challenge | null,
-  defaultKind: ChallengeKind,
   esc: Escape
 ): string {
-  const kind = challenge?.kind ?? defaultKind;
   const heading = challenge ? `Did you beat @${challenge.handle}?` : 'Post your score';
   const lead = challenge
     ? `They got ${describeResult(challenge.kind, challenge.value)} in ${game.title}. Post yours and send it back.`
     : `Get a link that challenges friends to beat you in ${game.title}.`;
-  const tabs = challenge
-    ? ''
-    : `<div class="sheet-tabs" role="group" aria-label="What are you posting?">
-          <button type="button" data-challenge-kind="score" aria-pressed="${kind === 'score'}">Score</button>
-          <button type="button" data-challenge-kind="time" aria-pressed="${kind === 'time'}">Time</button>
-        </div>`;
 
-  return `<dialog class="sheet" id="challenge-dialog" data-open="0" data-kind="${kind}" data-parent="${challenge?.id ?? ''}" aria-labelledby="challenge-title">
+  return `<dialog class="sheet" id="challenge-dialog" data-open="0" data-parent="${challenge?.id ?? ''}" data-seed="${esc(challenge?.seed ?? '')}" aria-labelledby="challenge-title">
       <div class="sheet-head">
         <h2 class="sheet-title" id="challenge-title" tabindex="-1">${esc(heading)}</h2>
         <button type="button" class="sheet-close" data-sheet-close aria-label="Close">${SHEET_CLOSE_ICON}</button>
       </div>
+      <div class="challenge-view" id="challenge-empty" hidden>
+        <p class="sheet-lead">${esc(`Finish a run of ${game.title} first. CAPSLOCK checks it and fills in your result.`)}</p>
+        <button type="button" class="btn btn-primary" id="challenge-play">Play now</button>
+      </div>
       <form class="challenge-view" id="challenge-form" novalidate>
         <p class="sheet-lead">${esc(lead)}</p>
-        ${tabs}
-        <label class="challenge-field">
-          <span id="challenge-value-label"></span>
-          <input id="challenge-value" type="text" autocomplete="off" maxlength="20" aria-describedby="challenge-error" />
-        </label>
+        <p class="challenge-result" id="challenge-result"></p>
         <label class="challenge-field">
           <span>Your name</span>
           <input id="challenge-name" type="text" autocomplete="nickname" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="maya" aria-describedby="challenge-error" />
         </label>
         <p class="challenge-error" id="challenge-error" role="alert"></p>
         <button type="submit" class="btn btn-primary" id="challenge-submit">Create challenge link</button>
-        <p class="challenge-note">Your name and score will be public.</p>
+        <p class="challenge-note">Your name and result will be public.</p>
       </form>
       <div class="challenge-view" id="challenge-done" hidden>
         <img class="challenge-card" id="challenge-card" alt="" width="1200" height="630" />
@@ -146,18 +139,24 @@ export function renderChallengeDialog(
     </dialog>`;
 }
 
-/** Relies on createSheet() and the play page's writeClipboardText() and PLAY_GAME_META. */
+/**
+ * Relies on createSheet() and the play page's writeClipboardText(), startInlinePlay() and
+ * PLAY_GAME_META. The game leaves its last checked run in localStorage. That copy is only shown
+ * here: the server posts the value it worked out itself.
+ */
 export const CHALLENGE_JS = `
     (function initChallenges() {
       const dialog = document.getElementById('challenge-dialog');
       if (!dialog || typeof dialog.showModal !== 'function') return;
       const NAME_KEY = 'capslock.playerName.v1';
+      const RUN_KEY = 'capslock.checkedRun.v1:' + PLAY_GAME_META.slug;
       const sheet = createSheet(dialog);
       const form = document.getElementById('challenge-form');
       const done = document.getElementById('challenge-done');
       const title = document.getElementById('challenge-title');
-      const valueInput = document.getElementById('challenge-value');
-      const valueLabel = document.getElementById('challenge-value-label');
+      const empty = document.getElementById('challenge-empty');
+      const playBtn = document.getElementById('challenge-play');
+      const resultLine = document.getElementById('challenge-result');
       const nameInput = document.getElementById('challenge-name');
       const errorLine = document.getElementById('challenge-error');
       const submit = document.getElementById('challenge-submit');
@@ -168,53 +167,51 @@ export const CHALLENGE_JS = `
       const parentId = dialog.dataset.parent || '';
       const canShare = typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
       const copyText = canShare ? 'Share challenge' : 'Copy challenge';
-      let kind = dialog.dataset.kind;
+      let run = null;
       let posted = null;
       let copyTimer = 0;
 
-      function setKind(next) {
-        kind = next;
-        dialog.querySelectorAll('[data-challenge-kind]').forEach((b) => {
-          b.setAttribute('aria-pressed', String(b.dataset.challengeKind === next));
-        });
-        valueLabel.textContent = next === 'time' ? 'Your time' : 'Your score';
-        valueInput.placeholder = next === 'time' ? '1:23.45' : '12,400';
-        valueInput.inputMode = next === 'time' ? 'text' : 'numeric';
+      function readRun() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+          if (!saved || typeof saved.id !== 'string' || !Number.isSafeInteger(saved.value)) return null;
+          if (Date.now() - saved.at > 86400000) return null;
+          // Answering a challenge takes a run on the same course.
+          return !dialog.dataset.seed || saved.seed === dialog.dataset.seed ? saved : null;
+        } catch {
+          return null;
+        }
+      }
+      function forgetRun() {
+        try { localStorage.removeItem(RUN_KEY); } catch {}
+        syncBarButton();
+      }
+
+      function describeRun(r) {
+        if (r.kind === 'score') return r.value.toLocaleString('en-US') + (r.value === 1 ? ' point' : ' points');
+        const minutes = Math.floor(r.value / 60000);
+        const seconds = (r.value % 60000) / 1000;
+        return minutes ? minutes + ':' + seconds.toFixed(3).padStart(6, '0') : seconds.toFixed(3) + 's';
       }
 
       function showError(message, input) {
         errorLine.textContent = message;
-        valueInput.setAttribute('aria-invalid', String(input === valueInput));
         nameInput.setAttribute('aria-invalid', String(input === nameInput));
         if (input) input.focus();
       }
 
-      // Returns a whole number of points or milliseconds, or null when unreadable.
-      function readValue() {
-        const raw = valueInput.value.trim();
-        if (kind === 'score') {
-          const digits = raw.replace(/[,\\s]/g, '');
-          return /^\\d{1,12}$/.test(digits) ? Number(digits) : null;
-        }
-        const parts = raw.replace(',', '.').replace(/s$/i, '').trim().split(':');
-        const last = parts.pop();
-        if (parts.length > 2 || !/^\\d{1,5}(\\.\\d{1,3})?$/.test(last) || !parts.every((p) => /^\\d{1,3}$/.test(p))) return null;
-        if (parts.length > 0 && Number(last) >= 60) return null;
-        if (parts.length > 1 && Number(parts[1]) >= 60) return null;
-        const minutes = parts.reduce((total, p) => total * 60 + Number(p), 0);
-        return Math.round((minutes * 60 + Number(last)) * 1000);
-      }
-
       function openForm() {
         posted = null;
-        title.textContent = formTitle;
-        form.hidden = false;
+        run = readRun();
+        title.textContent = run ? formTitle : 'Play a run first';
+        empty.hidden = Boolean(run);
+        form.hidden = !run;
         done.hidden = true;
-        valueInput.value = '';
+        resultLine.textContent = run ? describeRun(run) : '';
         showError('', null);
         try { nameInput.value = nameInput.value || localStorage.getItem(NAME_KEY) || ''; } catch {}
         sheet.open();
-        valueInput.focus();
+        (run ? nameInput : playBtn).focus();
       }
 
       function showPosted(data) {
@@ -226,7 +223,7 @@ export const CHALLENGE_JS = `
             ? 'You beat @' + versus.handle + ' by ' + versus.margin
             : versus.outcome === 'tied'
               ? 'You tied with @' + versus.handle
-              : versus.margin + (kind === 'time' ? ' behind @' : ' short of @') + versus.handle;
+              : versus.margin + (run.kind === 'time' ? ' behind @' : ' short of @') + versus.handle;
         card.src = '/r/' + data.id + '/card.png';
         card.alt = 'Preview of your challenge card';
         xLink.href = 'https://x.com/intent/tweet?text=' + encodeURIComponent(data.postText) + '&url=' + encodeURIComponent(data.url);
@@ -238,12 +235,7 @@ export const CHALLENGE_JS = `
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (submit.disabled) return;
-        const value = readValue();
-        if (!value) {
-          showError(kind === 'time' ? 'Enter a time like 1:23.45 or 48.2.' : 'Enter your score as a whole number.', valueInput);
-          return;
-        }
+        if (submit.disabled || !run) return;
         const handle = nameInput.value.trim().replace(/^@/, '');
         if (!handle) {
           showError('Add a name so friends know who to beat.', nameInput);
@@ -256,13 +248,15 @@ export const CHALLENGE_JS = `
           const res = await fetch('/api/v1/challenges', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ slug: PLAY_GAME_META.slug, handle: handle, kind: kind, value: value, parentId: parentId }),
+            body: JSON.stringify({ runId: run.id, handle: handle, parentId: parentId }),
           });
           const data = await res.json();
           if (!data.ok) {
-            showError(data.error, data.field === 'name' ? nameInput : data.field === 'value' ? valueInput : null);
+            if (data.field === 'run') forgetRun();
+            showError(data.error, data.field === 'name' ? nameInput : null);
             return;
           }
+          forgetRun();
           try { localStorage.setItem(NAME_KEY, handle); } catch {}
           if (window.__capslockTrack) window.__capslockTrack('challenge_post', PLAY_GAME_META.slug, data.versus ? data.versus.outcome : 'new');
           showPosted(data);
@@ -274,13 +268,9 @@ export const CHALLENGE_JS = `
         }
       });
 
-      dialog.addEventListener('click', (e) => {
-        const tab = e.target instanceof Element ? e.target.closest('[data-challenge-kind]') : null;
-        if (!tab) return;
-        setKind(tab.dataset.challengeKind);
-        showError('', null);
-        valueInput.value = '';
-        valueInput.focus();
+      playBtn.addEventListener('click', () => {
+        sheet.close();
+        startInlinePlay();
       });
 
       copyBtn.addEventListener('click', () => {
@@ -297,7 +287,14 @@ export const CHALLENGE_JS = `
       });
 
       document.querySelectorAll('[data-post-score]').forEach((b) => b.addEventListener('click', openForm));
-      setKind(kind);
+      // Shows the checked result on the button as soon as the game saves it.
+      const barButton = document.querySelector('.theater-bar [data-post-score]');
+      function syncBarButton() {
+        const ready = readRun();
+        barButton.textContent = ready ? 'Post ' + describeRun(ready) : 'Post score';
+      }
+      window.addEventListener('storage', (e) => { if (e.key === RUN_KEY) syncBarButton(); });
+      syncBarButton();
       if (parentId) {
         window.addEventListener('load', () => {
           if (window.__capslockTrack) window.__capslockTrack('challenge_open', PLAY_GAME_META.slug);

@@ -1,6 +1,7 @@
 import type { D1DatabaseLike } from './registry';
 import { checkPlayerName } from './playerName';
 import { claimPostSlot } from './postLimit';
+import { isRunId } from './runs';
 
 export type ChallengeKind = 'score' | 'time';
 
@@ -19,7 +20,7 @@ const COLUMNS = 'id, slug, handle, kind, value, seed, parent_id, created_at';
 const ID_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
 const ID_LENGTH = 10;
 const MAX_BODY_BYTES = 2048;
-const MAX_VALUE: Record<ChallengeKind, number> = { score: 999_999_999_999, time: 24 * 3_600_000 };
+const RUN_GONE = 'That run was already posted or is too old. Play again to post a new one.';
 
 /** Matches /r/<id> and /r/<id>/card.png. */
 export const CHALLENGE_PATH = new RegExp(`^/r/([${ID_ALPHABET}]{${ID_LENGTH}})(/card\\.png)?/?$`);
@@ -60,15 +61,15 @@ export function challengeHeadline(c: Pick<Challenge, 'handle' | 'kind' | 'value'
 
 export async function loadChallenge(db: D1DatabaseLike | undefined, id: string): Promise<Challenge | null> {
   if (!db) return null;
-  return db.prepare(`SELECT ${COLUMNS} FROM challenges WHERE id = ? AND hidden = 0`).bind(id).first<Challenge>();
+  return db.prepare(`SELECT ${COLUMNS} FROM challenges WHERE id = ? AND hidden = 0 AND run_id IS NOT NULL`).bind(id).first<Challenge>();
 }
 
-/** Newest first, one per player. Self-reported results are deliberately not ranked. */
+/** Newest first, one per player. Not ranked, because each day has its own course. */
 export async function loadRecentChallenges(db: D1DatabaseLike | undefined, slug: string): Promise<Challenge[]> {
   if (!db) return [];
   try {
     const rows = await db
-      .prepare(`SELECT ${COLUMNS} FROM challenges WHERE slug = ? AND hidden = 0 ORDER BY created_at DESC LIMIT 30`)
+      .prepare(`SELECT ${COLUMNS} FROM challenges WHERE slug = ? AND hidden = 0 AND run_id IS NOT NULL ORDER BY created_at DESC LIMIT 30`)
       .bind(slug)
       .all<Challenge>();
     const seen = new Set<string>();
@@ -90,7 +91,7 @@ function reply(data: unknown, status = 200, headers: Record<string, string> = {}
   });
 }
 
-function fail(status: number, error: string, field?: 'name' | 'value', headers?: Record<string, string>): Response {
+function fail(status: number, error: string, field?: 'name' | 'run', headers?: Record<string, string>): Response {
   return reply({ ok: false, error, field }, status, headers);
 }
 
@@ -102,11 +103,11 @@ function compareToParent(kind: ChallengeKind, value: number, parent: Challenge) 
   };
 }
 
+/** Posts a run the server has already checked. The result is read from that run, never from the request. */
 export async function createChallenge(
   request: Request,
   db: D1DatabaseLike | undefined,
   origin: string,
-  today: string,
   findGame: (slug: string) => Promise<{ slug: string; title: string } | null>
 ): Promise<Response> {
   if (!db) return fail(503, 'Posting is unavailable right now.');
@@ -128,20 +129,26 @@ export async function createChallenge(
   const name = checkPlayerName(body.handle);
   if (!name.ok) return fail(422, name.error, 'name');
 
-  const slug = typeof body.slug === 'string' ? body.slug.slice(0, 64) : '';
-  const game = slug ? await findGame(slug) : null;
+  const run = isRunId(body.runId)
+    ? await db
+        .prepare(
+          `SELECT id, slug, seed, kind, value FROM runs
+           WHERE id = ? AND value IS NOT NULL AND NOT EXISTS (SELECT 1 FROM challenges WHERE run_id = runs.id)`
+        )
+        .bind(body.runId)
+        .first<{ id: string; slug: string; seed: string; kind: ChallengeKind; value: number }>()
+    : null;
+  if (!run) return fail(409, RUN_GONE, 'run');
+  const { kind, value, seed } = run;
+
+  const game = await findGame(run.slug);
   if (!game) return fail(404, 'That game is no longer listed.');
 
   let parent: Challenge | null = null;
   if (typeof body.parentId === 'string' && CHALLENGE_PATH.test(`/r/${body.parentId}`)) {
     parent = await loadChallenge(db, body.parentId);
-    if (parent?.slug !== game.slug) parent = null;
-  }
-
-  const kind: ChallengeKind = parent ? parent.kind : body.kind === 'time' ? 'time' : 'score';
-  const value = body.value;
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > MAX_VALUE[kind]) {
-    return fail(422, kind === 'time' ? 'Enter a time under 24 hours.' : 'Enter a score between 1 and 999,999,999,999.', 'value');
+    // Only runs on the same course can be compared.
+    if (parent && (parent.slug !== game.slug || parent.seed !== seed || parent.kind !== kind)) parent = null;
   }
 
   try {
@@ -149,14 +156,15 @@ export async function createChallenge(
       return fail(429, 'Too many posts from your network. Try again in 10 minutes.', undefined, { 'retry-after': '600' });
     }
     const id = newChallengeId();
-    // A reply keeps the original seed, so a chain of friends all race the same run.
-    const seed = parent?.seed ?? today;
-    await db
+    const saved = await db
       .prepare(
-        'INSERT INTO challenges (id, slug, handle, kind, value, seed, parent_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        `INSERT INTO challenges (id, slug, handle, kind, value, seed, parent_id, created_at, run_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (run_id) DO NOTHING RETURNING id`
       )
-      .bind(id, game.slug, name.name, kind, value, seed, parent?.id ?? null, Date.now())
-      .run();
+      .bind(id, game.slug, name.name, kind, value, seed, parent?.id ?? null, Date.now(), run.id)
+      .first<{ id: string }>();
+    if (!saved) return fail(409, RUN_GONE, 'run');
 
     const url = `${origin}/r/${id}`;
     const result = parent ? compareToParent(kind, value, parent) : null;

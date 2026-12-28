@@ -139,3 +139,15 @@ digest    = "sha256:" + lowercase_hex(SHA256(utf8(canonical)))
 ```
 
 Any overlay client, web leaderboard, or social card can verify receipt integrity offline without querying a centralized server.
+
+A valid digest shows that a receipt was not changed after it was made. It does **not** show that the score was earned, because whoever makes the receipt picks the numbers. Do not rank or publish results from receipts alone.
+
+### Posted results on capslock.run
+
+capslock.run never accepts a score or time from a browser. A game can post results only when the server can replay its runs:
+
+1. `POST /api/v1/runs` with `{ slug, seed }` returns `{ id, seed }` and starts the server's clock.
+2. `POST /api/v1/runs/{id}/finish` with `{ inputs }` sends what the player pressed and when. The server replays it, works out the result, and rejects it if its length does not match the clock.
+3. `POST /api/v1/challenges` with `{ runId, handle }` publishes the server's result. Each run can be posted once.
+
+To add a game, give it fixed time steps and seeded randomness, keep its rules in a file that both the page and the server load, and register it in `website/runs.ts`. Neon Dash (`web-sdk/neon-dash-sim.js`) is the example.

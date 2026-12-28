@@ -26,17 +26,21 @@ async function saltForDay(db: D1DatabaseLike, day: string): Promise<string> {
   return row.salt;
 }
 
+/** Same caller, same key, for one day. Cannot be turned back into an address. */
+export async function posterKey(db: D1DatabaseLike, request: Request): Promise<string> {
+  const salt = await saltForDay(db, new Date().toISOString().slice(0, 10));
+  const address = addressBucket(request.headers.get('cf-connecting-ip') || 'unknown');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${address}`));
+  return [...new Uint8Array(digest)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * Claims one post for this caller. Counting and recording happen in a single
  * statement, so parallel requests cannot slip past the limit together.
  */
 export async function claimPostSlot(db: D1DatabaseLike, request: Request): Promise<boolean> {
   const now = Date.now();
-  const day = new Date(now).toISOString().slice(0, 10);
-  const salt = await saltForDay(db, day);
-  const address = addressBucket(request.headers.get('cf-connecting-ip') || 'unknown');
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${address}`));
-  const key = [...new Uint8Array(digest)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const key = await posterKey(db, request);
 
   const claimed = await db
     .prepare(
