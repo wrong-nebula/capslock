@@ -1,15 +1,7 @@
-import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { resolveShowcase, showcaseCoverPath, type ShowcaseGame } from '../data/homeShowcase';
+import { showcaseCoverPath, type ShowcaseGame } from '../data/homeShowcase';
 
-function readInjectedShowcase(): ShowcaseGame[] {
-  const injected = (window as Window & { __CAPSLOCK_SHOWCASE__?: unknown }).__CAPSLOCK_SHOWCASE__;
-  return resolveShowcase(Array.isArray(injected) ? injected : []);
-}
-
-export function GamesShowcaseBand({ gamesCount }: { gamesCount: number }) {
-  const [games] = useState(readInjectedShowcase);
-
+export function GamesShowcaseBand({ gamesCount, games }: { gamesCount: number; games: ShowcaseGame[] }) {
   return (
     <section id="games-preview" className="games-band-section" aria-labelledby="games-band-heading">
       <div className="container">
@@ -20,7 +12,7 @@ export function GamesShowcaseBand({ gamesCount }: { gamesCount: number }) {
               className="section-heading"
               style={{ fontSize: 'clamp(1.65rem, 3vw, 2.3rem)', maxWidth: '24ch' }}
             >
-              Play {gamesCount.toLocaleString()} browser games right now.
+              Play {gamesCount.toLocaleString('en-US')} browser games right now.
             </h2>
 
             <a href="/games" className="btn-primary games-band-cta">

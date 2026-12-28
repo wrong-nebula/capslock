@@ -748,7 +748,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const llms = [
       '# CAPSLOCK',
       '',
-      '> One key for games, agents, and your friends. CAPSLOCK is a native desktop overlay for macOS, Windows, and Linux/Omarchy plus a zero-download directory of 118+ free browser, WebGPU, itch.io, and Clay games with daily seeds, rival ghosts, encrypted squad voice, and live physics sliders.',
+      `> One key for games, agents, and your friends. CAPSLOCK is a native desktop overlay for macOS, Windows, and Linux/Omarchy plus a zero-download directory of ${feed.games.length} free browser, WebGPU, itch.io, and Clay games. The overlay adds encrypted squad voice.`,
       '',
       '## Key URLs',
       `- [CAPSLOCK Home](${url.origin}/): Native overlay overview, HUD studio, and installers`,
@@ -984,9 +984,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
   if (path.startsWith('/games/') && request.method === 'GET') {
     const catSlug = decodeURIComponent(path.slice('/games/'.length).replace(/\/+$/, ''));
     const hub = findCategoryHub(catSlug);
-    if (!hub) {
-      return Response.redirect(`${url.origin}/games`, 302);
-    }
+    if (!hub) return null; // The worker answers with the 404 page.
     const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const filtered = feed.games.filter((g) => hub.match(g));
     const gamesToRender = filtered.length > 0 ? filtered : feed.games;

@@ -44,6 +44,9 @@ export function canPostResults(slug: string): boolean {
   return Object.hasOwn(REPLAY_GAMES, slug);
 }
 
+/** The server replays these from the day's seed. No other listed game is known to read the seed we send. */
+export const usesDailySeed = canPostResults;
+
 export function isRunId(value: unknown): value is string {
   return typeof value === 'string' && RUN_ID.test(value);
 }

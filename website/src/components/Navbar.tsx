@@ -68,7 +68,7 @@ export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
                   fontWeight: 700,
                 }}
               >
-                {gamesCount.toLocaleString()}
+                {gamesCount.toLocaleString('en-US')}
               </span>
             </a>
             <button
@@ -144,7 +144,7 @@ export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
           </div>
 
           <a href="/games" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => setDrawerOpen(false)}>
-            Games Directory ({gamesCount.toLocaleString()})
+            Games Directory ({gamesCount.toLocaleString('en-US')})
           </a>
           <button type="button" className="btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => jumpMode('play')}>
             Play

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowUp, Check, Copy, Download, ShieldAlert } from 'lucide-react';
 import { INSTALL_TARGETS } from '../data/capslockData';
 import type { EarlyAccessPass } from './EarlyAccessModal';
@@ -18,8 +18,10 @@ function detectInstallTarget(): string {
 }
 
 export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess, gamesCount }: DownloadSectionProps) {
-  const [selectedId, setSelectedId] = useState(detectInstallTarget);
+  const [selectedId, setSelectedId] = useState(INSTALL_TARGETS[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => setSelectedId(detectInstallTarget()), []);
 
   const current = INSTALL_TARGETS.find((t) => t.id === selectedId) ?? INSTALL_TARGETS[0];
 
@@ -152,7 +154,7 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess, 
             <div>
               <h3 className="footer-col-title">Play Now (No Download)</h3>
               <ul className="footer-links">
-                <li><a href="/games">All {gamesCount.toLocaleString()} Browser Games</a></li>
+                <li><a href="/games">All {gamesCount.toLocaleString('en-US')} Browser Games</a></li>
                 <li><a href="/games/multiplayer">Multiplayer With Friends</a></li>
                 <li><a href="/games/3d">3D &amp; WebGPU Games</a></li>
                 <li><a href="/games/racing">Racing &amp; Ghost Splits</a></li>
