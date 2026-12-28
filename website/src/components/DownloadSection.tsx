@@ -1,28 +1,26 @@
 import { useEffect, useState } from 'react';
-import { ArrowUp, Check, Copy, Download, ShieldAlert } from 'lucide-react';
+import { ArrowUp, Check, Copy, Download, KeyRound, Share2, ShieldAlert } from 'lucide-react';
 import { INSTALL_TARGETS } from '../data/capslockData';
+import { LAUNCH_LOCK, SHARE_INTENT_URL } from '../data/launch';
+import { detectInstallTarget } from '../utils/installTarget';
 import type { EarlyAccessPass } from './EarlyAccessModal';
 
 interface DownloadSectionProps {
   onNotify: (msg: string) => void;
   earlyAccessPass: EarlyAccessPass | null;
-  onOpenEarlyAccess: () => void;
+  onOpenEarlyAccess: (mode?: 'share' | 'invite') => void;
   gamesCount: number;
-}
-
-function detectInstallTarget(): string {
-  const ua = navigator.userAgent;
-  if (/Windows/i.test(ua)) return 'windows';
-  if (/Linux|X11|CrOS/i.test(ua) && !/Android/i.test(ua)) return 'linux';
-  return 'macos';
 }
 
 export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess, gamesCount }: DownloadSectionProps) {
   const [selectedId, setSelectedId] = useState(INSTALL_TARGETS[0].id);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [downloadStarted, setDownloadStarted] = useState(false);
 
   useEffect(() => setSelectedId(detectInstallTarget()), []);
 
+  const locked = LAUNCH_LOCK && !earlyAccessPass;
+  const askForPost = downloadStarted && earlyAccessPass?.method !== 'x-post';
   const current = INSTALL_TARGETS.find((t) => t.id === selectedId) ?? INSTALL_TARGETS[0];
 
   const handleCopy = async (key: string, value: string, label: string) => {
@@ -45,96 +43,132 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess, 
             <ArrowUp size={20} strokeWidth={2.5} />
           </div>
 
-          <h2 className="bottom-cta-title">Download CAPSLOCK free.</h2>
+          <h2 className="bottom-cta-title">
+            {locked ? 'Unlock CAPSLOCK early access.' : LAUNCH_LOCK ? 'Your download is unlocked.' : 'Download CAPSLOCK free.'}
+          </h2>
 
-          <div className="install-tabs" role="tablist" aria-label="Choose platform">
-            {INSTALL_TARGETS.map((target) => (
-              <button
-                key={target.id}
-                type="button"
-                role="tab"
-                aria-selected={target.id === selectedId}
-                className="segmented-btn"
-                data-active={target.id === selectedId}
-                onClick={() => {
-                  setSelectedId(target.id);
-                  setCopiedKey(null);
-                }}
-              >
-                {target.label}
-              </button>
-            ))}
-          </div>
-
-          {current.downloadUrl && (
-            <div className="install-download-wrap">
-              <a
-                href={current.downloadUrl}
-                download={current.downloadFilename}
-                className="btn-dark install-download-btn"
-                onClick={() => onNotify(`Downloading ${current.downloadFilename ?? current.label}`)}
-              >
-                <Download size={16} strokeWidth={2.3} />
-                <span>{current.downloadLabel}</span>
-              </a>
-            </div>
-          )}
-
-          {current.gatekeeperNote && (
-            <div className="ea-gatekeeper-note install-gatekeeper-note">
-              <div className="ea-gatekeeper-head">
-                <ShieldAlert size={14} strokeWidth={2.2} />
-                <strong>{current.gatekeeperNote.title}</strong>
-              </div>
-              <p>{current.gatekeeperNote.steps}</p>
-              <div className="ea-gatekeeper-fix">
-                <code className="mono">{current.gatekeeperNote.fixCommand}</code>
-                <button
-                  type="button"
-                  className="btn-ghost ea-copy-small"
-                  onClick={() =>
-                    handleCopy('gatekeeper', current.gatekeeperNote!.fixCommand, 'xattr command')
-                  }
-                >
-                  {copiedKey === 'gatekeeper' ? <Check size={12} /> : <Copy size={12} />}
-                  {copiedKey === 'gatekeeper' ? 'Copied' : 'Copy'}
+          {locked ? (
+            <div className="ea-gate-card">
+              <p>
+                Post about CAPSLOCK on X to unlock the free macOS, Windows, and Linux downloads right away, plus 3 invite
+                links for your squad.
+              </p>
+              <div className="ea-gate-actions">
+                <button type="button" className="btn-dark" onClick={() => onOpenEarlyAccess('share')}>
+                  <Share2 size={15} />
+                  <span>Post on X to unlock</span>
+                </button>
+                <button type="button" className="btn-surface" onClick={() => onOpenEarlyAccess('invite')}>
+                  <KeyRound size={15} />
+                  <span>Use a friend&apos;s invite</span>
                 </button>
               </div>
             </div>
-          )}
+          ) : (
+            <>
+              <div className="install-tabs" role="tablist" aria-label="Choose platform">
+                {INSTALL_TARGETS.map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={target.id === selectedId}
+                    className="segmented-btn"
+                    data-active={target.id === selectedId}
+                    onClick={() => {
+                      setSelectedId(target.id);
+                      setCopiedKey(null);
+                    }}
+                  >
+                    {target.label}
+                  </button>
+                ))}
+              </div>
 
-          {current.commandLabel && <p className="install-cmd-label">{current.commandLabel}</p>}
-          <div className="install-box">
-            <code className="install-code">{current.command}</code>
-            <button
-              type="button"
-              className="btn-dark"
-              onClick={() => handleCopy('cmd', current.command, `${current.label} command`)}
-            >
-              {copiedKey === 'cmd' ? <Check size={15} /> : <Copy size={15} />}
-              {copiedKey === 'cmd' ? 'Copied' : current.cta}
-            </button>
-          </div>
-
-          <p className="install-meta">{current.meta}</p>
-
-          <div className="install-bonus">
-            <p>
-              {earlyAccessPass ? (
-                <>
-                  <strong>Pass {earlyAccessPass.passNumber} is yours.</strong> Your squad invite links are ready to send.
-                </>
-              ) : (
-                <>
-                  <strong>Bringing your squad?</strong> Share CAPSLOCK on X or use a friend&apos;s invite to get a
-                  numbered pass and 3 invite links.
-                </>
+              {current.downloadUrl && (
+                <div className="install-download-wrap">
+                  <a
+                    href={current.downloadUrl}
+                    download={current.downloadFilename}
+                    className="btn-dark install-download-btn"
+                    onClick={() => {
+                      setDownloadStarted(true);
+                      onNotify(`Downloading ${current.downloadFilename ?? current.label}`);
+                    }}
+                  >
+                    <Download size={16} strokeWidth={2.3} />
+                    <span>{current.downloadLabel}</span>
+                  </a>
+                </div>
               )}
-            </p>
-            <button type="button" className="btn-surface" onClick={onOpenEarlyAccess}>
-              {earlyAccessPass ? 'View invite links' : 'Get squad invites'}
-            </button>
-          </div>
+
+              {current.gatekeeperNote && (
+                <div className="ea-gatekeeper-note install-gatekeeper-note">
+                  <div className="ea-gatekeeper-head">
+                    <ShieldAlert size={14} strokeWidth={2.2} />
+                    <strong>{current.gatekeeperNote.title}</strong>
+                  </div>
+                  <p>{current.gatekeeperNote.steps}</p>
+                  <div className="ea-gatekeeper-fix">
+                    <code className="mono">{current.gatekeeperNote.fixCommand}</code>
+                    <button
+                      type="button"
+                      className="btn-ghost ea-copy-small"
+                      onClick={() =>
+                        handleCopy('gatekeeper', current.gatekeeperNote!.fixCommand, 'xattr command')
+                      }
+                    >
+                      {copiedKey === 'gatekeeper' ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedKey === 'gatekeeper' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {current.commandLabel && <p className="install-cmd-label">{current.commandLabel}</p>}
+              <div className="install-box">
+                <code className="install-code">{current.command}</code>
+                <button
+                  type="button"
+                  className="btn-dark"
+                  onClick={() => handleCopy('cmd', current.command, `${current.label} command`)}
+                >
+                  {copiedKey === 'cmd' ? <Check size={15} /> : <Copy size={15} />}
+                  {copiedKey === 'cmd' ? 'Copied' : current.cta}
+                </button>
+              </div>
+
+              <p className="install-meta">{current.meta}</p>
+
+              <div className="install-bonus">
+                <p>
+                  {askForPost ? (
+                    <>
+                      <strong>Your download has started.</strong> While you wait, tell people on X about CAPSLOCK.
+                    </>
+                  ) : earlyAccessPass ? (
+                    <>
+                      <strong>Pass {earlyAccessPass.passNumber} is yours.</strong> Your squad invite links are ready to send.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Bringing your squad?</strong> Share CAPSLOCK on X or use a friend&apos;s invite to get a
+                      numbered pass and 3 invite links.
+                    </>
+                  )}
+                </p>
+                {askForPost ? (
+                  <a className="btn-surface" href={SHARE_INTENT_URL} target="_blank" rel="noopener noreferrer">
+                    Post on X
+                  </a>
+                ) : (
+                  <button type="button" className="btn-surface" onClick={() => onOpenEarlyAccess()}>
+                    {earlyAccessPass ? 'View invite links' : 'Get squad invites'}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </section>
 

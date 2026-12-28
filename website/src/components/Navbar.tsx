@@ -5,9 +5,10 @@ import { DownloadButton } from './DownloadButton';
 interface NavbarProps {
   onSelectMode: (id: 'play' | 'squad' | 'ship') => void;
   gamesCount: number;
+  downloadLabel: string;
 }
 
-export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
+export function Navbar({ onSelectMode, gamesCount, downloadLabel }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -104,7 +105,7 @@ export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
           </nav>
 
           <div className="nav-actions">
-            <DownloadButton />
+            <DownloadButton label={downloadLabel} />
             <button
               type="button"
               className="mobile-menu-btn"
@@ -162,7 +163,7 @@ export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
             capslock/0.1 Protocol
           </a>
           <div style={{ marginTop: 12 }}>
-            <DownloadButton onClick={() => setDrawerOpen(false)} fullWidth />
+            <DownloadButton label={downloadLabel} onClick={() => setDrawerOpen(false)} fullWidth />
           </div>
         </div>
       </div>

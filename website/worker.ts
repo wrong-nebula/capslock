@@ -6,6 +6,7 @@ import {
 } from './registry';
 import type { WorkersAiLike } from './embeddings';
 import { fillHomeRoot, renderHomeApp } from './homePage';
+import { mentionsCapslock, readXPost } from './xPost';
 import { canonicalRedirect } from './canonicalHost';
 import { handleSteamRoutes } from './steam';
 import { handleAnalyticsRoutes, recordServerAnalyticsEvent, recordTrafficHit } from './analytics';
@@ -474,7 +475,7 @@ export default {
         }
 
         // Verify post publicly via X's free oEmbed endpoint (zero OAuth / zero paid API key)
-        const oembedUrl = `https://publish.twitter.com/oembed?omit_script=true&url=${encodeURIComponent(parsed.normalizedUrl)}`;
+        const oembedUrl = `https://publish.x.com/oembed?omit_script=true&url=${encodeURIComponent(parsed.normalizedUrl)}`;
         const oembedResp = await fetch(oembedUrl, {
           headers: { 'user-agent': 'CAPSLOCK-EarlyAccess/1.0 (+https://capslock.run)' },
         });
@@ -489,14 +490,12 @@ export default {
           );
         }
 
-        const oembed = (await oembedResp.json()) as { html?: string; author_name?: string; author_url?: string };
-        const htmlLower = (oembed.html ?? '').toLowerCase();
-        const mentionsCapslock =
-          htmlLower.includes('capslock.run') ||
-          htmlLower.includes('capslock') ||
-          htmlLower.includes('t.co/');
+        const post = readXPost((await oembedResp.json()) as { html?: string; author_url?: string });
+        if (!post) {
+          return json({ ok: false, error: 'Could not read that post. Make sure it is public and try again.' }, 422);
+        }
 
-        if (!mentionsCapslock) {
+        if (!(await mentionsCapslock(post))) {
           return json(
             {
               ok: false,
@@ -510,15 +509,15 @@ export default {
         const memberNum = 210 + (parseInt(hashHex.slice(0, 4), 16) % 780);
         const passNumber = `#${String(memberNum).padStart(4, '0')}`;
         const invites = await Promise.all([
-          makeInviteCode(secret, parsed.handle, 1),
-          makeInviteCode(secret, parsed.handle, 2),
-          makeInviteCode(secret, parsed.handle, 3),
+          makeInviteCode(secret, post.handle, 1),
+          makeInviteCode(secret, post.handle, 2),
+          makeInviteCode(secret, post.handle, 3),
         ]);
 
         console.log(
           JSON.stringify({
             event: 'early_access_unlocked_x',
-            handle: parsed.handle,
+            handle: post.handle,
             passNumber,
           })
         );
@@ -527,7 +526,7 @@ export default {
         return json({
           ok: true,
           method: 'x-post',
-          handle: `@${parsed.handle}`,
+          handle: `@${post.handle}`,
           passNumber,
           invites: invites.map((code) => `https://capslock.run/i/${code}`),
         });

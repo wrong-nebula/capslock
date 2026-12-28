@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { CAPSLOCK_THEMES, INSTALL_TARGETS } from '../data/capslockData';
+import { LAUNCH_LOCK, SHARE_INTENT_URL } from '../data/launch';
+import { detectInstallTarget } from '../utils/installTarget';
 import { isSfxEnabled, playClayUi, setSfxEnabled } from '../utils/clayUiSound';
 
 export interface EarlyAccessPass {
@@ -26,6 +28,7 @@ export interface EarlyAccessPass {
 interface EarlyAccessModalProps {
   open: boolean;
   pass: EarlyAccessPass | null;
+  initialMode?: 'share' | 'invite';
   initialInviteCode?: string;
   onClose: () => void;
   onUnlocked: (pass: EarlyAccessPass) => void;
@@ -36,7 +39,7 @@ const POST_VIBES = [
   {
     id: 'punchy',
     label: 'Punchy',
-    text: 'Trying CAPSLOCK: one key to launch web & Steam games, hop into private squad voice, and race friends ghosts without alt-tabbing. https://capslock.run',
+    text: 'Getting early access to CAPSLOCK: one key to launch web & Steam games, hop into private squad voice, and race friends ghosts without alt-tabbing. https://capslock.run',
   },
   {
     id: 'squad',
@@ -46,13 +49,14 @@ const POST_VIBES = [
   {
     id: 'builder',
     label: 'Builder flex',
-    text: 'Trying CAPSLOCK (0.16ms native Swift overlay + 1-line live sliders for web games + squad playtests). Free download at https://capslock.run',
+    text: 'Trying CAPSLOCK (0.16ms native Swift overlay + 1-line live sliders for web games + squad playtests). Get it at https://capslock.run',
   },
 ] as const;
 
 export function EarlyAccessModal({
   open,
   pass,
+  initialMode = 'share',
   initialInviteCode,
   onClose,
   onUnlocked,
@@ -67,6 +71,7 @@ export function EarlyAccessModal({
   const [error, setError] = useState('');
   const [step1Opened, setStep1Opened] = useState(false);
   const [selectedInstall, setSelectedInstall] = useState(INSTALL_TARGETS[0].id);
+  const [downloadStarted, setDownloadStarted] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [themeIdx, setThemeIdx] = useState(0);
   const [soundOn, setSoundOn] = useState(() => isSfxEnabled());
@@ -82,6 +87,12 @@ export function EarlyAccessModal({
       setMode('invite');
     }
   }, [initialInviteCode]);
+
+  useEffect(() => setSelectedInstall(detectInstallTarget()), []);
+
+  useEffect(() => {
+    if (open && !initialInviteCode) setMode(initialMode);
+  }, [open, initialMode, initialInviteCode]);
 
   // Play Clay open cue & close on Escape
   useEffect(() => {
@@ -400,7 +411,7 @@ export function EarlyAccessModal({
               <LockOpen size={19} color="#16a34a" strokeWidth={2.3} />
               <div>
                 <h2 id="ea-modal-title">You are in ({pass.passNumber})</h2>
-                <p>Your 3 squad invite links are below, along with the download if you still need it.</p>
+                <p>Your download and 3 squad invite links are ready.</p>
               </div>
             </div>
 
@@ -432,6 +443,7 @@ export function EarlyAccessModal({
                   className="btn-dark ea-download-btn ea-tactile-btn"
                   onClick={() => {
                     playClayUi('press');
+                    setDownloadStarted(true);
                     onNotify(`Downloading ${currentInstall.downloadFilename ?? currentInstall.label}`);
                   }}
                 >
@@ -439,6 +451,15 @@ export function EarlyAccessModal({
                   <span>{currentInstall.downloadLabel}</span>
                 </a>
               </div>
+            )}
+
+            {downloadStarted && pass.method !== 'x-post' && (
+              <p className="ea-share-after">
+                <span>Your download has started. While you wait, tell people on X about CAPSLOCK.</span>
+                <a className="btn-surface" href={SHARE_INTENT_URL} target="_blank" rel="noopener noreferrer">
+                  Post on X
+                </a>
+              </p>
             )}
 
             {currentInstall.gatekeeperNote && (
@@ -507,9 +528,13 @@ export function EarlyAccessModal({
         ) : (
           <>
             <h2 id="ea-modal-title" className="ea-title">
-              Get a pass and 3 squad invites.
+              {LAUNCH_LOCK ? 'Unlock your download.' : 'Get a pass and 3 squad invites.'}
             </h2>
-            <p className="ea-optional">Optional bonus. The CAPSLOCK download is free for everyone.</p>
+            <p className="ea-optional">
+              {LAUNCH_LOCK
+                ? 'Post about CAPSLOCK on X or use a friend’s invite. You also get a pass and 3 squad invites.'
+                : 'Optional bonus. The CAPSLOCK download is free for everyone.'}
+            </p>
 
             <div className="ea-mode-tabs" role="tablist" aria-label="How to get your pass">
               <button
@@ -592,7 +617,7 @@ export function EarlyAccessModal({
                     2
                   </span>
                   <label className="ea-label" htmlFor="ea-post-url">
-                    Paste your X post link to get your pass
+                    {LAUNCH_LOCK ? 'Paste your X post link to unlock' : 'Paste your X post link to get your pass'}
                   </label>
                 </div>
 
@@ -609,7 +634,7 @@ export function EarlyAccessModal({
                     required
                   />
                   <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
-                    {loading ? 'Checking...' : 'Get pass'}
+                    {loading ? 'Checking...' : LAUNCH_LOCK ? 'Unlock' : 'Get pass'}
                   </button>
                 </div>
               </form>
@@ -631,7 +656,7 @@ export function EarlyAccessModal({
                     required
                   />
                   <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
-                    {loading ? 'Checking...' : 'Get pass'}
+                    {loading ? 'Checking...' : LAUNCH_LOCK ? 'Unlock' : 'Get pass'}
                   </button>
                 </div>
               </form>

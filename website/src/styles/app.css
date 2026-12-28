@@ -2102,6 +2102,48 @@ img {
   }
 }
 
+.ea-gate-card {
+  max-width: 620px;
+  margin: 24px auto 0;
+  padding: 26px 28px;
+  border-radius: 20px;
+  background: var(--surface-card);
+  border: 1px solid rgba(22, 22, 22, 0.1);
+  text-align: center;
+}
+
+.ea-gate-card p {
+  margin: 0 0 18px;
+  color: var(--ink-secondary);
+  font-size: 0.98rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.ea-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ea-share-after {
+  margin: 14px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.ea-share-after a,
+.install-bonus a {
+  flex: 0 0 auto;
+  text-decoration: none;
+}
+
 .ea-optional {
   margin: 6px 0 14px;
   font-size: 0.86rem;
