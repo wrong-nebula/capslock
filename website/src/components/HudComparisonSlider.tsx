@@ -4,6 +4,8 @@ import { GripVertical } from 'lucide-react';
 export function HudComparisonSlider() {
   const stageRef = useRef<HTMLDivElement>(null);
   const activePointerId = useRef<number | null>(null);
+  /** Where a touch began, until it proves to be a sideways drag. Null once the slider follows it. */
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [percent, setPercent] = useState(50);
 
   const updateFromClientX = (clientX: number) => {
@@ -17,16 +19,25 @@ export function HudComparisonSlider() {
     if (activePointerId.current !== null) return; // Multi-touch guard (Emil §Gestures)
     activePointerId.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
-    updateFromClientX(e.clientX);
+    // A finger landing here may be starting to scroll the page, so touch waits for a sideways move or a tap.
+    touchStart.current = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null;
+    if (!touchStart.current) updateFromClientX(e.clientX);
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (activePointerId.current !== e.pointerId) return;
+    if (touchStart.current) {
+      const dx = Math.abs(e.clientX - touchStart.current.x);
+      const dy = Math.abs(e.clientY - touchStart.current.y);
+      if (dx < 4 || dx <= dy) return;
+      touchStart.current = null;
+    }
     updateFromClientX(e.clientX);
   };
 
   const onPointerUpOrCancel = (e: PointerEvent<HTMLDivElement>) => {
     if (activePointerId.current !== e.pointerId) return;
+    if (e.type === 'pointerup') updateFromClientX(e.clientX);
     activePointerId.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);

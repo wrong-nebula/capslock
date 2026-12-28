@@ -45,5 +45,6 @@
 
   /* Layout */
   --container-max: 1120px;
-  --gutter: clamp(18px, 4vw, 36px);
+  /* In landscape the notch can be wider than the gutter. */
+  --gutter: max(clamp(18px, 4vw, 36px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
 }

@@ -75,6 +75,7 @@ export function renderBadgePageHtml(ranking: RankedCreator[], chosen: Creator | 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0b0d10" />
   <title>Creator Badge | CAPSLOCK</title>
   <meta name="description" content="Browser game creators ranked on CAPSLOCK can show their place on their own site or GitHub page." />
   <meta name="robots" content="noindex, follow" />

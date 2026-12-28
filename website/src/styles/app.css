@@ -13,6 +13,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
@@ -34,6 +35,12 @@ body {
 input,
 textarea {
   caret-color: var(--phosphor-deep);
+}
+
+button,
+input,
+select,
+textarea {
   font-family: inherit;
 }
 
@@ -43,9 +50,16 @@ textarea {
   border-radius: 6px;
 }
 
+/* Every control has its own pressed state, and taps answer without waiting for a double-tap. */
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 a {
@@ -64,7 +78,8 @@ img {
   width: 8px;
   height: 8px;
 }
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
@@ -282,12 +297,20 @@ img {
   width: min(320px, 86vw);
   height: 100%;
   background: var(--surface);
-  padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transform: translateX(100%);
   transition: transform 260ms var(--ease-drawer);
+}
+
+.mobile-drawer-panel .btn-ghost {
+  flex: none;
+  height: 44px;
+  font-size: 1rem;
 }
 
 .mobile-drawer[data-open='true'] .mobile-drawer-panel {
@@ -1396,7 +1419,9 @@ img {
   width: 100%;
   height: 100%;
   user-select: none;
-  touch-action: none;
+  -webkit-user-select: none;
+  /* Sideways drags move the slider. Up and down still scroll the page. */
+  touch-action: pan-y;
   cursor: ew-resize;
   background: #0c1016;
 }
@@ -1883,6 +1908,16 @@ img {
    RESPONSIVE BREAKPOINTS
    ========================================================= */
 @media (max-width: 900px) {
+  /* The full menu needs about 900px, which a phone on its side doesn't have. */
+  .nav-links,
+  .nav-actions .btn-ghost {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
   .audience-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1901,15 +1936,6 @@ img {
 }
 
 @media (max-width: 720px) {
-  .nav-links,
-  .nav-actions .btn-ghost {
-    display: none;
-  }
-
-  .mobile-menu-btn {
-    display: inline-flex;
-  }
-
   .composer-shell {
     padding: 6px;
   }
@@ -3225,8 +3251,109 @@ img {
   }
 }
 
+/* =========================================================
+   PHONES
+   ========================================================= */
+@media (max-width: 720px) {
+  .stage-caption {
+    text-align: left;
+  }
+}
+
 @media (max-width: 600px) {
+  /* One swipeable row instead of six stacked cards, which made up a third of the page. */
+  .games-band-card {
+    --band-pad: clamp(22px, 3.6vw, 38px);
+  }
+
   .games-band-grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--band-pad));
+    padding-inline: var(--band-pad);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--band-pad);
+    scrollbar-width: none;
+  }
+
+  .games-band-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .games-band-tile {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+  }
+
+  .opacity-toggle {
+    width: 100%;
+  }
+
+  .opacity-btn {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 374px) {
+  .nav-inner,
+  .nav-actions,
+  .nav-brand {
+    gap: 8px;
+  }
+
+  .nav-actions .btn-ea-layer {
+    padding: 0 14px;
+  }
+
+  .nav-actions .btn-ea-dot,
+  .nav-actions .btn-ea-arrow {
+    display: none;
+  }
+}
+
+/* Small controls keep their size and get a bigger area to tap. */
+@media (pointer: coarse) {
+  .nav-brand,
+  .starter-chip,
+  .audience-tab,
+  .swatch-btn,
+  .opacity-btn,
+  .composer-keycap-btn,
+  .ticket-copy-btn {
+    position: relative;
+  }
+
+  .nav-brand::after,
+  .starter-chip::after,
+  .audience-tab::after,
+  .swatch-btn::after,
+  .opacity-btn::after,
+  .composer-keycap-btn::after,
+  .ticket-copy-btn::after {
+    content: '';
+    position: absolute;
+    inset: -6px -3px;
+  }
+
+  .starter-chip::after {
+    inset: -4px;
+  }
+
+  .nav-brand::after,
+  .swatch-btn::after {
+    inset: -7px -5px;
+  }
+
+  .ticket-copy-btn::after {
+    inset: -11px -8px;
+  }
+
+  .matrix-row {
+    min-height: 40px;
   }
 }

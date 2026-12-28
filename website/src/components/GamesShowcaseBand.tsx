@@ -15,7 +15,7 @@ export function GamesShowcaseBand({ gamesCount, games }: { gamesCount: number; g
               Play {gamesCount.toLocaleString('en-US')} browser games right now.
             </h2>
 
-            <a href="/games" className="btn-primary games-band-cta">
+            <a href="/games" className="btn-surface games-band-cta">
               <span>Browse all games</span>
               <ArrowUpRight size={16} strokeWidth={2.2} />
             </a>
