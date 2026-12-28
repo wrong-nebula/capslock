@@ -1,5 +1,6 @@
 import '../web-sdk/neon-dash-sim.js';
 import type { ChallengeKind } from './challenges';
+import { findPlacing, readPlayer } from './dailyBoard';
 import type { D1DatabaseLike } from './registry';
 import { posterKey } from './postLimit';
 
@@ -39,6 +40,11 @@ const FINISH_PATH = /^\/api\/v1\/runs\/([0-9a-f]{32})\/finish$/;
 const CLOCK_SLACK_MS = 250;
 /** Room for the network and slow frames. Slow motion or pausing goes past it. */
 const maxOverrunMs = (durationMs: number) => 3_000 + durationMs * 0.02;
+
+/** What a game is ranked by, or null when its results cannot be posted. */
+export function resultKind(slug: string): ChallengeKind | null {
+  return canPostResults(slug) ? REPLAY_GAMES[slug].kind : null;
+}
 
 export function canPostResults(slug: string): boolean {
   return Object.hasOwn(REPLAY_GAMES, slug);
@@ -107,7 +113,7 @@ async function startRun(request: Request, db: D1DatabaseLike, origin: string, to
   return started ? reply({ ok: true, id, seed }) : fail(429, 'Too many runs. Try again in 10 minutes.');
 }
 
-async function finishRun(request: Request, db: D1DatabaseLike, origin: string, id: string): Promise<Response> {
+async function finishRun(request: Request, db: D1DatabaseLike, origin: string, today: string, id: string): Promise<Response> {
   const arrivedAt = Date.now();
   const body = await readBody(request, origin);
   if (body instanceof Response) return body;
@@ -140,7 +146,12 @@ async function finishRun(request: Request, db: D1DatabaseLike, origin: string, i
     const wasSlow = result !== null && took > result.durationMs;
     return fail(422, wasSlow ? 'Paused or slowed down, so it cannot be posted.' : 'That run could not be checked.');
   }
-  return reply({ ok: true, id, kind: game.kind, value: result.value });
+  // Older courses have no place today, and a run still counts when its place cannot be read.
+  const placing =
+    run.seed === today
+      ? await findPlacing(db, run.slug, run.seed, game.kind, result.value, readPlayer(body.player)).catch(() => null)
+      : null;
+  return reply({ ok: true, id, kind: game.kind, value: result.value, placing });
 }
 
 export async function handleRunRoutes(
@@ -155,7 +166,7 @@ export async function handleRunRoutes(
   if (request.method !== 'POST' || (path !== '/api/v1/runs' && !finishId)) return fail(404, 'Not found.');
   if (!db) return fail(503, 'Runs are unavailable right now.');
   try {
-    return finishId ? await finishRun(request, db, origin, finishId) : await startRun(request, db, origin, today);
+    return finishId ? await finishRun(request, db, origin, today, finishId) : await startRun(request, db, origin, today);
   } catch (err) {
     console.error(JSON.stringify({ event: 'run_error', message: String(err) }));
     return fail(503, 'Runs are unavailable right now.');

@@ -1,5 +1,5 @@
 import { resolveShowcase } from './src/data/homeShowcase';
-import { CHALLENGE_PATH, createChallenge, loadChallenge, loadRecentChallenges, type Challenge } from './challenges';
+import { CHALLENGE_PATH, createChallenge, loadChallenge, type Challenge } from './challenges';
 import { renderChallengeCard } from './challengeCard';
 import { checkPlayerName, hasBlockedLanguage } from './playerName';
 import { isCatalogOwner } from './analytics';
@@ -12,13 +12,15 @@ import {
   saveSubmission,
 } from './submissions';
 import { claimPostSlot } from './postLimit';
-import { canPostResults, handleRunRoutes } from './runs';
 import { rankCreators, rankingUpdatedOn } from './creators';
+import { loadBoard, readPlayer } from './dailyBoard';
+import { renderBoardRows } from './challengeUi';
+import { canPostResults, handleRunRoutes, resultKind } from './runs';
 import { renderCreatorsPageHtml } from './creatorsPage';
 import { fetchPlayCounts } from './playCounts';
 import { renderCreatorPageHtml } from './creatorPage';
 import { CREATOR_PROFILES, findProfile, profilePath } from './creatorProfiles';
-import { renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
+import { escapeHtml, renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
 import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
 import {
   findRelatedGames,
@@ -219,7 +221,7 @@ function rowToFeedItem(row: GameRow, origin: string, today: string): FeedGameIte
     row.source_kind === 'clay'
       ? 'WebGPU · Clay'
       : row.source_kind === 'bundle'
-        ? 'Hosted WebGL · CAPSLOCK'
+        ? 'Hosted · CAPSLOCK'
         : platform === 'spawn'
           ? 'Spawn · Multiplayer'
           : platform === 'itch'
@@ -1486,7 +1488,23 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
 
   // 6c. Player challenges: post a checked run, share it as /r/:id, and preview it as /r/:id/card.png
   if (path === '/api/v1/challenges' && request.method === 'POST') {
-    return createChallenge(request, env.REGISTRY_DB, url.origin, (slug) => findGameBySlug(env, slug, url.origin, today));
+    return createChallenge(request, env.REGISTRY_DB, url.origin, today, (slug) => findGameBySlug(env, slug, url.origin, today));
+  }
+
+  // 6d. Today's top 10 as HTML rows, so an open game page can refresh them
+  if (path.startsWith('/api/v1/boards/') && request.method === 'GET') {
+    const slug = path.slice('/api/v1/boards/'.length);
+    const kind = resultKind(slug);
+    if (!kind) return new Response('Not found', { status: 404 });
+    const player = readPlayer(url.searchParams.get('player'));
+    try {
+      const rows = await loadBoard(env.REGISTRY_DB, slug, today, kind, player);
+      return new Response(renderBoardRows(rows, player, escapeHtml), {
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    } catch {
+      return new Response('Unavailable', { status: 503 });
+    }
   }
 
   let challenge: Challenge | null = null;
@@ -1545,9 +1563,10 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     }
 
     const categories = inferGameCategories(game);
-    const [relatedGames, recentRuns] = await Promise.all([
+    const boardKind = resultKind(game.slug);
+    const [relatedGames, board] = await Promise.all([
       findRelatedGames(env, game, feed.games, 6),
-      loadRecentChallenges(env.REGISTRY_DB, game.slug),
+      boardKind ? loadBoard(env.REGISTRY_DB, game.slug, today, boardKind).catch(() => []) : [],
     ]);
 
     if (isMarkdown) {
@@ -1567,7 +1586,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         categories,
         canPost: canPostResults(game.slug),
         challenge,
-        recentRuns: recentRuns.filter((run) => run.id !== challenge?.id),
+        board,
       }),
       {
         status: 200,
