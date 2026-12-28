@@ -1,4 +1,5 @@
 import type { FeedGameItem, GhostRow } from './registry';
+import { findProfileByAuthor, profilePath } from './creatorProfiles';
 import { CATEGORY_HUBS, hasTag, type CategoryHub } from './categories';
 import { CLAY_API_ORIGIN } from './clayTaste';
 import {
@@ -592,6 +593,7 @@ export function renderPlayMarkdown(
   categories: CategoryHub[],
   relatedGames: RelatedGameCard[]
 ): string {
+  const maker = findProfileByAuthor(game.authorHandle);
   const catLinks = categories.map((c) => `[${c.label}](${origin}/games/${c.slug})`).join(', ');
   const relLines = relatedGames
     .map((r) => `- [${r.game.title}](${origin}/play/${encodeURIComponent(r.game.slug)}) (${r.matchPct}% match): ${r.game.tagline}`)
@@ -605,7 +607,9 @@ export function renderPlayMarkdown(
     `- **Play directly (no download):** ${game.playUrl}`,
     `- **Open in CAPSLOCK native overlay:** \`${game.portalUri}\``,
     `- **Remix in Clay:** ${game.remixUrl}`,
-    `- **Creator:** @${game.authorHandle}`,
+    maker
+      ? `- **Creator:** [${maker.name}](${origin}${profilePath(maker)}) (@${maker.x})`
+      : `- **Creator:** @${game.authorHandle}`,
     `- **Platform / Genre:** ${game.genre}`,
     `- **Categories:** ${catLinks}`,
     `- **Price:** Free ($0, no download required)`,
@@ -2426,6 +2430,7 @@ export function renderPlayPageHtml(
   const palette = buildBackdropPalette(game.slug, game.sourceKind);
   const preset = classifyPreviewPreset(game);
   const seed = hashSlug(game.slug);
+  const maker = findProfileByAuthor(game.authorHandle);
 
   const challenge = opts.challenge ?? null;
   const canPost = opts.canPost ?? false;
@@ -2468,7 +2473,9 @@ export function renderPlayPageHtml(
         playMode: hasTag(game, ['multiplayer', 'party', 'co-op', 'coop', 'pvp', 'mmo', 'mmorpg', 'io']) ? ['MultiPlayer', 'SinglePlayer'] : ['SinglePlayer'],
         author: {
           '@type': 'Person',
-          name: `@${game.authorHandle}`,
+          ...(maker
+            ? { '@id': `${origin}${profilePath(maker)}#person`, name: maker.name, url: `${origin}${profilePath(maker)}` }
+            : { name: `@${game.authorHandle}` }),
         },
         offers: {
           '@type': 'Offer',
@@ -3371,7 +3378,7 @@ export function renderPlayPageHtml(
         </div>
 
         <div class="meta-line">
-          <span>@${escapeHtml(game.authorHandle)}</span>
+          ${maker ? `<a href="${profilePath(maker)}">${escapeHtml(maker.name)}</a>` : `<span>@${escapeHtml(game.authorHandle)}</span>`}
           ${categories
             .map(
               (c) =>
