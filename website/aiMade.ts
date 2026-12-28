@@ -83,4 +83,10 @@ export function aiMadeLabel(slug: string): string | null {
   return AI_MADE[slug] ? `AI-made with ${AI_MADE[slug]}` : 'AI-made';
 }
 
+/** Each AI on its own, so "A and B" gives two. Leaves out "others", which names nothing. */
+export function aiUsed(slug: string): string[] {
+  if (!Object.hasOwn(AI_MADE, slug)) return [];
+  return AI_MADE[slug].split(/, | and /).filter((ai) => ai && ai !== 'others');
+}
+
 export const AI_MADE_SLUGS = Object.keys(AI_MADE);
