@@ -120,6 +120,11 @@ export function EarlyAccessModal({
     backdropRef.current?.scrollTo({ top: 0 });
   }, [open, hasPass]);
 
+  // The message sits under the button just pressed, which can be the bottom of the screen on a phone.
+  useEffect(() => {
+    if (error) document.getElementById('ea-error')?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
+
   useEffect(() => {
     if (!open) return;
 
@@ -382,6 +387,7 @@ export function EarlyAccessModal({
         {/* Clean Holographic Early Access Pass Preview */}
         <div
           className="ea-toy-card"
+          data-member={hasPass}
           onPointerMove={handleCardMove}
           onPointerLeave={handleCardLeave}
           style={{
@@ -613,7 +619,7 @@ export function EarlyAccessModal({
                   <span className="ea-step-pill" data-done={step1Opened}>
                     {step1Opened ? <Check size={12} strokeWidth={2.8} /> : '1'}
                   </span>
-                  <span className="ea-label">Answer one quick question</span>
+                  <span className="ea-label ea-step-hint">Answer one quick question</span>
                   <div className="ea-vibe-chips" role="group" aria-label="Choose a question">
                     {SHARE_QUESTIONS.map((q) => (
                       <button
