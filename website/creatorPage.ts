@@ -274,7 +274,7 @@ export function renderCreatorPageHtml(
           ${profile?.site ? `<a href="${escapeHtml(profile.site)}" target="_blank" rel="noopener">${escapeHtml(new URL(profile.site).host.replace(/^www\./, ''))}</a>` : ''}
         </div>
         <div class="actions">
-          <a href="${escapeHtml(shareUrl(name, index + 1, ranking.length, canonicalUrl))}" target="_blank" rel="noopener">${X_ICON}Share this page on X</a>
+          <a href="${escapeHtml(shareUrl(name, index + 1, ranking.length, canonicalUrl))}" target="_blank" rel="noopener" data-cl-track="x_share" data-cl-target="creator-page">${X_ICON}Share this page on X</a>
         </div>
       </div>
       ${noted.map(({ game, notes }) => renderGame(game, notes)).join('')}
@@ -312,6 +312,7 @@ export function renderCreatorPageHtml(
       }
     </main>
   </div>
+  <script src="/sdk/capslock-analytics.js" defer data-area="Games"></script>
 </body>
 </html>`;
 }

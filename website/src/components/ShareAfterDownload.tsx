@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { MAX_ANSWER_LENGTH, SHARE_QUESTIONS, buildSharePost, shareIntentUrl } from '../data/launch';
 import { PostPreview } from './PostPreview';
+import { trackXShare } from '../utils/analytics';
 
 const QUESTION = SHARE_QUESTIONS[0];
 
@@ -12,7 +13,9 @@ export function ShareAfterDownload() {
 
   const openX = (e: FormEvent) => {
     e.preventDefault();
-    if (post) window.open(shareIntentUrl(post), '_blank', 'noopener,noreferrer');
+    if (!post) return;
+    window.open(shareIntentUrl(post), '_blank', 'noopener,noreferrer');
+    trackXShare('after-download');
   };
 
   return (

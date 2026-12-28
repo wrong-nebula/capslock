@@ -243,9 +243,9 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       margin-bottom: 8px;
     }
-    .clay-stats #kpi-plays { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    #kpi-plays dd small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
-    #plays-note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 72ch; }
+    .clay-stats :is(#kpi-plays, .stats-people) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    :is(#kpi-plays, .stats-people) dd small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+    :is(#plays-note, .stats-note) { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 72ch; }
     .stats-users > div {
       display: flex;
       flex-direction: column;
@@ -494,7 +494,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
 
     @media (max-width: 760px) {
       .stats-counts { grid-template-columns: 1fr; }
-      .clay-stats :is(.stats-users, #kpi-plays) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .clay-stats :is(.stats-users, .stats-people, #kpi-plays) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 580px) {
       .clay-stats .stats-time { font-size: 12px; }
@@ -597,6 +597,16 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           <section class="stats-ranking" id="devices-list"></section>
           <section class="stats-ranking" id="sources-list"></section>
         </div>
+      </article>
+
+      <!-- Downloads and X shares -->
+      <article data-source="growth">
+        <header>
+          <h2>Downloads &amp; X shares</h2>
+          <span>CAPSLOCK</span>
+        </header>
+        <dl class="stats-people" id="kpi-growth"></dl>
+        <p class="stats-note">A posted share is one we checked when someone pasted their post to unlock CAPSLOCK. Opening X only means they pressed a share button, so they may not have posted. Terminal installs and rows from before people were counted each count as one person.</p>
       </article>
 
       <!-- Article 2: Google Search Console (mirrors clay.now/analytics SearchPanel.tsx) -->
@@ -1053,6 +1063,20 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           (d) => devNames[d] || d
         );
         renderClayRanking(document.getElementById('sources-list'), 'Sources', report.sources, Math.max(1, a.sessions || 0));
+
+        const gr = report.growth || {};
+        document.getElementById('kpi-growth').innerHTML = [
+          ['People who downloaded', gr.downloads, 'download'],
+          ['People who posted on X', gr.xPosts, 'post'],
+          ['People who opened X to share', gr.xShares, 'click'],
+          ['Unlocked with an invite', gr.invites, 'unlock'],
+        ]
+          .map(([dt, g, unit]) => {
+            const n = g || { people: 0, times: 0, peopleEver: 0 };
+            return '<div><dt>' + dt + '</dt><dd>' + fmtNum(n.people) + '<small>' + fmtNum(n.times) + ' ' + unit + (n.times === 1 ? '' : 's') +
+              ' · ' + fmtNum(n.peopleEver) + ' ' + (n.peopleEver === 1 ? 'person' : 'people') + ' all time</small></dd></div>';
+          })
+          .join('');
 
         const pl = report.plays || {};
         document.getElementById('kpi-plays').innerHTML = [

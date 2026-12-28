@@ -48,6 +48,7 @@ export const ANALYTICS_EVENT_KINDS = new Set([
   'clay_signin',
   'game_publish',
   'waitlist',
+  'x_share',
   'challenge_post',
   'challenge_open',
   'search_pick',
@@ -390,11 +391,15 @@ export async function recordServerAnalyticsEvent(
   request: Request,
   kind: string,
   target: string,
-  meta = ''
+  meta = '',
+  /** `visitor` is the random id from the site's own script. `fromInstaller` lets our curl-based installer count. */
+  { visitor = '', fromInstaller = false }: { visitor?: string; fromInstaller?: boolean } = {}
 ): Promise<void> {
   if (!env.REGISTRY_DB || !ANALYTICS_EVENT_KINDS.has(kind)) return;
-  if (hasOptOut(request) || isAutomatedRequest(request)) return;
+  if (hasOptOut(request) || (!fromInstaller && isAutomatedRequest(request))) return;
   try {
+    const host = new URL(request.url).hostname.toLowerCase().replace(/^www\./, '');
+    const visitorKey = /^[\w-]{8,80}$/.test(visitor) ? await sha256Hex(`${host}:v:${visitor}`) : '';
     const now = Date.now();
     const day = Math.floor(now / DAY_MS);
     const cleanTarget = target.trim().toLowerCase().slice(0, 80);
@@ -403,9 +408,9 @@ export async function recordServerAnalyticsEvent(
     const device = classifyDevice(request.headers.get('user-agent') || '');
     await env.REGISTRY_DB.prepare(
       `INSERT INTO analytics_events (ts, day, kind, target, meta, visitor_key, country, device)
-       VALUES (?, ?, ?, ?, ?, '', ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(now, day, kind, cleanTarget, meta.slice(0, 80), country, device)
+      .bind(now, day, kind, cleanTarget, meta.slice(0, 80), visitorKey, country, device)
       .run();
   } catch {
     // non-fatal
@@ -470,6 +475,7 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
     nextDayRow,
     loadRows,
     loadTotalsRow,
+    growthRows,
   ] = await Promise.all([
     db
       .prepare(
@@ -641,7 +647,7 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
       .prepare(
         `SELECT target AS label, COUNT(*) AS value
          FROM analytics_events
-         WHERE kind = 'download' AND ts >= ? AND ts <= ?
+         WHERE kind = 'download' AND target NOT IN ('install.sh', 'install.ps1') AND ts >= ? AND ts <= ?
          GROUP BY target
          ORDER BY value DESC
          LIMIT 10`
@@ -823,7 +829,34 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
       )
       .bind(startMs, endMs)
       .first<{ loads: number; fails: number; medianMs: number | null }>(),
+    // Downloads, X shares and unlocks, in this range and since the start.
+    // A row without a visitor id (older rows, terminal installs) counts as one person.
+    // Older rows for the install scripts are left out: fetching a script is not a download.
+    db
+      .prepare(
+        `WITH e AS (
+           SELECT CASE WHEN kind = 'early_access_unlock' THEN target ELSE kind END AS action,
+                  COALESCE(NULLIF(visitor_key, ''), '#' || id) AS person,
+                  ts >= ? AND ts <= ? AS recent
+           FROM analytics_events
+           WHERE kind IN ('download', 'x_share', 'early_access_unlock')
+             AND target NOT IN ('install.sh', 'install.ps1')
+         )
+         SELECT action,
+                SUM(recent) AS times,
+                COUNT(DISTINCT CASE WHEN recent THEN person END) AS people,
+                COUNT(DISTINCT person) AS peopleEver
+         FROM e
+         GROUP BY action`
+      )
+      .bind(startMs, endMs)
+      .all<{ action: string; times: number; people: number; peopleEver: number }>(),
   ]);
+
+  const growth = (action: string) => {
+    const row = growthRows.results.find((r) => r.action === action);
+    return { times: row?.times || 0, people: row?.people || 0, peopleEver: row?.peopleEver || 0 };
+  };
 
   // Compute area bitmask counts
   const areaCounts = ANALYTICS_AREAS.map((label, idx) => {
@@ -942,6 +975,12 @@ async function buildAnalyticsReport(env: AnalyticsEnv, rangeParam: string) {
     },
     searches: topSearchRows.results,
     missedSearches: missedSearchRows.results,
+    growth: {
+      downloads: growth('download'),
+      xPosts: growth('x-post'),
+      xShares: growth('x_share'),
+      invites: growth('invite'),
+    },
     acquisition: {
       downloads: downloadRows.results,
       unlocks: unlockRows.results,

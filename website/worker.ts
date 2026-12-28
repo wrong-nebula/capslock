@@ -100,7 +100,7 @@ if [ "$OS" = "Darwin" ]; then
   VERSION="${MACOS_VERSION}"
   ZIP_NAME="${MACOS_ZIP_NAME}"
   echo "Downloading CAPSLOCK v$VERSION for macOS (Apple Silicon)..."
-  curl -fSL --progress-bar "$ORIGIN/downloads/$ZIP_NAME" -o "$TMP_DIR/$ZIP_NAME"
+  curl -fSL --progress-bar "$ORIGIN/downloads/$ZIP_NAME?via=installer" -o "$TMP_DIR/$ZIP_NAME"
   verify_sha256 "$TMP_DIR/$ZIP_NAME" "$ZIP_NAME"
 
   echo "Extracting Capslock.app..."
@@ -128,7 +128,7 @@ if [ "$OS" = "Linux" ]; then
   fi
   TAR_NAME="${LINUX_TAR_NAME}"
   echo "Downloading CAPSLOCK v$VERSION for Linux / Omarchy (x86_64)..."
-  curl -fSL --progress-bar "$ORIGIN/downloads/$TAR_NAME" -o "$TMP_DIR/$TAR_NAME"
+  curl -fSL --progress-bar "$ORIGIN/downloads/$TAR_NAME?via=installer" -o "$TMP_DIR/$TAR_NAME"
   verify_sha256 "$TMP_DIR/$TAR_NAME" "$TAR_NAME"
 
   mkdir -p "$TMP_DIR/unpacked"
@@ -186,7 +186,7 @@ try {
   New-Item -ItemType Directory -Force -Path $TmpDir | Out-Null
   $ZipPath = Join-Path $TmpDir $ZipName
   Write-Host "Downloading CAPSLOCK v$Version for Windows (x64)..." -ForegroundColor Green
-  Invoke-WebRequest -UseBasicParsing -Uri "$Origin/downloads/$ZipName" -OutFile $ZipPath
+  Invoke-WebRequest -UseBasicParsing -Uri "$Origin/downloads/\${ZipName}?via=installer" -OutFile $ZipPath
 
   try {
     $Sums = (Invoke-WebRequest -UseBasicParsing -Uri "$Origin/downloads/SHA256SUMS.txt").Content -split "\`n"
@@ -397,7 +397,7 @@ export default {
     }
 
     if (url.pathname === '/install.sh' && (request.method === 'GET' || request.method === 'HEAD')) {
-      if (request.method === 'GET') bg(recordServerAnalyticsEvent(env, request, 'download', 'install.sh'));
+      // Counted when the script fetches the app, not here: people also open this file just to read it.
       const script = buildInstallScript(url.origin);
       return new Response(request.method === 'HEAD' ? null : script, {
         status: 200,
@@ -410,7 +410,6 @@ export default {
     }
 
     if (url.pathname === '/install.ps1' && (request.method === 'GET' || request.method === 'HEAD')) {
-      if (request.method === 'GET') bg(recordServerAnalyticsEvent(env, request, 'download', 'install.ps1'));
       const script = buildWindowsInstallScript(url.origin);
       return new Response(request.method === 'HEAD' ? null : script, {
         status: 200,
@@ -453,7 +452,13 @@ export default {
                 : filename.includes('linux')
                   ? 'linux-omarchy'
                   : filename;
-          bg(recordServerAnalyticsEvent(env, request, 'download', dlTarget, filename));
+          const fromInstaller = url.searchParams.get('via') === 'installer';
+          bg(
+            recordServerAnalyticsEvent(env, request, 'download', fromInstaller ? `${dlTarget}-terminal` : dlTarget, filename, {
+              visitor: url.searchParams.get('v') ?? '',
+              fromInstaller,
+            })
+          );
         }
       }
       const body = request.method === 'HEAD' ? null : (obj as R2ObjectBodyLike).body;
@@ -462,7 +467,7 @@ export default {
 
     if (url.pathname === '/api/unlock/verify-x' && request.method === 'POST') {
       try {
-        const body = (await request.json()) as { postUrl?: string };
+        const body = (await request.json()) as { postUrl?: string; visitor?: string };
         const parsed = parseXStatusURL(body.postUrl ?? '');
         if (!parsed) {
           return json(
@@ -521,7 +526,7 @@ export default {
             passNumber,
           })
         );
-        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'x-post'));
+        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'x-post', '', { visitor: String(body.visitor ?? '') }));
 
         return json({
           ok: true,
@@ -538,7 +543,7 @@ export default {
 
     if (url.pathname === '/api/unlock/verify-invite' && request.method === 'POST') {
       try {
-        const body = (await request.json()) as { code?: string };
+        const body = (await request.json()) as { code?: string; visitor?: string };
         let raw = (body.code ?? '').trim();
         if (raw.includes('/i/')) {
           raw = raw.split('/i/').pop()?.split(/[?#]/)[0] ?? raw;
@@ -563,7 +568,7 @@ export default {
             passNumber,
           })
         );
-        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'invite'));
+        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'invite', '', { visitor: String(body.visitor ?? '') }));
 
         return json({
           ok: true,

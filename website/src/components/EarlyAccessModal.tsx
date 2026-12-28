@@ -25,6 +25,7 @@ import {
 import { detectInstallTarget } from '../utils/installTarget';
 import { PostPreview } from './PostPreview';
 import { ShareAfterDownload } from './ShareAfterDownload';
+import { trackXShare, visitorId } from '../utils/analytics';
 import { isSfxEnabled, playClayUi, setSfxEnabled } from '../utils/clayUiSound';
 
 export interface EarlyAccessPass {
@@ -245,6 +246,7 @@ export function EarlyAccessModal({
     playClayUi('press');
     window.setTimeout(() => playClayUi('release'), 100);
     window.open(shareIntentUrl(post), '_blank', 'noopener,noreferrer');
+    trackXShare('unlock');
     setStep1Opened(true);
     setError('');
     window.setTimeout(() => postInputRef.current?.focus(), 220);
@@ -259,7 +261,7 @@ export function EarlyAccessModal({
       const res = await fetch('/api/unlock/verify-x', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ postUrl }),
+        body: JSON.stringify({ postUrl, visitor: visitorId() }),
       });
       const data = (await res.json()) as {
         ok: boolean;
@@ -298,7 +300,7 @@ export function EarlyAccessModal({
       const res = await fetch('/api/unlock/verify-invite', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code: inviteCode }),
+        body: JSON.stringify({ code: inviteCode, visitor: visitorId() }),
       });
       const data = (await res.json()) as {
         ok: boolean;
