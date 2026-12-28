@@ -1017,7 +1017,8 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     if (!hub) return null; // The worker answers with the 404 page.
     const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
     const filtered = feed.games.filter((g) => hub.match(g));
-    const gamesToRender = filtered.length > 0 ? filtered : feed.games;
+    // Showing every game instead is fine for a genre, but would call them all AI-made here.
+    const gamesToRender = filtered.length > 0 || hub.notAGenre ? filtered : feed.games;
     const initialQuery = (url.searchParams.get('q') || '').trim().slice(0, 80);
     return new Response(
       renderGamesDirectoryHtml(gamesToRender, today, {

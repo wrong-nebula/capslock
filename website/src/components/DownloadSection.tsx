@@ -159,6 +159,7 @@ export function DownloadSection({ onNotify, earlyAccessPass, onOpenEarlyAccess, 
                 <li><a href="/games/3d">3D &amp; WebGPU Games</a></li>
                 <li><a href="/games/racing">Racing &amp; Ghost Splits</a></li>
                 <li><a href="/games/clay">Clay Live-Slider Worlds</a></li>
+                <li><a href="/games/ai-made">AI-Made Games</a></li>
                 <li><a href="/llms.txt">Catalog for AI (/llms.txt)</a></li>
               </ul>
             </div>

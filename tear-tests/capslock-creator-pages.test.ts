@@ -81,7 +81,7 @@ test("only games with a source are marked AI-made", () => {
   expect(aiMadeLabel("constructor")).toBeNull();
   const html = renderCreatorsPageHtml(ranking, ORIGIN, "2026-12-28");
   const labelled = library.filter((g) => aiMadeLabel(g.slug)).length;
-  expect(html).toContain(`${labelled} of the games are AI-made`);
+  expect(html).toContain(`<a href="/games/ai-made">${labelled} of the games are AI-made</a>`);
   expect(html).toContain('/play/low-sun">low-sun</a> <span class="ai-made">AI-made with Claude Opus 5.6</span>');
 });
 

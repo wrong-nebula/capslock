@@ -39,6 +39,7 @@ export const IMPORTANT_PATHS = [
   '/games/3d',
   '/games/multiplayer',
   '/games/racing',
+  '/games/ai-made',
   '/play/low-sun',
   '/play/swingverse',
   '/play/earth-modded',

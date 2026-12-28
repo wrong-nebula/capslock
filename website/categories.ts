@@ -1,3 +1,4 @@
+import { AI_MADE_SLUGS } from './aiMade';
 import type { FeedGameItem } from './registry';
 
 export interface CategoryHub {
@@ -5,11 +6,14 @@ export interface CategoryHub {
   label: string;
   shortLabel: string;
   h1: string;
+  /** In the title and description, {count} becomes the number of games on the page. */
   title: string;
   description: string;
   answerSummary: string;
   keywords: string[];
   match: (game: FeedGameItem) => boolean;
+  /** True when the hub says how a game was made and not what kind of game it is. */
+  notAGenre?: boolean;
 }
 
 const wordPatterns = new Map<string, RegExp>();
@@ -141,6 +145,20 @@ export const CATEGORY_HUBS: CategoryHub[] = [
     keywords: ['indie browser games', 'itch.io html5 games', 'free indie web games', 'game jam browser games'],
     match: (g) => g.platform === 'itch' || hasAny(g, ['indie', 'itch', 'jam', 'pico', 'pixel', 'retro']),
   },
+  {
+    slug: 'ai-made',
+    label: 'AI-Made Games',
+    shortLabel: 'AI-made',
+    h1: 'AI-made browser games you can play free.',
+    title: '{count} AI-Made Browser Games You Can Play Free | CAPSLOCK',
+    description:
+      'Play {count} browser games made with AI, free and with no download. See which used Claude Opus 5.6, GPT-6.3 Astra or another AI, and how long some took.',
+    answerSummary:
+      'Every game here was made with AI and runs in your browser, free and with nothing to download. The list only has games with a source that says so, and names the AI when the source does.',
+    keywords: ['ai-made games', 'games made with ai', 'ai browser games', 'games made with claude', 'games made with gpt'],
+    match: (g) => AI_MADE_SLUGS.includes(g.slug),
+    notAGenre: true,
+  },
 ];
 
 export function findCategoryHub(slug: string): CategoryHub | null {
@@ -149,7 +167,7 @@ export function findCategoryHub(slug: string): CategoryHub | null {
 }
 
 export function inferGameCategories(game: FeedGameItem): CategoryHub[] {
-  const matched = CATEGORY_HUBS.filter((hub) => hub.match(game));
+  const matched = CATEGORY_HUBS.filter((hub) => !hub.notAGenre && hub.match(game));
   if (matched.length > 0) return matched.slice(0, 3);
   return [CATEGORY_HUBS[5]]; // Arcade fallback
 }

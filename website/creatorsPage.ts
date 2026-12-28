@@ -244,7 +244,7 @@ export function renderCreatorsPageHtml(
     <main>
       <div class="intro">
         <h1>Top browser game creators on X</h1>
-        <p>The ${ranking.length} people and small studios behind ${gamesCount} games and remixes you can play here for free. The higher their games sit in <a href="/games">our games list</a>, the higher they rank, and every extra game or remix adds to it. ${aiMadeCount} of the games are AI-made and marked that way.</p>
+        <p>The ${ranking.length} people and small studios behind ${gamesCount} games and remixes you can play here for free. The higher their games sit in <a href="/games">our games list</a>, the higher they rank, and every extra game or remix adds to it. <a href="/games/ai-made">${aiMadeCount} of the games are AI-made</a> and marked that way.</p>
         <p class="updated">Updated <time datetime="${updated}">${longDate(updated)}</time></p>
       </div>
       <ol class="makers">${ranking

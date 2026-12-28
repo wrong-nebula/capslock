@@ -1,6 +1,8 @@
 import type { FeedGameItem, GhostRow } from './registry';
 import { findProfileByAuthor, profilePath, profileType } from './creatorProfiles';
 import { usesDailySeed } from './runs';
+import { aiMadeLabel } from './aiMade';
+import { AI_MADE_CSS, AI_MADE_HUB_SLUG, aiMadeFaq, renderAiLine, renderAiMadeNotes } from './aiMadePage';
 import { findGuide, GUIDE_CSS, renderGuide, renderGuideMarkdown } from './gameGuides';
 import { CATEGORY_HUBS, hasTag, type CategoryHub } from './categories';
 import { CLAY_API_ORIGIN } from './clayTaste';
@@ -597,6 +599,7 @@ export function renderPlayMarkdown(
 ): string {
   const maker = findProfileByAuthor(game.authorHandle);
   const guide = findGuide(game.slug);
+  const aiLabel = aiMadeLabel(game.slug);
   const catLinks = categories.map((c) => `[${c.label}](${origin}/games/${c.slug})`).join(', ');
   const relLines = relatedGames
     .map((r) => `- [${r.game.title}](${origin}/play/${encodeURIComponent(r.game.slug)}) (${r.matchPct}% match): ${r.game.tagline}`)
@@ -615,6 +618,7 @@ export function renderPlayMarkdown(
       : `- **Creator:** @${game.authorHandle}`,
     `- **Platform / Genre:** ${game.genre}`,
     `- **Categories:** ${catLinks}`,
+    ...(aiLabel ? [`- **AI:** [${aiLabel}](${origin}/games/${AI_MADE_HUB_SLUG})`] : []),
     `- **Price:** Free ($0, no download required)`,
     usesDailySeed(game.slug) ? `- **Daily Seed (${today}):** Enabled` : '',
     `- **Live Physics Sliders:** ${game.hasLiveControls ? 'Supported (capslock-live.js / Clay)' : 'Standard browser game'}`,
@@ -642,6 +646,8 @@ export function renderGamesDirectoryHtml(
 ): string {
   const origin = (opts.origin || 'https://capslock.run').replace(/\/+$/, '');
   const category = opts.category ?? null;
+  const isAiMade = category?.slug === AI_MADE_HUB_SLUG;
+  const withCount = (text: string) => text.replace('{count}', String(games.length));
   const similarTo = opts.similarTo ?? null;
   const dailyChallenge = opts.dailyChallenge ?? null;
   const initialQuery = opts.initialQuery ?? '';
@@ -656,12 +662,12 @@ export function renderGamesDirectoryHtml(
   const pageTitle = similarTo
     ? `${games.length} Free Browser Games Like ${similarTo.anchor.title} (No Download) | CAPSLOCK`
     : category
-      ? category.title
+      ? withCount(category.title)
       : `${allCount} Free Browser Games You Can Play Now (No Download) | CAPSLOCK`;
   const pageDescription = similarTo
     ? `Play ${games.length} free browser games like ${similarTo.anchor.title} with no download on CAPSLOCK.`
     : category
-      ? category.description
+      ? withCount(category.description)
       : `Play ${allCount} free browser games with no download: 3D worlds, puzzles, multiplayer games and new games made with AI. Search by mood or title and start playing.`;
   const heroHeading = similarTo
     ? `Games like ${similarTo.anchor.title}`
@@ -755,14 +761,22 @@ export function renderGamesDirectoryHtml(
               text: `Yes. All ${allCount}+ games on capslock.run/games launch free directly in your browser with no download or install required. You can optionally install the native CAPSLOCK overlay for macOS, Windows, or Linux/Omarchy for one-key launch, encrypted squad voice, and 65% ghost HUD splits.`,
             },
           },
-          {
-            '@type': 'Question',
-            name: 'How does Clay.now taste matching recommend my next game?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Sign in with your Clay.now account or enter your Clay handle to analyze your published Clay experiences, drops, 3D charms, and taste neighbors. CAPSLOCK embeds your Clay taste vector with Cloudflare Workers AI and matches it semantically against every game in the directory.',
-            },
-          },
+          ...(isAiMade
+            ? aiMadeFaq(games).map(({ question, answer }) => ({
+                '@type': 'Question',
+                name: question,
+                acceptedAnswer: { '@type': 'Answer', text: answer },
+              }))
+            : [
+                {
+                  '@type': 'Question',
+                  name: 'How does Clay.now taste matching recommend my next game?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Sign in with your Clay.now account or enter your Clay handle to analyze your published Clay experiences, drops, 3D charms, and taste neighbors. CAPSLOCK embeds your Clay taste vector with Cloudflare Workers AI and matches it semantically against every game in the directory.',
+                  },
+                },
+              ]),
         ],
       },
     ],
@@ -839,6 +853,7 @@ export function renderGamesDirectoryHtml(
           <div class="card-body">
             <h3 class="card-title">${escapeHtml(g.title)}</h3>
             <p class="card-tagline">${escapeHtml(simReason || g.tagline)}</p>
+            ${isAiMade ? renderAiLine(g, escapeHtml) : ''}
           </div>
           <div class="card-foot">
             <span class="card-author">@${escapeHtml(g.authorHandle)}</span>
@@ -1412,6 +1427,7 @@ export function renderGamesDirectoryHtml(
       .spotlight-body { padding: 20px; }
       .seo-footer { grid-template-columns: 1fr; }
     }
+    ${isAiMade ? AI_MADE_CSS : ''}
   </style>
 </head>
 <body>
@@ -1571,6 +1587,8 @@ export function renderGamesDirectoryHtml(
       <p>No games match this query yet.</p>
       <button type="button" class="btn btn-secondary" id="reset-filter">Show all games</button>
     </div>
+
+    ${isAiMade ? renderAiMadeNotes(games, escapeHtml) : ''}
 
     <footer class="seo-footer">
       <div>
@@ -2435,6 +2453,7 @@ export function renderPlayPageHtml(
   const palette = buildBackdropPalette(game.slug, game.sourceKind);
   const preset = classifyPreviewPreset(game);
   const seed = hashSlug(game.slug);
+  const aiLabel = aiMadeLabel(game.slug);
   const maker = findProfileByAuthor(game.authorHandle);
   const guide = findGuide(game.slug);
 
@@ -3418,6 +3437,7 @@ export function renderPlayPageHtml(
                 `<span aria-hidden="true">·</span><a href="/games/${encodeURIComponent(c.slug)}">${escapeHtml(c.shortLabel)}</a>`
             )
             .join('')}
+          ${aiLabel ? `<span aria-hidden="true">·</span><a href="/games/${AI_MADE_HUB_SLUG}">${escapeHtml(aiLabel)}</a>` : ''}
           ${game.hasLiveControls ? '<span class="badge-live">Live sliders</span>' : ''}
         </div>
 
