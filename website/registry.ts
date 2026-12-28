@@ -1524,7 +1524,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     }
 
     if (!game) {
-      return new Response('Game not found on CAPSLOCK Play', { status: 404 });
+      return null; // The worker answers with the 404 page.
     }
 
     if (challenge && challenge.seed !== today) {
