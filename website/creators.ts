@@ -167,6 +167,11 @@ const creatorByAuthor = new Map(
   CREATORS.flatMap((creator) => (creator.authors ?? [creator.x]).map((author) => [author, creator] as const))
 );
 
+/** Finds a creator by the author handle a game has in the catalog. */
+export function findCreatorByAuthor(authorHandle: string): Creator | null {
+  return creatorByAuthor.get(authorHandle) ?? null;
+}
+
 /** Clay remixes carry "-remix-" in their address. Clay does not say publicly what they were made from. */
 export function isRemix(game: FeedGameItem): boolean {
   return game.sourceKind === 'clay' && /-remix(-|$)/.test(game.slug);

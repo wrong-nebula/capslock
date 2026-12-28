@@ -20,7 +20,7 @@ import { renderCreatorsPageHtml } from './creatorsPage';
 import { fetchPlayCounts } from './playCounts';
 import { findCreator, renderBadgePageHtml, renderBadgeSvg } from './creatorBadge';
 import { renderCreatorPageHtml } from './creatorPage';
-import { CREATOR_PROFILES, findProfile, profilePath } from './creatorProfiles';
+import { CREATOR_PROFILES, creatorPath } from './creatorProfiles';
 import { escapeHtml, renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
 import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
 import {
@@ -731,7 +731,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       `  <url><loc>${url.origin}/creators</loc><lastmod>${rankingUpdatedOn(feed.games)}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
       ...CREATOR_PROFILES.map(
         (p) =>
-          `  <url><loc>${url.origin}${profilePath(p)}</loc><lastmod>${p.checked}</lastmod><changefreq>monthly</changefreq><priority>0.80</priority></url>`
+          `  <url><loc>${url.origin}${creatorPath(p)}</loc><lastmod>${p.checked}</lastmod><changefreq>monthly</changefreq><priority>0.80</priority></url>`
       ),
     ];
     for (const hub of CATEGORY_HUBS) {
@@ -781,7 +781,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       `- [CAPSLOCK Home](${url.origin}/): Native overlay overview, HUD studio, and installers`,
       `- [Play Free Browser Games (${feed.games.length} titles)](${url.origin}/games): Instant no-download web, WebGPU, itch.io, and Clay directory with semantic search and Clay.now taste recommendations`,
       `- [Top Browser Game Creators](${url.origin}/creators): Ranking of the people on X who made the games and remixes, with their GitHub`,
-      ...CREATOR_PROFILES.map((p) => `- [${p.name}](${url.origin}${profilePath(p)}): ${p.summary}`),
+      ...CREATOR_PROFILES.map((p) => `- [${p.name}](${url.origin}${creatorPath(p)}): ${p.summary}`),
       `- [Semantic Search API](${url.origin}/api/v1/search?q=relaxing+driving): Hybrid lexical + Workers AI BGE-small embedding search`,
       `- [Unified Game Feed (capslock/0.1)](${url.origin}/api/v1/feed): JSON catalog of all public games`,
       `- [Protocol Manifest](${url.origin}/.well-known/capslock.json): Open capslock/0.1 discovery metadata`,
@@ -1038,16 +1038,19 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     });
   }
 
-  // 2e. One creator, for the few we have a sourced profile of
+  // 2e. One creator: a sourced profile for some, their games for everyone else
   if (path.startsWith('/creators/') && (request.method === 'GET' || request.method === 'HEAD')) {
-    const profile = findProfile(path.slice('/creators/'.length).replace(/\/+$/, ''));
-    if (!profile) return null; // The worker answers with the 404 page.
-    if (path !== profilePath(profile)) return Response.redirect(`${url.origin}${profilePath(profile)}`, 301);
-    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
+    const creator = findCreator(path.slice('/creators/'.length).replace(/\/+$/, ''));
+    if (!creator) return null; // The worker answers with the 404 page.
+    if (path !== creatorPath(creator)) return Response.redirect(`${url.origin}${creatorPath(creator)}`, 301);
+    const [feed, plays] = await Promise.all([
+      fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true),
+      fetchPlayCounts(env.REGISTRY_DB),
+    ]);
     const ranking = rankCreators(feed.games);
-    const index = ranking.findIndex((entry) => entry.creator.x === profile.x);
+    const index = ranking.findIndex((entry) => entry.creator === creator);
     if (index < 0) return null;
-    const html = renderCreatorPageHtml(profile, ranking, index, url.origin);
+    const html = renderCreatorPageHtml(ranking, index, url.origin, plays);
     return new Response(request.method === 'HEAD' ? null : html, {
       status: 200,
       headers: {

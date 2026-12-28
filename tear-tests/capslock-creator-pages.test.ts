@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderCreatorPageHtml } from "../website/creatorPage";
-import { CREATOR_PROFILES, findProfile, findProfileByAuthor, profilePath } from "../website/creatorProfiles";
+import { CREATOR_PROFILES, findProfile, findProfileByAuthor, creatorPath } from "../website/creatorProfiles";
 import { AI_MADE_CHECKED, AI_MADE_SLUGS, aiMadeLabel } from "../website/aiMade";
 import { CREATORS, rankCreators, rankingUpdatedOn } from "../website/creators";
 import { renderCreatorsPageHtml } from "../website/creatorsPage";
@@ -33,9 +33,10 @@ test("every profile belongs to a ranked creator and names its sources", () => {
 test("a creator page shows the summary, every note and its rank", () => {
   for (const profile of CREATOR_PROFILES) {
     const index = ranking.findIndex((e) => e.creator.x === profile.x);
-    const html = renderCreatorPageHtml(profile, ranking, index, ORIGIN);
-    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${profilePath(profile)}" />`);
-    expect(html).toContain(`#${index + 1} of ${ranking.length} creators`);
+    const html = renderCreatorPageHtml(ranking, index, ORIGIN);
+    expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${creatorPath(profile)}" />`);
+    expect(html).toContain(`<strong>#${index + 1}</strong> <span>of ${ranking.length} creators</span>`);
+    expect(html).not.toContain('name="robots"');
     expect(html.split("<section class=\"work\">").length - 1).toBe(profile.games.length);
     for (const { slug } of profile.games) expect(html).toContain(`href="/play/${slug}"`);
     expect(html).not.toContain("undefined");
@@ -48,7 +49,7 @@ test("a creator page shows the summary, every note and its rank", () => {
     expect(entity["@type"]).toBe(profile.kind === "studio" ? "Organization" : "Person");
     const peers = [...html.matchAll(/class="peer" href="([^"]+)"/g)].map((m) => m[1]);
     expect(peers.length).toBe(Math.min(6, CREATOR_PROFILES.length - 1));
-    expect(peers).not.toContain(profilePath(profile));
+    expect(peers).not.toContain(creatorPath(profile));
   }
 });
 
@@ -69,7 +70,7 @@ test("profiles are found by handle in any case and by catalog author", () => {
 
 test("the ranking links to every creator page", () => {
   const html = renderCreatorsPageHtml(ranking, ORIGIN, "2026-12-28");
-  for (const profile of CREATOR_PROFILES) expect(html).toContain(`href="${profilePath(profile)}"`);
+  for (const profile of CREATOR_PROFILES) expect(html).toContain(`href="${creatorPath(profile)}"`);
 });
 
 test("only games with a source are marked AI-made", () => {
@@ -120,4 +121,38 @@ test("one player counts once a day per game", async () => {
   expect((await fetchPlayCounts(undefined)).size).toBe(0);
   const broken: any = { prepare: () => ({ all: async () => { throw new Error("no such table"); } }) };
   expect((await fetchPlayCounts(broken)).size).toBe(0);
+});
+
+test("every other creator has a simple page that stays out of search engines", async () => {
+  const everyone: any[] = CREATORS.map((c) => ({ ...library[0], slug: `game-${c.x}`, title: `Game ${c.x}`, authorHandle: c.authors?.[0] ?? c.x }));
+  const all = rankCreators(everyone);
+  const list = renderCreatorsPageHtml(all, ORIGIN, "2026-12-29");
+  const simple = all.filter((e) => !findProfile(e.creator.x));
+  expect(simple.length).toBe(CREATORS.length - CREATOR_PROFILES.length);
+  for (const entry of simple) {
+    const { x } = entry.creator;
+    const index = all.indexOf(entry);
+    const html = renderCreatorPageHtml(all, index, ORIGIN);
+    expect(html).toContain(`<title>@${x}, Creator of Game ${x} | CAPSLOCK</title>`);
+    expect(html).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(html).toContain(`<p>@${x} made Game ${x}. Free to play in the browser.</p>`);
+    expect(html).toContain(`<strong>#${index + 1}</strong>`);
+    expect(html).toContain(`href="/play/game-${x}"`);
+    expect(html).not.toMatch(/undefined|Sources:|ProfilePage|"Person"/);
+    expect(list).toContain(`<a class="maker-name" href="${creatorPath(entry.creator)}">@${x}</a>`);
+  }
+});
+
+test("a page counts games, remixes and plays, and shares its rank", () => {
+  const make = (slug: string, over = {}) => ({ ...library[0], slug, title: slug, authorHandle: "sharifhsn", ...over });
+  const one = rankCreators([make("alpha"), make("beta-remix-1", { sourceKind: "clay" }), make("gamma-remix-2", { sourceKind: "clay" })]);
+  const html = renderCreatorPageHtml(one, 0, ORIGIN, new Map([["alpha", 1234]]));
+  expect(html).toContain("@sharifhsn made alpha and published the remixes beta-remix-1 and gamma-remix-2.");
+  expect(html).toContain("<strong>1</strong> <span>game</span>");
+  expect(html).toContain("<strong>2</strong> <span>remixes</span>");
+  expect(html).toContain("<strong>1,234</strong> <span>plays on CAPSLOCK</span>");
+  expect(renderCreatorPageHtml(one, 0, ORIGIN, new Map([["alpha", MIN_SHOWN_PLAYS - 1]]))).not.toContain("plays on CAPSLOCK");
+  const share = new URL(html.match(/href="(https:\/\/x\.com\/intent\/post[^"]+)"/)![1]!.replaceAll("&amp;", "&"));
+  expect(share.searchParams.get("text")).toBe("@sharifhsn is #1 of 1 browser game creators on CAPSLOCK");
+  expect(share.searchParams.get("url")).toBe(`${ORIGIN}/creators/sharifhsn`);
 });

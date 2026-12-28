@@ -1,5 +1,6 @@
 import type { FeedGameItem, GhostRow } from './registry';
-import { findProfileByAuthor, profilePath, profileType } from './creatorProfiles';
+import { creatorName, creatorPath, findProfile, findProfileByAuthor, profileType } from './creatorProfiles';
+import { findCreatorByAuthor } from './creators';
 import { usesDailySeed } from './runs';
 import { aiMadeLabel } from './aiMade';
 import { AI_MADE_CSS, AI_MADE_HUB_SLUG, aiMadeFaq, renderAiLine, renderAiMadeNotes } from './aiMadePage';
@@ -599,7 +600,7 @@ export function renderPlayMarkdown(
   categories: CategoryHub[],
   relatedGames: RelatedGameCard[]
 ): string {
-  const maker = findProfileByAuthor(game.authorHandle);
+  const creator = findCreatorByAuthor(game.authorHandle);
   const guide = findGuide(game.slug);
   const aiLabel = aiMadeLabel(game.slug);
   const catLinks = categories.map((c) => `[${c.label}](${origin}/games/${c.slug})`).join(', ');
@@ -615,8 +616,8 @@ export function renderPlayMarkdown(
     `- **Play directly (no download):** ${game.playUrl}`,
     `- **Open in CAPSLOCK native overlay:** \`${game.portalUri}\``,
     `- **Remix in Clay:** ${game.remixUrl}`,
-    maker
-      ? `- **Creator:** [${maker.name}](${origin}${profilePath(maker)}) (@${maker.x})`
+    creator
+      ? `- **Creator:** [${creatorName(creator)}](${origin}${creatorPath(creator)})${findProfile(creator.x) ? ` (@${creator.x})` : ''}`
       : `- **Creator:** @${game.authorHandle}`,
     `- **Platform / Genre:** ${game.genre}`,
     `- **Categories:** ${catLinks}`,
@@ -2457,6 +2458,7 @@ export function renderPlayPageHtml(
   const seed = hashSlug(game.slug);
   const aiLabel = aiMadeLabel(game.slug);
   const maker = findProfileByAuthor(game.authorHandle);
+  const creator = findCreatorByAuthor(game.authorHandle);
   const guide = findGuide(game.slug);
 
   const challenge = opts.challenge ?? null;
@@ -2503,7 +2505,7 @@ export function renderPlayPageHtml(
         author: {
           '@type': maker ? profileType(maker) : 'Person',
           ...(maker
-            ? { '@id': `${origin}${profilePath(maker)}#person`, name: maker.name, url: `${origin}${profilePath(maker)}` }
+            ? { '@id': `${origin}${creatorPath(maker)}#person`, name: maker.name, url: `${origin}${creatorPath(maker)}` }
             : { name: `@${game.authorHandle}` }),
         },
         offers: {
@@ -3432,7 +3434,7 @@ export function renderPlayPageHtml(
         </div>
 
         <div class="meta-line">
-          ${maker ? `<a href="${profilePath(maker)}">${escapeHtml(maker.name)}</a>` : `<span>@${escapeHtml(game.authorHandle)}</span>`}
+          ${creator ? `<a href="${creatorPath(creator)}">${escapeHtml(creatorName(creator))}</a>` : `<span>@${escapeHtml(game.authorHandle)}</span>`}
           ${categories
             .map(
               (c) =>
@@ -3510,7 +3512,7 @@ export function renderPlayPageHtml(
         ${canPost ? renderDailyBoard(game.slug, opts.board ?? [], !challenge || challenge.seed === today, escapeHtml) : ''}
       </div>
     </article>
-    ${guide ? renderGuide(guide, game.title, maker && { name: maker.name, path: profilePath(maker) }, escapeHtml) : ''}
+    ${guide ? renderGuide(guide, game.title, maker && { name: maker.name, path: creatorPath(maker) }, escapeHtml) : ''}
     ${relatedHtml}
   </main>
 

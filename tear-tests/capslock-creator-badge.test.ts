@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { badgeSnippets, findCreator, LAST_RANK_ON_BADGE, renderBadgePageHtml, renderBadgeSvg } from "../website/creatorBadge";
+import { creatorPath } from "../website/creatorProfiles";
 import { CREATORS, rankCreators } from "../website/creators";
 import { renderCreatorsPageHtml } from "../website/creatorsPage";
 import { handleRegistryRoutes } from "../website/registry";
@@ -33,8 +34,7 @@ test("every creator's badge links to a place that exists", () => {
   expect(ids.length).toBe(CREATORS.length);
   for (const creator of CREATORS) {
     const { link, image, html, markdown } = badgeSnippets(creator, ORIGIN);
-    if (link.includes("#")) expect(ids).toContain(link.split("#")[1]!);
-    else expect(link).toStartWith(`${ORIGIN}/creators/`);
+    expect(link).toBe(`${ORIGIN}${creatorPath(creator)}`);
     expect(findCreator(image.match(/\/badge\/(.+)\.svg$/)![1]!)).toBe(creator);
     expect(html).toContain(link);
     expect(markdown).toContain(image);
