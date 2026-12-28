@@ -2621,6 +2621,7 @@ img {
 }
 
 .ea-error {
+  scroll-margin-bottom: 26px;
   margin: 10px 0 0;
   font-size: 0.83rem;
   color: #dc2626;
@@ -2783,12 +2784,123 @@ img {
 
 @media (max-width: 600px) {
   .ea-backdrop {
-    padding: 12px;
+    padding: 10px 12px;
   }
 
   .ea-modal {
-    padding: 18px;
+    padding: 14px 16px 16px;
     border-radius: 24px;
+  }
+
+  .ea-modal-top {
+    margin-bottom: 10px;
+  }
+
+  /* The pass takes one row, so both steps fit on an iPhone without scrolling.
+     The lines hidden here repeat the badge above and the text below. */
+  .ea-toy-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 14px 9px 10px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+  }
+
+  .ea-toy-row {
+    flex: 1;
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .ea-pass-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  /* An unlocked pass drops the icon to leave room for the member's handle. */
+  .ea-toy-card[data-member='true'] {
+    padding-left: 14px;
+  }
+
+  .ea-toy-card[data-member='true'] .ea-pass-icon,
+  .ea-toy-kicker,
+  .ea-toy-meta {
+    display: none;
+  }
+
+  .ea-toy-name {
+    overflow: hidden;
+    font-size: 0.92rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ea-toy-swatches {
+    flex: none;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .ea-swatch-dot {
+    position: relative;
+    width: 18px;
+    height: 18px;
+  }
+
+  .ea-swatch-dot::after {
+    content: '';
+    position: absolute;
+    inset: -13px -4px;
+  }
+
+  .ea-title {
+    margin-bottom: 4px;
+    font-size: 1.3rem;
+  }
+
+  .ea-optional {
+    margin: 0 0 10px;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+
+  .ea-mode-tabs {
+    display: flex;
+    margin-bottom: 12px;
+  }
+
+  .ea-mode-tabs .segmented-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* The question right below says the same. Screen readers still get it. */
+  .ea-step-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ea-form .ea-post-preview {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .ea-form .ea-post-preview small {
+    margin-top: 2px;
+    font-size: 0.75rem;
+  }
+
+  .ea-unlocked-head,
+  .ea-install-tabs {
+    margin-bottom: 12px;
   }
 
   .ea-gate-card {
@@ -2802,7 +2914,7 @@ img {
 
   .ea-vibe-chips {
     display: flex;
-    width: 100%;
+    flex: 1;
     margin-left: 0;
     gap: 6px;
   }
@@ -2824,6 +2936,62 @@ img {
   /* The label takes two lines here, so keep it narrow enough for the icon to sit beside it. */
   .ea-download-btn span {
     max-width: 23ch;
+  }
+}
+
+/* Leaves room for the longest theme name. */
+@media (max-width: 429px) {
+  .ea-toy-card,
+  .ea-toy-row {
+    gap: 8px;
+  }
+
+  .ea-pass-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .ea-toy-name {
+    font-size: 0.82rem;
+    letter-spacing: -0.03em;
+  }
+
+  .ea-toy-swatches {
+    gap: 4px;
+  }
+
+  .ea-swatch-dot::after {
+    inset: -13px -2px;
+  }
+}
+
+@media (max-width: 359px) {
+  .ea-badge,
+  .ea-mode-tabs .segmented-btn {
+    white-space: nowrap;
+  }
+
+  .ea-mode-tabs .segmented-btn {
+    padding-inline: 8px;
+  }
+
+  .ea-sfx-btn span {
+    display: none;
+  }
+}
+
+/* The shortest iPhones (SE, mini): the steps matter more than the pass preview. */
+@media (max-width: 600px) and (max-height: 620px) {
+  .ea-backdrop {
+    padding-block: 6px;
+  }
+
+  .ea-modal-top {
+    margin-bottom: 8px;
+  }
+
+  .ea-toy-card {
+    display: none;
   }
 }
 
