@@ -32,13 +32,13 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SITE_DOMAIN = 'capslock.run';
 const DOMAIN_PROPERTY = `sc-domain:${SITE_DOMAIN}`;
 const URL_PREFIX_PROPERTY = `https://${SITE_DOMAIN}/`;
-const IMPORTANT_PATHS = [
+export const IMPORTANT_PATHS = [
   '/',
   '/games',
   '/creators',
-  '/games/3d-webgpu',
+  '/games/3d',
   '/games/multiplayer',
-  '/games/driving-racing',
+  '/games/racing',
   '/play/low-sun',
   '/play/swingverse',
   '/play/earth-modded',
