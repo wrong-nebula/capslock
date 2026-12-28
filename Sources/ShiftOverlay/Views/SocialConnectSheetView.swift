@@ -312,7 +312,7 @@ struct SocialConnectSheetView: View {
         }
     }
 
-    // MARK: - 3. Steam Friends Connect
+    // MARK: - 3. Steam sign-in, library and friends
 
     private var steamSection: some View {
         let profile = store.socialProfile(for: .steam)
@@ -323,27 +323,56 @@ struct SocialConnectSheetView: View {
                     .foregroundStyle(profile != nil ? palette.terminalGreen : palette.secondaryText)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text("Steam Friends")
+                        Text("Steam")
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(palette.primaryText)
                         if let profile {
                             statusBadge("\(profile.handle) · \(profile.authSource)", active: true)
                         } else {
-                            statusBadge("Auto-detects loginusers.vdf", active: false)
+                            statusBadge("Not connected", active: false)
                         }
                     }
-                    Text("Live Steam friend roster, real avatars & real-time In-Game lobby joins")
+                    Text(steamSummary)
                         .font(.system(size: 11.5))
                         .foregroundStyle(palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                Button(showSteamKeyInput ? "Hide Key" : "Web API Key") {
-                    showSteamKeyInput.toggle()
+                if store.canDisconnectSteam {
+                    Button("Disconnect") {
+                        store.disconnectSocial(.steam)
+                    }
+                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
                 }
-                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                if !store.isSteamSignedIn {
+                    Button("Sign in with Steam") {
+                        store.signInWithSteam()
+                    }
+                    .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+                    .disabled(store.isSyncingSocial)
+                }
             }
 
-            if showSteamKeyInput {
+            HStack(spacing: 14) {
+                if store.steamLibrary?.visible == false {
+                    steamLink("Show my games in Steam settings", "https://steamcommunity.com/my/edit/settings")
+                }
+                if !store.isSteamSignedIn {
+                    Button(showSteamKeyInput ? "Hide key" : "Use my own Steam key") {
+                        showSteamKeyInput.toggle()
+                    }
+                    .buttonStyle(.plain)
+                    .font(ShiftTypography.mono(10.5, weight: .medium))
+                    .foregroundStyle(palette.mutedText)
+                }
+                steamLink("Privacy", "https://capslock.run/privacy")
+                Text("Not affiliated with Valve")
+                    .font(ShiftTypography.mono(10.5))
+                    .foregroundStyle(palette.mutedText)
+                Spacer()
+            }
+
+            if showSteamKeyInput && !store.isSteamSignedIn {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         TextField("SteamID64 (auto-detected if Steam installed)", text: $steamIDInput)
@@ -375,12 +404,12 @@ struct SocialConnectSheetView: View {
                             .overlay {
                                 RoundedRectangle(cornerRadius: 6).strokeBorder(palette.cardBorder, lineWidth: 1)
                             }
-                        Button("Connect Steam") {
+                        Button("Use this key") {
                             store.connectSteam(apiKey: steamAPIKey, manualSteamID: steamIDInput)
                             steamAPIKey = ""
                             showSteamKeyInput = false
                         }
-                        .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+                        .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
                     }
                 }
             }
@@ -391,6 +420,24 @@ struct SocialConnectSheetView: View {
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(profile != nil ? palette.terminalGreenBorder : palette.cardBorder, lineWidth: 1)
         }
+    }
+
+    private var steamSummary: String {
+        if store.isLoadingSteamLibrary { return "Loading your Steam library..." }
+        guard let library = store.steamLibrary else { return "Shows every game you own on Steam and what your friends are playing" }
+        return library.visible
+            ? "\(library.games.count) games in your library, under Play > Steam & Mac"
+            : "Your Steam settings hide your games. Set Game details to Public, then sync again."
+    }
+
+    private func steamLink(_ title: String, _ address: String) -> some View {
+        Button(title) {
+            if let url = URL(string: address) { NSWorkspace.shared.open(url) }
+        }
+        .buttonStyle(.plain)
+        .font(ShiftTypography.mono(10.5, weight: .medium))
+        .foregroundStyle(palette.mutedText)
+        .underline()
     }
 
     // MARK: - 4. Discord Rich Presence + shift:// Invite Codes

@@ -68,7 +68,7 @@ struct WorldsPanelView: View {
         case .all:
             base = localAndNative
         case .favorites:
-            base = localAndNative.filter { store.isFavorite($0.id) }
+            base = (localAndNative + store.steamLibraryItems).filter { store.isFavorite($0.id) }
         case .steam:
             base = localAndNative.filter { $0.surface == .steam }
         case .enginesVR:
@@ -79,6 +79,12 @@ struct WorldsPanelView: View {
             base = []
         }
         return sortLocalExperiences(base)
+    }
+
+    /// Steam games the player owns but has not installed. The list arrives most recently played first.
+    private var uninstalledSteamGames: [ExperienceItem] {
+        guard selectedFilter == .steam else { return [] }
+        return store.librarySort == .alphabetical ? sortLocalExperiences(store.steamLibraryItems) : store.steamLibraryItems
     }
 
     var body: some View {
@@ -417,6 +423,22 @@ struct WorldsPanelView: View {
                             }
                         }
 
+                        if !uninstalledSteamGames.isEmpty {
+                            VStack(alignment: .leading, spacing: 11) {
+                                Text("IN YOUR STEAM LIBRARY · \(uninstalledSteamGames.count) NOT INSTALLED")
+                                    .font(ShiftTypography.mono(10.5, weight: .bold))
+                                    .tracking(0.9)
+                                    .foregroundStyle(palette.mutedText)
+
+                                LazyVGrid(columns: gridColumns, spacing: 14) {
+                                    ForEach(uninstalledSteamGames) { exp in
+                                        PlayLocalCoverTileView(store: store, exp: exp)
+                                            .id(exp.id)
+                                    }
+                                }
+                            }
+                        }
+
                         if selectedFilter == .favorites && filteredWebEntries.isEmpty && filteredLocalExperiences.isEmpty {
                             VStack(spacing: 8) {
                                 Image(systemName: "star")
@@ -457,6 +479,7 @@ struct WorldsPanelView: View {
                 .onChange(of: store.librarySort) { _, _ in syncOrderedPlayIDs() }
                 .onChange(of: store.playableWebEntries.count) { _, _ in syncOrderedPlayIDs() }
                 .onChange(of: store.experiences.count) { _, _ in syncOrderedPlayIDs() }
+                .onChange(of: store.steamLibraryItems.count) { _, _ in syncOrderedPlayIDs() }
                 .onChange(of: store.focusedPlayItemID) { _, newID in
                     // Instant keyboard/gamepad grid scroll — zero lag on high-frequency D-pad / arrow nav
                     if let newID {
@@ -572,6 +595,7 @@ struct WorldsPanelView: View {
         ids.append(contentsOf: filteredWebEntries.map(\.id))
         if selectedFilter != .all {
             ids.append(contentsOf: filteredLocalExperiences.map(\.id))
+            ids.append(contentsOf: uninstalledSteamGames.map(\.id))
         }
         store.orderedPlayItemIDs = ids
         if let cur = store.focusedPlayItemID, !ids.contains(cur) {
@@ -757,11 +781,11 @@ private enum PlayTileChrome {
         .help(isFavorite ? "Remove Favorite" : "Add to Favorites")
     }
 
-    static func quickPlayPill(palette: ShiftPalette, action: @escaping () -> Void) -> some View {
+    static func quickPlayPill(palette: ShiftPalette, installs: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: "play.fill").font(.system(size: 8.5, weight: .bold))
-                Text("PLAY").font(ShiftTypography.mono(9.5, weight: .bold))
+                Image(systemName: installs ? "arrow.down" : "play.fill").font(.system(size: 8.5, weight: .bold))
+                Text(installs ? "INSTALL" : "PLAY").font(ShiftTypography.mono(9.5, weight: .bold))
             }
             .foregroundStyle(palette.terminalGreenInk)
             .padding(.horizontal, 8.5)
@@ -1003,7 +1027,7 @@ private struct PlayRailTileView: View {
                     if isRunning {
                         PlayTileChrome.runningBadge(palette: palette)
                     } else {
-                        PlayTileChrome.glassTag(exp.surface.shortName.uppercased())
+                        PlayTileChrome.glassTag(exp.sourceLabel.uppercased())
                     }
 
                     Spacer()
@@ -1229,7 +1253,7 @@ private struct PlayLocalCoverTileView: View {
                     if isRunning {
                         PlayTileChrome.runningBadge(palette: palette)
                     } else {
-                        PlayTileChrome.glassTag(exp.surface.shortName.uppercased())
+                        PlayTileChrome.glassTag(exp.sourceLabel.uppercased())
                     }
 
                     Spacer()
@@ -1237,7 +1261,7 @@ private struct PlayLocalCoverTileView: View {
                     if active {
                         HStack(spacing: 5) {
                             PlayTileChrome.quickStarButton(store: store, palette: palette, gameID: exp.id, title: exp.title, isFavorite: st.isFavorite)
-                            PlayTileChrome.quickPlayPill(palette: palette) {
+                            PlayTileChrome.quickPlayPill(palette: palette, installs: exp.needsInstall) {
                                 store.launchExperience(exp)
                                 store.recordGameLaunch(gameID: exp.id, title: exp.title, filePath: exp.filePath, isWeb: false)
                             }

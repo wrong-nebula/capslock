@@ -4,6 +4,7 @@ import Foundation
 /// Universal macOS game, emulator, modpack, cloud & engine scanner:
 /// Discovers locally installed games & projects across:
 /// - Native macOS / Apple Arcade / App Store games (/Applications & ~/Applications via LSApplicationCategoryType)
+/// - Epic Games Launcher and Battle.net installs
 /// - Heroic Games Launcher (Epic Games + GOG + Amazon libraries via legendary_library.json / gog_library.json)
 /// - CrossOver & Whisky Windows bottles (Apple Silicon GPTK)
 /// - Minecraft Modrinth & Prism Launcher instances
@@ -13,7 +14,11 @@ import Foundation
 struct UniversalGameLibraryScanner: Sendable {
     func discoverAll() -> [ExperienceItem] {
         var found: [ExperienceItem] = []
-        found.append(contentsOf: discoverNativeMacGames())
+        found.append(contentsOf: EpicLibraryScanner().discoverInstalledGames())
+        found.append(contentsOf: BattleNetLibraryScanner().discoverInstalledGames())
+        // The same app can also turn up in Applications; the store entry wins.
+        let storeApps = Set(found.compactMap(\.filePath))
+        found.append(contentsOf: discoverNativeMacGames().filter { !storeApps.contains($0.filePath ?? "") })
         found.append(contentsOf: discoverHeroicGames())
         found.append(contentsOf: discoverWindowsBottles())
         found.append(contentsOf: discoverMinecraftInstances())

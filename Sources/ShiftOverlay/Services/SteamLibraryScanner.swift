@@ -2,26 +2,37 @@ import AppKit
 import Foundation
 
 struct SteamLibraryScanner: Sendable {
-    func discoverInstalledGames() -> [ExperienceItem] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let steamAppsDir = home
-            .appendingPathComponent("Library")
-            .appendingPathComponent("Application Support")
-            .appendingPathComponent("Steam")
-            .appendingPathComponent("steamapps")
+    var steamDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/Steam")
 
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: steamAppsDir,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) else {
-            return []
+    /// Steam's own folder plus every other drive the player installs games to.
+    func libraryFolders() -> [URL] {
+        var folders = [steamDirectory]
+        let list = steamDirectory.appendingPathComponent("steamapps/libraryfolders.vdf")
+        if let text = try? String(contentsOf: list, encoding: .utf8),
+           let pattern = try? NSRegularExpression(pattern: "\"path\"\\s+\"((?:[^\"\\\\]|\\\\.)+)\"", options: [.caseInsensitive]) {
+            for match in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                guard let range = Range(match.range(at: 1), in: text) else { continue }
+                let path = text[range].replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\\\", with: "\\")
+                folders.append(URL(fileURLWithPath: path))
+            }
         }
+        var seen: Set<String> = []
+        return folders.filter { seen.insert($0.resolvingSymlinksInPath().path).inserted }
+    }
 
-        let manifests = contents.filter {
+    func discoverInstalledGames() -> [ExperienceItem] {
+        let manifests = libraryFolders().flatMap { folder in
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder.appendingPathComponent("steamapps"),
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            )) ?? []
+        }.filter {
             $0.lastPathComponent.hasPrefix("appmanifest_") && $0.pathExtension == "acf"
         }
 
+        var seen: Set<String> = []
         var items: [ExperienceItem] = []
         for fileURL in manifests {
             guard let text = try? String(contentsOf: fileURL, encoding: .utf8),
@@ -29,13 +40,13 @@ struct SteamLibraryScanner: Sendable {
                   let name = extractACFValue(key: "name", from: text) else {
                 continue
             }
+            guard seen.insert(appID).inserted else { continue }
 
             if name.lowercased().contains("steamworks common redistributables") {
                 continue
             }
 
-            let libCache = home
-                .appendingPathComponent("Library/Application Support/Steam/appcache/librarycache")
+            let libCache = steamDirectory.appendingPathComponent("appcache/librarycache")
             let localHeaderCandidates = [
                 libCache.appendingPathComponent("\(appID)_header.jpg").path,
                 libCache.appendingPathComponent("\(appID)_library_hero.jpg").path
@@ -66,10 +77,7 @@ struct SteamLibraryScanner: Sendable {
 
     func isSteamInstalled() -> Bool {
         FileManager.default.fileExists(atPath: "/Applications/Steam.app") ||
-        FileManager.default.fileExists(
-            atPath: FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/Steam").path
-        )
+        FileManager.default.fileExists(atPath: steamDirectory.path)
     }
 
     @MainActor

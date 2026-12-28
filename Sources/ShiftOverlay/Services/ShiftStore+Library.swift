@@ -200,6 +200,11 @@ extension ShiftStore {
     }
 
     func recordGameLaunch(gameID: String, title: String, filePath: String? = nil, isWeb: Bool = false) {
+        // Asking Steam to install a game is not playing it.
+        if steamLibraryItems.contains(where: { $0.id == gameID }) {
+            if autoHideOnLaunch { onDismissOverlay?() }
+            return
+        }
         var entry = stats(for: gameID)
         entry.launchCount += 1
         entry.lastPlayedAt = Date()
@@ -264,7 +269,7 @@ extension ShiftStore {
             id: exp.id,
             title: exp.title,
             subtitle: exp.subtitle,
-            platformLabel: exp.surface.displayName.uppercased(),
+            platformLabel: (exp.surface == .steam ? exp.sourceLabel : exp.surface.displayName).uppercased(),
             genreOrBadge: exp.isLocalDiscovery ? "Installed Locally" : exp.badge,
             artworkStyle: Self.artworkStyleFor(surface: exp.surface),
             artworkName: exp.artworkName,
@@ -380,6 +385,9 @@ extension ShiftStore {
         for exp in experiences {
             allByID[exp.id] = makeDetailTarget(for: exp)
         }
+        for exp in steamLibraryItems where stats(for: exp.id).lastPlayedAt != nil && allByID[exp.id] == nil {
+            allByID[exp.id] = makeDetailTarget(for: exp)
+        }
 
         let candidates = allByID.values.filter { target in
             isGameRunning(target.id) || stats(for: target.id).lastPlayedAt != nil
@@ -420,7 +428,7 @@ extension ShiftStore {
         if let web = webEntry(withID: id) {
             launchPlayableWeb(web)
             recordGameLaunch(gameID: web.id, title: web.title, filePath: nil, isWeb: true)
-        } else if let exp = experiences.first(where: { $0.id == id }) {
+        } else if let exp = localExperience(withID: id) {
             launchExperience(exp)
             recordGameLaunch(gameID: exp.id, title: exp.title, filePath: exp.filePath, isWeb: false)
         }
@@ -430,7 +438,7 @@ extension ShiftStore {
         guard let id = focusedPlayItemID ?? orderedPlayItemIDs.first else { return }
         if let web = webEntry(withID: id) {
             openGameDetail(for: web)
-        } else if let exp = experiences.first(where: { $0.id == id }) {
+        } else if let exp = localExperience(withID: id) {
             openGameDetail(for: exp)
         }
     }
@@ -440,7 +448,7 @@ extension ShiftStore {
         guard let id = targetID else { return }
         if let web = webEntry(withID: id) {
             toggleFavorite(web.id, title: web.title)
-        } else if let exp = experiences.first(where: { $0.id == id }) {
+        } else if let exp = localExperience(withID: id) {
             toggleFavorite(exp.id, title: exp.title)
         }
     }

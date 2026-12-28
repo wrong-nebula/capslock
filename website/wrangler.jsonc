@@ -26,6 +26,7 @@
       "/r/*",
       "/games",
       "/games/*",
+      "/privacy",
       "/analytics",
       "/analytics/*",
       "/hosted/*",

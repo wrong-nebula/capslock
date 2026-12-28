@@ -640,7 +640,7 @@ extension ShiftStore {
                 finishTrace(cleaned, tier: .t2SemanticBridge, start: start, outcome: "Launched \(web.title) (\(web.platform.displayName))")
                 return
             }
-            if let exp = experiences.first(where: { $0.title.lowercased().contains(query) }) {
+            if let exp = (experiences + steamLibraryItems).first(where: { $0.title.lowercased().contains(query) }) {
                 launchExperience(exp)
                 recordGameLaunch(gameID: exp.id, title: exp.title, filePath: exp.filePath, isWeb: false)
                 glideBridge.recordReversibleLaunch(command: cleaned, openedURL: exp.launchURL?.absoluteString)

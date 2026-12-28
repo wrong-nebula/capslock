@@ -1567,7 +1567,7 @@ export function renderGamesDirectoryHtml(
       </div>
       <div>
         <h2>What we count</h2>
-        <p>We count which games get played, for how long, how well they load, and what people search for, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing.</p>
+        <p>We count which games get played, for how long, how well they load, and what people search for, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing. <a href="/privacy">Privacy</a></p>
       </div>
     </footer>
   </div>

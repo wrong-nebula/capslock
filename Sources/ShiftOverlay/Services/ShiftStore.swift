@@ -121,6 +121,10 @@ final class ShiftStore {
     var socialAccounts: [String: SocialAccountProfile] = [:]
     var discoveredCandidates: [DiscoveredFriendCandidate] = []
     var isSyncingSocial: Bool = false
+    var pendingSteamSignIn: SteamAccountService.PendingSignIn?
+    var steamLibrary: SteamLibrarySnapshot?
+    var steamLibraryItems: [ExperienceItem] = []
+    var isLoadingSteamLibrary = false
     var discordRPCEnabled: Bool = true
     var isDiscordRPCConnected: Bool = false
     var socialLastSyncAt: Date? = nil
@@ -192,6 +196,7 @@ final class ShiftStore {
     let socialKeychain = SocialKeychainService()
     let githubSocialService = GitHubSocialService()
     let steamSocialService = SteamSocialService()
+    let steamAccountService = SteamAccountService()
     let discordRPCService = DiscordRPCService()
     let socialPersistence = SocialGraphPersistenceService()
     let blueskySocialService = BlueskySocialService()
@@ -398,7 +403,7 @@ final class ShiftStore {
                 topProvider: { frecentTopCommands }
             )
             // Library games show up once you search, or once you have used them.
-            .filter { $0.actionTag != "launch_catalog" || commandFrecency[$0.id] != nil }
+            .filter { !["launch_catalog", "install_steam"].contains($0.actionTag) || commandFrecency[$0.id] != nil }
         }
 
         return searchCoordinator.search(
@@ -421,6 +426,8 @@ final class ShiftStore {
         hasher.combine(pendingApprovalCount)
         hasher.combine(friends.count)
         hasher.combine(experiences.count)
+        hasher.combine(steamLibraryItems.count)
+        hasher.combine(steamLibrary?.fetchedAt)
         hasher.combine(catalogGames.count)
         hasher.combine(catalogUpdatedAt)
         hasher.combine(userExtensions.count)
@@ -556,6 +563,7 @@ final class ShiftStore {
             self.recomputeRecommendations()
             self.rebuildContinuePlayingTargets()
             self.isScanningDisk = false
+            self.refreshSteamLibraryIfOld()
 
             let ueOnline = await unreal.probeRemoteControlAPI()
             let obsOnline = await external.probeLocalTCPPort(4455)
@@ -935,8 +943,13 @@ final class ShiftStore {
             _ = unrealScanner.openProject(at: path)
             postBanner("Opening Unreal project \(exp.title)")
         } else if let url = exp.launchURL {
-            NSWorkspace.shared.open(url)
-            postBanner("Launching \(exp.title) (\(exp.surface.shortName))")
+            if !NSWorkspace.shared.open(url) {
+                postBanner("Could not open \(exp.title). Is \(exp.sourceLabel) installed?")
+            } else if exp.needsInstall {
+                postBanner("Opening Steam to install \(exp.title)")
+            } else {
+                postBanner("Launching \(exp.title) (\(exp.sourceLabel))")
+            }
         } else {
             postBanner("Switched active context → \(exp.title)")
         }
@@ -1015,8 +1028,8 @@ final class ShiftStore {
             toggleAgentParty(command.targetID)
         case "join_friend":
             joinFriend(command.targetID)
-        case "launch_exp":
-            if let exp = experiences.first(where: { $0.id == command.targetID }) {
+        case "launch_exp", "install_steam":
+            if let exp = localExperience(withID: command.targetID) {
                 launchExperience(exp)
             }
         case "launch_catalog":
@@ -1260,7 +1273,7 @@ final class ShiftStore {
             ))
         }
 
-        for exp in experiences {
+        for exp in experiences + steamLibraryItems {
             commands.append(ShiftCommand(
                 id: "exp-\(exp.id)",
                 title: exp.title,
@@ -1270,7 +1283,7 @@ final class ShiftStore {
                 badge: exp.isLocalDiscovery ? "LOCAL" : exp.badge.uppercased(),
                 shortcutHint: nil,
                 targetID: exp.id,
-                actionTag: "launch_exp"
+                actionTag: exp.needsInstall ? "install_steam" : "launch_exp"
             ))
         }
 
@@ -1870,6 +1883,7 @@ final class ShiftStore {
     private func mergeDiscoveredExperiences(steam: [ExperienceItem], unreal: [ExperienceItem], universal: [ExperienceItem]) {
         let nonLocal = experiences.filter { !$0.isLocalDiscovery }
         experiences = unreal + steam + universal + nonLocal
+        rebuildSteamLibraryItems()
     }
 
     private func refreshIntegrationStatuses() {

@@ -5,6 +5,7 @@ import {
   type R2BucketRWLike,
 } from './registry';
 import type { WorkersAiLike } from './embeddings';
+import { handleSteamRoutes } from './steam';
 import { handleAnalyticsRoutes, recordServerAnalyticsEvent, recordTrafficHit } from './analytics';
 
 interface R2ObjectBodyLike {
@@ -29,6 +30,7 @@ interface Env {
   ANALYTICS_ADMIN_GITHUB?: string;
   CAPSLOCK_SEARCH_CONSOLE?: string;
   CLAY_SEARCH_CONSOLE?: string;
+  STEAM_WEB_API_KEY?: string;
 }
 
 interface ExecutionContextLike {
@@ -349,6 +351,9 @@ export default {
         });
       }
     }
+
+    const steamResp = await handleSteamRoutes(request, env);
+    if (steamResp) return steamResp;
 
     const analyticsResp = await handleAnalyticsRoutes(request, env);
     if (analyticsResp) return analyticsResp;

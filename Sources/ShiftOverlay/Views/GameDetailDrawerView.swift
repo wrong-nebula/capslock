@@ -28,6 +28,7 @@ struct GameDetailDrawerView: View {
     private var palette: ShiftPalette { store.palette }
     private var gameStats: GameLibraryStats { store.stats(for: target.id) }
     private var isRunning: Bool { store.isGameRunning(target.id) }
+    private var needsInstall: Bool { target.localExperience?.needsInstall == true }
 
     /// Shorter while trimming, so the clip and its Save button fit without scrolling.
     private var headerHeight: CGFloat { editingClip != nil && selectedTab == .media ? 112 : 186 }
@@ -223,9 +224,9 @@ struct GameDetailDrawerView: View {
                     store.focusOrLaunchGame(target)
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: isRunning ? "arrow.up.forward.app.fill" : "play.fill")
+                        Image(systemName: isRunning ? "arrow.up.forward.app.fill" : (needsInstall ? "arrow.down.circle.fill" : "play.fill"))
                             .font(.system(size: 11, weight: .bold))
-                        Text(isRunning ? "SWITCH TO GAME" : "PLAY NOW")
+                        Text(isRunning ? "SWITCH TO GAME" : (needsInstall ? "INSTALL ON STEAM" : "PLAY NOW"))
                             .font(ShiftTypography.mono(12, weight: .bold))
                     }
                     .frame(maxWidth: .infinity)
@@ -237,7 +238,7 @@ struct GameDetailDrawerView: View {
                         store.quitRunningGame(target.id, title: target.title)
                     }
                     .buttonStyle(ShiftSecondaryButtonStyle(palette: palette))
-                } else {
+                } else if !needsInstall {
                     Button {
                         store.playWithSquad(target)
                     } label: {
@@ -313,11 +314,13 @@ struct GameDetailDrawerView: View {
                 .foregroundStyle(palette.secondaryText)
                 .lineSpacing(3)
 
-            // Real Telemetry 3-Up Strip
-            HStack(spacing: 8) {
-                statTile("PLAYTIME", value: gameStats.playtimeLabel, accent: gameStats.playMinutes >= 1)
-                statTile("LAUNCHES", value: "\(gameStats.launchCount)", accent: false)
-                statTile("LAST PLAYED", value: gameStats.lastPlayedLabel ?? "Never", accent: false)
+            // Real Telemetry 3-Up Strip (play through CAPSLOCK, so nothing to show before a game is installed)
+            if !needsInstall {
+                HStack(spacing: 8) {
+                    statTile("PLAYTIME", value: gameStats.playtimeLabel, accent: gameStats.playMinutes >= 1)
+                    statTile("LAUNCHES", value: "\(gameStats.launchCount)", accent: false)
+                    statTile("LAST PLAYED", value: gameStats.lastPlayedLabel ?? "Never", accent: false)
+                }
             }
 
             // Collection Tags

@@ -103,48 +103,48 @@ struct SteamSocialService: Sendable {
             return []
         }
 
-        // Prioritize In-Game first, then Online, then Offline
-        let sorted = players.sorted { lhs, rhs in
-            let lRank = (lhs.gameextrainfo != nil ? 2 : ((lhs.personastate ?? 0) > 0 ? 1 : 0))
-            let rRank = (rhs.gameextrainfo != nil ? 2 : ((rhs.personastate ?? 0) > 0 ? 1 : 0))
-            if lRank != rRank { return lRank > rRank }
-            return lhs.personaname.localizedCaseInsensitiveCompare(rhs.personaname) == .orderedAscending
+        return Self.candidates(from: players.map {
+            SteamAccountService.Friend(
+                steamId: $0.steamid,
+                name: $0.personaname,
+                avatarUrl: $0.avatarmedium,
+                online: ($0.personastate ?? 0) > 0,
+                gameName: $0.gameextrainfo,
+                gameId: $0.gameid
+            )
+        }, limit: limit)
+    }
+
+    /// Friends in a game come first, then online, then everyone else.
+    static func candidates(from friends: [SteamAccountService.Friend], limit: Int) -> [DiscoveredFriendCandidate] {
+        func rank(_ friend: SteamAccountService.Friend) -> Int {
+            friend.gameName?.isEmpty == false ? 2 : (friend.online ? 1 : 0)
         }
-
-        return sorted.prefix(limit).map { player in
-            let online = (player.personastate ?? 0) > 0 || player.gameextrainfo != nil
-            let activity: String
-            if let game = player.gameextrainfo, !game.isEmpty {
-                activity = "In-Game · \(game)"
-            } else if online {
-                activity = "Online on Steam"
-            } else {
-                activity = "Steam Friend · Offline"
-            }
-
-            let joinURI: String
-            if let gid = player.gameid, !gid.isEmpty {
-                joinURI = "steam://rungameid/\(gid)"
-            } else {
-                joinURI = "steam://friends/message/\(player.steamid)"
-            }
-
+        let sorted = friends.sorted { lhs, rhs in
+            rank(lhs) != rank(rhs)
+                ? rank(lhs) > rank(rhs)
+                : lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+        return sorted.prefix(limit).map { friend in
+            let game = friend.gameName.flatMap { $0.isEmpty ? nil : $0 }
+            let joinURI = friend.gameId.flatMap { $0.isEmpty ? nil : "steam://rungameid/\($0)" }
+                ?? "steam://friends/message/\(friend.steamId)"
             return DiscoveredFriendCandidate(
-                id: "steam-\(player.steamid)",
-                name: player.personaname,
-                initials: GitHubSocialService.initials(from: player.personaname),
-                avatarURL: player.avatarmedium,
+                id: "steam-\(friend.steamId)",
+                name: friend.name,
+                initials: GitHubSocialService.initials(from: friend.name),
+                avatarURL: friend.avatarUrl,
                 githubHandle: nil,
                 xHandle: nil,
-                steamID: player.steamid,
-                activity: activity,
+                steamID: friend.steamId,
+                activity: game.map { "In-Game · \($0)" } ?? (friend.online ? "Online on Steam" : "Steam Friend · Offline"),
                 playableURL: nil,
-                playableTitle: player.gameextrainfo,
+                playableTitle: game,
                 joinURI: joinURI,
-                sourceLabel: player.gameextrainfo != nil ? "Steam In-Game" : "Steam Friend",
+                sourceLabel: game != nil ? "Steam In-Game" : "Steam Friend",
                 surface: .steam,
-                isOnline: online,
-                currentGameName: player.gameextrainfo
+                isOnline: friend.online || game != nil,
+                currentGameName: game
             )
         }
     }

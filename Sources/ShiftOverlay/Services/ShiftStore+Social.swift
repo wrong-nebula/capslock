@@ -29,6 +29,8 @@ extension ShiftStore {
             persistSocialGraph()
         }
 
+        loadSavedSteamLibrary()
+
         // Probe Discord local IPC availability
         isDiscordRPCConnected = discordRPCService.isDiscordIPCAvailable
         if isDiscordRPCConnected && socialAccounts[SocialProvider.discord.rawValue] == nil {
@@ -205,6 +207,8 @@ extension ShiftStore {
         if !cleanKey.isEmpty {
             _ = socialKeychain.save(secret: cleanKey, account: "steam_web_api_key")
         }
+        // Using a key replaces an earlier sign-in, which may be for another account.
+        _ = socialKeychain.delete(account: Self.steamPassAccount)
 
         socialAccounts[SocialProvider.steam.rawValue] = SocialAccountProfile(
             provider: .steam,
@@ -236,6 +240,7 @@ extension ShiftStore {
             self.postBanner(steamFriends.isEmpty
                 ? "Steam connected, but friend list is private or unreachable"
                 : "Synced \(steamFriends.count) Steam friends (\(inGame) in-game right now)")
+            await self.refreshSteamLibrary(announce: true)
         }
     }
 
@@ -266,12 +271,10 @@ extension ShiftStore {
             }
 
             // 2. Steam
-            if let steamID = socialProfile(for: .steam)?.externalID,
-               let apiKey = socialKeychain.load(account: "steam_web_api_key") {
-                let steamFriends = await steamSocialService.fetchFriends(steamID64: steamID, apiKey: apiKey)
-                mergeDiscoveredCandidates(steamFriends)
-                totalDiscovered += steamFriends.count
-            }
+            let steamFriends = await loadSteamFriends()
+            mergeDiscoveredCandidates(steamFriends)
+            totalDiscovered += steamFriends.count
+            await refreshSteamLibrary(announce: false)
 
             // 2b. Bluesky ATProto
             if let bskyHandle = socialProfile(for: .bluesky)?.externalID {
@@ -298,7 +301,7 @@ extension ShiftStore {
         socialAccounts.removeValue(forKey: provider.rawValue)
         switch provider {
         case .github: _ = socialKeychain.delete(account: "github_pat")
-        case .steam: _ = socialKeychain.delete(account: "steam_web_api_key")
+        case .steam: forgetSteam()
         case .x, .bluesky, .discord: break
         }
         persistSocialGraph()
@@ -470,6 +473,7 @@ extension ShiftStore {
     }
 
     func handleIncomingShiftURL(_ url: URL) {
+        if handleSteamSignInLink(url) { return }
         if handleGameLink(url) { return }
         importShiftInviteLink(url.absoluteString)
     }

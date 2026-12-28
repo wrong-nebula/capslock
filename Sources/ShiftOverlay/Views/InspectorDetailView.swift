@@ -16,7 +16,7 @@ struct InspectorDetailView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         // Optional rich cover preview when searching a game / world
                         if command.category == .experience,
-                           let exp = store.experiences.first(where: { $0.id == command.targetID }) {
+                           let exp = store.localExperience(withID: command.targetID) {
                             WorldArtworkBannerView(
                                 style: ShiftStore.artworkStyleFor(surface: exp.surface),
                                 palette: palette,
