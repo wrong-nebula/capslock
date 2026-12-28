@@ -18,6 +18,7 @@ import { renderBoardRows } from './challengeUi';
 import { canPostResults, handleRunRoutes, resultKind } from './runs';
 import { renderCreatorsPageHtml } from './creatorsPage';
 import { fetchPlayCounts } from './playCounts';
+import { findCreator, renderBadgePageHtml, renderBadgeSvg } from './creatorBadge';
 import { renderCreatorPageHtml } from './creatorPage';
 import { CREATOR_PROFILES, findProfile, profilePath } from './creatorProfiles';
 import { escapeHtml, renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
@@ -491,6 +492,23 @@ const CLAY_FLAGSHIP_POPULARITY: Record<string, number> = {
 
 /** Every game in the library, for pages that list or search all of it. */
 const FULL_LIBRARY_LIMIT = 1000;
+
+const BADGE_RANKS_MS = 10 * 60_000;
+let badgeRanksCache: { loadedAt: number; ranks: Map<string, number> } | null = null;
+
+/** Rank by X handle. Kept in memory because other sites load a badge on every visit. Null when the library is unreachable. */
+async function badgeRanks(env: RegistryEnv, origin: string, today: string): Promise<Map<string, number> | null> {
+  if (badgeRanksCache && Date.now() - badgeRanksCache.loadedAt < BADGE_RANKS_MS) return badgeRanksCache.ranks;
+  try {
+    const feed = await fetchMergedFeed(env, origin, today, FULL_LIBRARY_LIMIT, true);
+    const ranks = new Map(rankCreators(feed.games).map((entry, index) => [entry.creator.x, index + 1]));
+    if (feed.registryCount === 0) return null;
+    badgeRanksCache = { loadedAt: Date.now(), ranks };
+    return ranks;
+  } catch {
+    return badgeRanksCache?.ranks ?? null;
+  }
+}
 
 async function fetchMergedFeed(
   env: RegistryEnv,
@@ -990,6 +1008,32 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       headers: {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'public, max-age=300',
+      },
+    });
+  }
+
+  // 2d-2. The badge a ranked creator can put on their own site, and the page with its code
+  if (path === '/badge' && (request.method === 'GET' || request.method === 'HEAD')) {
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
+    const html = renderBadgePageHtml(rankCreators(feed.games), findCreator(url.searchParams.get('x') ?? ''), url.origin);
+    return new Response(request.method === 'HEAD' ? null : html, {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' },
+    });
+  }
+  const badge = /^\/badge\/([^/]+)\.svg$/.exec(path);
+  if (badge && (request.method === 'GET' || request.method === 'HEAD')) {
+    const creator = findCreator(badge[1]);
+    if (!creator) return null; // The worker answers with the 404 page.
+    const ranks = await badgeRanks(env, url.origin, today);
+    return new Response(request.method === 'HEAD' ? null : renderBadgeSvg(ranks?.get(creator.x) ?? null), {
+      status: 200,
+      headers: {
+        'content-type': 'image/svg+xml; charset=utf-8',
+        // Without the ranking the badge has no rank, so ask again soon.
+        'cache-control': `public, max-age=${ranks ? 3600 : 60}`,
+        'cross-origin-resource-policy': 'cross-origin',
+        'x-content-type-options': 'nosniff',
       },
     });
   }

@@ -176,6 +176,8 @@ export function renderCreatorPageHtml(
     .peer-game { color: var(--ink-secondary); font-size: 0.875rem; }
 
     .peer-game::first-letter { text-transform: uppercase; }
+    .badge-note { margin: 4px 0 0; color: var(--ink-secondary); font-size: 0.9rem; }
+    .badge-note a { color: var(--ink); }
     .all-creators { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; font-weight: 600; }
 
     .sources { margin: 48px 0 0; color: var(--ink-muted); font-size: 0.75rem; line-height: 1.6; text-wrap: pretty; }
@@ -247,6 +249,7 @@ export function renderCreatorPageHtml(
             .join('\n          ')}
         </ul>
         <a class="all-creators" href="/creators">See all ${ranking.length} creators</a>
+        <p class="badge-note">Are you ${escapeHtml(profile.name)}? <a href="/badge?x=${encodeURIComponent(creator.x)}">Get a badge</a> for your own site.</p>
       </section>
       <p class="sources">Checked <time datetime="${profile.checked}">${longDate(profile.checked)}</time>. Sources: ${profile.sources
         .map((s) => `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>`)
