@@ -165,6 +165,11 @@ export function renderCreatorsPageHtml(ranking: RankedCreator[], origin: string)
       .maker-name:hover, .maker-works a:hover { color: var(--accent); }
       .maker-link:hover { background: rgba(255, 255, 255, 0.08); color: var(--ink); }
     }
+    @media (pointer: coarse) {
+      .maker { grid-template-columns: 34px 72px minmax(0, 1fr) auto 92px; }
+      .maker-link { width: 44px; height: 44px; }
+      .nav-links a, .brand { padding: 12px 0; margin: -12px 0; }
+    }
     @media (max-width: 640px) {
       .page-shell { padding: 0 16px 64px; }
       .topbar { margin: 0 -16px; padding: 14px 16px; }

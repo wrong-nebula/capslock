@@ -12,9 +12,9 @@ export const CHALLENGE_CSS = `
     }
     .challenge-banner strong { display: block; font-size: 1.08rem; line-height: 1.3; letter-spacing: -0.015em; overflow-wrap: anywhere; }
     .challenge-banner span { display: block; margin-top: 3px; font-size: 0.84rem; color: var(--ink-secondary); }
-    .theater-target { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .theater-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
     .runs-link {
-      flex: 0 0 auto; padding: 8px 0; border: 0; background: none; cursor: pointer; font-family: var(--font-sans);
+      position: relative; flex: 0 0 auto; padding: 8px 0; border: 0; background: none; cursor: pointer; font-family: var(--font-sans);
       font-size: 0.8rem; font-weight: 600; color: var(--accent); transition: opacity 140ms ease;
     }
     .runs-row {
@@ -23,7 +23,11 @@ export const CHALLENGE_CSS = `
     }
     .runs-row .player { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-secondary); }
     .runs-row .amount { font-weight: 700; font-variant-numeric: tabular-nums; }
-    .runs-row a { color: var(--accent); font-weight: 600; text-decoration: none; transition: opacity 140ms ease; }
+    .runs-link[hidden] { display: none; }
+    /* Larger touch areas without moving anything. */
+    .runs-link::after, .runs-row a::after { content: ''; position: absolute; inset: -6px -8px; }
+    .runs-row a::after { inset: -9px -8px; }
+    .runs-row a { position: relative; color: var(--accent); font-weight: 600; text-decoration: none; transition: opacity 140ms ease; }
     .challenge-field { display: block; margin-bottom: 14px; }
     .challenge-field > span { display: block; margin-bottom: 6px; font-size: 0.8rem; font-weight: 600; color: var(--ink-secondary); }
     .challenge-field input {
@@ -45,7 +49,11 @@ export const CHALLENGE_CSS = `
     .challenge-share { display: flex; gap: 8px; }
     .challenge-share .btn-primary { flex: 1; width: auto; }
     .challenge-share .btn-secondary { height: 44px; }
+    @media (max-width: 360px) {
+      .theater-bar:has(.theater-target) a.theater-pill { display: none; }
+    }
     @media (max-width: 560px) {
+      .theater-title:has(+ .theater-target) { display: none; }
       .challenge-banner { flex-direction: column; align-items: flex-start; gap: 4px; }
     }
     @media (hover: hover) and (pointer: fine) {
@@ -60,7 +68,7 @@ export function renderChallengeBanner(challenge: Challenge, canPost: boolean, es
             <strong>${esc(challengeHeadline(challenge))}</strong>
             <span>Beat it, then send yours back.</span>
           </div>
-          ${canPost ? `<button type="button" class="runs-link" data-post-score>${challenge.kind === 'time' ? 'Post your time' : 'Post your score'}</button>` : ''}
+          ${canPost ? `<button type="button" class="runs-link" data-post-score hidden>Post your run</button>` : ''}
         </div>`;
 }
 
@@ -184,7 +192,7 @@ export const CHALLENGE_JS = `
       }
       function forgetRun() {
         try { localStorage.removeItem(RUN_KEY); } catch {}
-        syncBarButton();
+        syncPostButtons();
       }
 
       function describeRun(r) {
@@ -287,14 +295,19 @@ export const CHALLENGE_JS = `
       });
 
       document.querySelectorAll('[data-post-score]').forEach((b) => b.addEventListener('click', openForm));
-      // Shows the checked result on the button as soon as the game saves it.
-      const barButton = document.querySelector('.theater-bar [data-post-score]');
-      function syncBarButton() {
+      // Shows the checked result on the buttons as soon as the game saves it.
+      const postButtons = [...document.querySelectorAll('[data-post-score]')].map((el) => ({ el, label: el.textContent, wasHidden: el.hidden }));
+      function syncPostButtons() {
         const ready = readRun();
-        barButton.textContent = ready ? 'Post ' + describeRun(ready) : 'Post score';
+        for (const { el, label, wasHidden } of postButtons) {
+          el.textContent = ready ? 'Post ' + describeRun(ready) : label;
+          el.hidden = wasHidden && !ready;
+        }
       }
-      window.addEventListener('storage', (e) => { if (e.key === RUN_KEY) syncBarButton(); });
-      syncBarButton();
+      window.addEventListener('storage', (e) => { if (e.key === RUN_KEY) syncPostButtons(); });
+      syncPostButtons();
+      // Give the keyboard back to a game that is still open.
+      dialog.addEventListener('close', () => { if (activeFrame) activeFrame.focus(); });
       if (parentId) {
         window.addEventListener('load', () => {
           if (window.__capslockTrack) window.__capslockTrack('challenge_open', PLAY_GAME_META.slug);

@@ -67,7 +67,6 @@
     canvas {
       width: 100%;
       max-width: 860px;
-      height: 360px;
       background: #07080a;
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -118,6 +117,41 @@
       color: var(--muted);
     }
     .param-chip strong { color: var(--accent); }
+    .stage { position: relative; width: 100%; max-width: 860px; }
+    .overlay { display: none; }
+
+    /* On capslock.run this is a game for everyone, so the live-tuning tools wait for the app to connect. */
+    .on-site { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+    .on-site #status-msg, .on-site #seed-pill, .on-site #delta-readout { display: none; }
+    .on-site:not(.app-connected) :is(#conn-pill, #propose-btn, #params-strip, #tuning-hint) { display: none; }
+    .on-site .bar { flex-wrap: nowrap; min-height: 58px; }
+    .on-site #restart-btn { background: #1d2026; color: var(--fg); border-color: var(--border); }
+    .on-site:not(.has-played) #restart-btn { display: none; }
+    .on-site #score-readout { font-variant-numeric: tabular-nums; }
+    .on-site .controls { justify-content: center; text-align: center; line-height: 1.5; }
+    .on-site .overlay {
+      position: absolute; inset: 0 0 22%; padding: 12px 20px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      text-align: center; text-wrap: balance; pointer-events: none;
+    }
+    .on-site .overlay[hidden] { display: none; }
+    .overlay strong { font-size: clamp(22px, 5vw, 32px); line-height: 1.15; letter-spacing: -0.02em; }
+    .overlay span { max-width: 44ch; font-size: 14px; line-height: 1.45; color: #c3cad4; }
+    .overlay span:empty { display: none; }
+    .overlay .hint { margin-top: 4px; color: var(--accent); font-weight: 600; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (pointer: coarse) {
+      .on-site button { min-height: 44px; }
+      .on-site .bar { min-height: 70px; }
+    }
+    .on-site .bar :is(strong, .pill) { white-space: nowrap; }
+    @media (max-width: 360px) {
+      .on-site .bar { padding-inline: 10px; }
+      .on-site .overlay { padding: 6px 10px; gap: 3px; }
+      .on-site .overlay strong { font-size: 19px; }
+      .on-site .overlay span { font-size: 12px; line-height: 1.35; }
+      .on-site .overlay .hint { margin-top: 0; }
+    }
   </style>
 </head>
 <body>
@@ -135,12 +169,19 @@
     </div>
   </div>
 
-  <canvas id="game" width="860" height="360"></canvas>
+  <div class="stage">
+    <canvas id="game" width="860" height="360"></canvas>
+    <div class="overlay" role="status">
+      <strong id="overlay-title"></strong>
+      <span id="overlay-detail"></span>
+      <span class="hint" id="overlay-hint"></span>
+    </div>
+  </div>
 
   <div class="params-strip" id="params-strip"></div>
 
   <div class="controls">
-    <span>Controls: <strong>Space / Click / Up</strong> to jump (double-jump supported). Drag sliders in <strong>Capslock.app → Live-Ops</strong> or say <code>"set gravity to 0.55"</code> mid-run!</span>
+    <span>Controls: <strong>Space, Up, click or tap</strong> to jump, again in the air to double jump. <span id="tuning-hint">Drag sliders in <strong>Capslock.app → Live-Ops</strong> or say <code>"set gravity to 0.55"</code> mid-run!</span></span>
     <span id="status-msg">Ghost rival: Maya Lin</span>
   </div>
 
@@ -149,7 +190,12 @@
   <script>
     const qs = new URLSearchParams(location.search);
     let seed = qs.get("seed") || new Date().toISOString().slice(0, 10);
+    // Runs are only checked on capslock.run. The copy inside the app is for practice.
+    const ON_SITE = /^https?:$/.test(location.protocol) && location.pathname.startsWith("/hosted/neon-dash/");
+    document.body.classList.toggle("on-site", ON_SITE);
     const RIVAL = qs.get("rival") || "Maya Lin";
+    // The score to beat when the page was opened from a challenge. Only used to draw the flag.
+    const TARGET = ON_SITE && qs.has("rival") ? Math.floor(Number(qs.get("target"))) || 0 : 0;
 
     function showSeed() {
       document.getElementById("seed-pill").textContent = "Seed #" + seed;
@@ -178,6 +224,36 @@
 
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
+    const VIEW_HEIGHT = 360;
+    let viewWidth = 860;
+
+    // Keeps the proportions and stays sharp. Narrow screens see less of the course, but larger.
+    function fitCanvas() {
+      const width = canvas.clientWidth;
+      viewWidth = width < 560 ? 560 : 860;
+      const scale = (width / viewWidth) * (window.devicePixelRatio || 1);
+      canvas.style.aspectRatio = `${viewWidth} / ${VIEW_HEIGHT}`;
+      canvas.width = Math.round(viewWidth * scale);
+      canvas.height = Math.round(VIEW_HEIGHT * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    }
+    fitCanvas();
+    window.addEventListener("resize", fitCanvas);
+
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
+    const PRESS = isTouch ? "Tap" : "Press Space";
+    const overlay = document.querySelector(".overlay");
+    function showOverlay(title, detail = "", hint = "") {
+      document.getElementById("overlay-title").textContent = title;
+      document.getElementById("overlay-detail").textContent = detail;
+      document.getElementById("overlay-hint").textContent = hint;
+      overlay.hidden = false;
+    }
+    if (ON_SITE) {
+      document.title = "Neon Dash · CAPSLOCK";
+      document.getElementById("restart-btn").textContent = "Restart";
+      showOverlay(`${PRESS} to start`, TARGET ? `Get past the flag to beat @${RIVAL}'s ${TARGET.toLocaleString("en-US")} points.` : "Jump over the blocks for as long as you can.");
+    }
     // The rules live in neon-dash-sim.js, which the server also uses to check posted runs.
     const Sim = NeonDashSim;
     const GROUND_Y = Sim.GROUND_Y;
@@ -194,8 +270,6 @@
     // Set while the current run can still be posted: its id from the server and the tick of every jump.
     let checkedRun = null;
 
-    // Runs are only checked on capslock.run. The copy inside the app is for practice.
-    const CAN_POST = /^https?:$/.test(location.protocol) && location.pathname.startsWith("/hosted/neon-dash/");
     const RUN_KEY = "capslock.checkedRun.v1:neon-dash";
     const DAY_MS = 86400000;
 
@@ -224,8 +298,8 @@
       running = false;
       checkedRun = null;
       let started = null;
-      if (CAN_POST && isStandardPhysics()) {
-        setStatus("Get ready…");
+      if (ON_SITE) showOverlay("Get ready…");
+      if (ON_SITE && isStandardPhysics()) {
         started = await postJSON("/api/v1/runs", { slug: "neon-dash", seed }).catch(() => null);
       }
       if (started && started.ok) {
@@ -242,6 +316,8 @@
       running = true;
       starting = false;
       dropCheckedRunIfChanged();
+      overlay.hidden = true;
+      document.body.classList.add("has-played");
       setStatus(checkedRun ? "LIVE RUN · Racing " + RIVAL : "PRACTICE RUN · Racing " + RIVAL);
     }
 
@@ -254,19 +330,25 @@
       const elapsedMs = Sim.elapsedMs(run);
       const result = `${score.toLocaleString("en-US")} pts in ${(elapsedMs / 1000).toFixed(2)}s`;
       ShiftLive.submitRun({ score, elapsedMs, playerName: "You" });
+      const points = `${score.toLocaleString("en-US")} ${score === 1 ? "point" : "points"}`;
+      const again = `${PRESS} to play again`;
       if (!checkedRun) {
-        setStatus(CAN_POST ? `${result} · Practice run, not posted` : `Run finished! ${result}`);
+        setStatus(`Run finished! ${result}`);
+        const reason = isStandardPhysics() ? "CAPSLOCK could not be reached." : "The physics were changed.";
+        if (ON_SITE) showOverlay(points, `Practice run, so it cannot be posted. ${reason}`, again);
         return;
       }
       const { id, jumps } = checkedRun;
       checkedRun = null;
-      setStatus(`${result} · Checking…`);
+      showOverlay(points, "Checking your run…", again);
       const answer = await postJSON(`/api/v1/runs/${id}/finish`, { inputs: jumps }).catch(() => null);
       const kept = answer && answer.ok && keepBestRun(answer);
       // Another run may have started while this one was being checked.
       if (running || starting) return;
-      if (kept) setStatus(`${result} · Checked. ${window.top === window ? "Post it from the game page on CAPSLOCK" : "Use Post score to share it"}`);
-      else setStatus(`${result} · ${(answer && answer.error) || "Could not check this run."}`);
+      const lead = TARGET ? score - TARGET : 0;
+      const versus = !TARGET ? "" : lead > 0 ? `You beat @${RIVAL} by ${lead.toLocaleString("en-US")}. ` : lead < 0 ? `${(-lead).toLocaleString("en-US")} short of @${RIVAL}. ` : `You tied with @${RIVAL}. `;
+      const where = window.top === window ? "Post it from the Neon Dash page on CAPSLOCK." : "Post it with the button above.";
+      showOverlay(points, kept ? versus + where : (answer && answer.error) || "This run could not be checked, so it cannot be posted.", again);
     }
 
     // The CAPSLOCK game page reads this to offer the run for posting.
@@ -308,8 +390,15 @@
         jump();
       }
     });
-    canvas.addEventListener("pointerdown", jump);
-    document.getElementById("restart-btn").addEventListener("click", startRun);
+    // On the site a tap anywhere counts, because the course is small on a phone.
+    (ON_SITE ? window : canvas).addEventListener("pointerdown", (e) => {
+      if (!(e.target instanceof Element && e.target.closest("button, a"))) jump();
+    });
+    document.getElementById("restart-btn").addEventListener("click", (e) => {
+      // Otherwise the next Space would press the button again.
+      e.currentTarget.blur();
+      startRun();
+    });
     document.getElementById("propose-btn").addEventListener("click", async () => {
       await ShiftLive.proposePatch(
         { gravity: 0.62, jumpForce: 1.18 },
@@ -329,6 +418,7 @@
         const pill = document.getElementById("conn-pill");
         const label = document.getElementById("conn-label");
         pill.classList.toggle("live", ok);
+        document.body.classList.toggle("app-connected", ok);
         label.textContent = ok ? "CAPSLOCK LIVE" : "Standalone (Launch CAPSLOCK for HUD & Sliders)";
       },
       onParams: (updated) => {
@@ -338,7 +428,8 @@
         document.getElementById("status-msg").textContent =
           `Live-Ops Applied → g=${liveParams.gravity.toFixed(2)} speed=${liveParams.speed.toFixed(2)}× jump=${liveParams.jumpForce.toFixed(2)}×`;
       },
-    }).then(async () => {
+    }).then(async (connected) => {
+      if (!connected) document.getElementById("conn-label").textContent = "Standalone (Launch CAPSLOCK for HUD & Sliders)";
       const ghosts = await ShiftLive.getGhosts();
       if (ghosts && ghosts.length) {
         const top = ghosts[0];
@@ -394,12 +485,12 @@
       }
 
       // Render monochrome + terminal green runner
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, viewWidth, VIEW_HEIGHT);
 
       // Subtle terminal grid
       ctx.strokeStyle = "rgba(255,255,255,0.04)";
       ctx.lineWidth = 1;
-      for (let x = 0; x < canvas.width; x += 40) {
+      for (let x = 0; x < viewWidth; x += 40) {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, GROUND_Y); ctx.stroke();
       }
 
@@ -408,14 +499,14 @@
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, GROUND_Y);
-      ctx.lineTo(canvas.width, GROUND_Y);
+      ctx.lineTo(viewWidth, GROUND_Y);
       ctx.stroke();
 
       const { player, obstacles, score } = run;
       const elapsedMs = Sim.elapsedMs(run);
 
       // Ghost Rival Silhouette racing alongside you
-      if (running || finished) {
+      if (!ON_SITE && (running || finished)) {
         const expectedRivalScore = rivalScoreRate * (elapsedMs / 1000);
         const ghostOffsetX = Math.max(-100, Math.min(260, (expectedRivalScore - score) * 1.6));
         const gx = player.x + ghostOffsetX;
@@ -427,6 +518,15 @@
         ctx.fillStyle = "rgba(46,230,122,0.75)";
         ctx.font = "11px monospace";
         ctx.fillText(RIVAL + " (Ghost)", gx - 10, gy - player.h - 8);
+      }
+
+      // Where the challenger's run ended
+      const flagX = player.x + player.w + (TARGET - score) / 0.22;
+      if (TARGET && running && flagX > -120 && flagX < viewWidth) {
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(flagX, GROUND_Y - 110, 2, 110);
+        ctx.font = "600 13px ui-monospace, Menlo, monospace";
+        ctx.fillText(`@${RIVAL}`, flagX + 8, GROUND_Y - 98);
       }
 
       // Obstacles
@@ -445,7 +545,7 @@
       ctx.fillStyle = "#2ee67a";
       ctx.fillRect(player.x, player.y - player.h, player.w, player.h);
 
-      if (!running && !finished && !starting) {
+      if (!ON_SITE && !running && !finished && !starting) {
         ctx.fillStyle = "#f2f4f7";
         ctx.font = "bold 18px monospace";
         ctx.fillText("PRESS SPACE OR CLICK TO RACE DAILY SEED #" + seed, 165, 165);

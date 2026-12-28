@@ -2796,13 +2796,14 @@ export function renderPlayPageHtml(
     .theater-left, .theater-right { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .theater-title { font-weight: 700; color: var(--ink); }
     .theater-pill {
-      height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14);
+      position: relative; white-space: nowrap; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.05); color: var(--ink-secondary); text-decoration: none;
       font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer;
       display: inline-flex; align-items: center; gap: 5px;
       transition: transform 140ms var(--ease-out), color 140ms ease, border-color 140ms ease;
     }
     .theater-pill:active { transform: scale(0.97); }
+    .theater-pill::after { content: ''; position: absolute; inset: -8px -3px; }
     @media (hover: hover) and (pointer: fine) {
       .theater-pill:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
     }
@@ -2826,6 +2827,7 @@ export function renderPlayPageHtml(
       .theater-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .theater-pill { flex: none; }
       #theater-fs-btn { display: none; }
+      .theater-bar:has(.theater-target) .theater-pill-text { display: none; }
     }
     .theater-pill-accent {
       background: rgba(74, 222, 128, 0.14);
@@ -3338,7 +3340,7 @@ export function renderPlayPageHtml(
         <div class="theater-right">
           ${canPost ? '<button type="button" class="theater-pill theater-pill-accent" data-post-score>Post score</button>' : ''}
           <button type="button" class="theater-pill" id="theater-fs-btn">Fullscreen</button>
-          <a class="theater-pill" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">↗ New tab</a>
+          <a class="theater-pill" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener" aria-label="Open in a new tab">↗ <span class="theater-pill-text">New tab</span></a>
         </div>
       </div>
       <a class="top-crumb" href="/games">← All games</a>
@@ -3613,6 +3615,8 @@ export function renderPlayPageHtml(
         if (activeFrame !== frame) return;
         gameLoaded = true;
         reportLoad('play_load', 'inline');
+        // Without this, Space presses the page's own button instead of reaching the game.
+        if (!document.querySelector('dialog[open]')) frame.focus();
       }, { once: true });
       loadFallbackTimer = window.setTimeout(markReady, 2600);
       loadStartedAt = Date.now();

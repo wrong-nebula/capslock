@@ -37,11 +37,12 @@ export const SHEET_CSS = `
     }
     .sheet-title:focus { outline: none; }
     .sheet-close {
-      flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 999px;
+      position: relative; flex: 0 0 auto; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 999px;
       display: inline-flex; align-items: center; justify-content: center;
       background: rgba(255, 255, 255, 0.07); color: var(--ink-secondary); cursor: pointer;
       transition: background-color 130ms ease, color 130ms ease, transform 130ms var(--ease-out);
     }
+    .sheet-close::after { content: ''; position: absolute; inset: -6px; }
     .sheet-close:active { transform: scale(0.94); }
     .sheet-lead { margin: 8px 0 16px; font-size: 0.88rem; line-height: 1.5; color: var(--ink-secondary); text-wrap: pretty; }
     .sheet-tabs {

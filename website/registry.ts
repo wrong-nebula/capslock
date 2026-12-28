@@ -1507,6 +1507,14 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       game = { ...game, dailySeedUrl: buildDailySeedUrl(game.playUrl, game.sourceKind, game.slug, challenge.seed) };
     }
 
+    if (challenge && canPostResults(game.slug)) {
+      // Lets the game show who to beat. It has no effect on how a run is checked.
+      const target = new URL(game.dailySeedUrl);
+      target.searchParams.set('rival', challenge.handle);
+      target.searchParams.set('target', String(challenge.value));
+      game = { ...game, dailySeedUrl: target.toString() };
+    }
+
     const categories = inferGameCategories(game);
     const [relatedGames, recentRuns] = await Promise.all([
       findRelatedGames(env, game, feed.games, 6),
