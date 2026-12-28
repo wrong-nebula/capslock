@@ -31,12 +31,15 @@ test("every profile belongs to a ranked creator and names its sources", () => {
 test("a creator page shows the summary, every note and its rank", () => {
   for (const profile of CREATOR_PROFILES) {
     const index = ranking.findIndex((e) => e.creator.x === profile.x);
-    const html = renderCreatorPageHtml(profile, ranking[index]!, index + 1, ranking.length, ORIGIN);
+    const html = renderCreatorPageHtml(profile, ranking, index, ORIGIN);
     expect(html).toContain(`<link rel="canonical" href="${ORIGIN}${profilePath(profile)}" />`);
     expect(html).toContain(`#${index + 1} of ${ranking.length} creators`);
     expect(html.split("<section class=\"work\">").length - 1).toBe(profile.games.length);
     for (const { slug } of profile.games) expect(html).toContain(`href="/play/${slug}"`);
     expect(html).not.toContain("undefined");
+    for (const { url } of profile.sources) expect(html).toContain(`href="${url}"`);
+    // The test library has no covers, so no page may leave an empty frame for one.
+    expect(html).not.toContain('class="work-cover"');
     const ld = html.match(/<script type="application\/ld\+json">([^]*?)<\/script>/)![1]!;
     expect(JSON.parse(ld)["@graph"][0].mainEntity.name).toBe(profile.name);
   }

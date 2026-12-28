@@ -997,7 +997,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const ranking = rankCreators(feed.games);
     const index = ranking.findIndex((entry) => entry.creator.x === profile.x);
     if (index < 0) return new Response('Creator not found on CAPSLOCK', { status: 404 });
-    const html = renderCreatorPageHtml(profile, ranking[index], index + 1, ranking.length, url.origin);
+    const html = renderCreatorPageHtml(profile, ranking, index, url.origin);
     return new Response(request.method === 'HEAD' ? null : html, {
       status: 200,
       headers: {
