@@ -139,7 +139,8 @@ export function renderCreatorPageHtml(
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d10" />
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(summary)}" />
   ${profile ? '' : '<meta name="robots" content="noindex, follow" />'}

@@ -20,9 +20,13 @@ export const longDate = (day: string) =>
 
 /** Page frame shared by the ranking and the creator pages. */
 export const CREATORS_CHROME_CSS = `
-    .page-shell { max-width: 880px; margin: 0 auto; padding: 0 24px 80px; }
+    .page-shell {
+      --gutter: max(24px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+      max-width: 880px; margin: 0 auto; padding: 0 var(--gutter) 80px;
+    }
     .topbar {
-      position: sticky; top: 0; z-index: 30; margin: 0 -24px; padding: 14px 24px;
+      position: sticky; top: 0; z-index: 30;
+      margin: 0 calc(-1 * var(--gutter)); padding: max(14px, env(safe-area-inset-top, 0px)) var(--gutter) 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
       background: rgba(11, 13, 16, 0.80); backdrop-filter: blur(20px) saturate(150%);
       border-bottom: 1px solid rgba(255, 255, 255, 0.07);
@@ -38,8 +42,7 @@ export const CREATORS_CHROME_CSS = `
     @media (hover: hover) and (pointer: fine) { .nav-links a:hover { color: var(--ink); } }
     @media (pointer: coarse) { .nav-links a, .brand { padding: 12px 0; margin: -12px 0; } }
     @media (max-width: 640px) {
-      .page-shell { padding: 0 16px 64px; }
-      .topbar { margin: 0 -16px; padding: 14px 16px; }
+      .page-shell { --gutter: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); padding-bottom: 64px; }
     }
 `;
 
@@ -178,7 +181,8 @@ export function renderCreatorsPageHtml(
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d10" />
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />

@@ -10,6 +10,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0c0d0c" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Analytics | CAPSLOCK</title>
   <link rel="icon" type="image/png" href="/images/favicon.png" />
@@ -79,7 +80,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       font-size: 14px;
       letter-spacing: -0.02em;
     }
-    .stats-home:hover { opacity: 0.82; }
+    @media (hover: hover) and (pointer: fine) { .stats-home:hover { opacity: 0.82; } }
     .stats-brand-dot {
       width: 9px;
       height: 9px;
@@ -94,7 +95,8 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       flex-wrap: wrap;
     }
     .nav-right a { text-decoration: none; }
-    .nav-right a:hover { color: var(--text); }
+    @media (pointer: coarse) { .stats-home, .nav-right a { padding: 12px 0; margin: -12px 0; } }
+    @media (hover: hover) and (pointer: fine) { .nav-right a:hover { color: var(--text); } }
 
     .clay-stats :is(h1, h2, h3, dd) {
       margin: 0;
@@ -126,7 +128,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       font-size: 13px;
       font-weight: 500;
     }
-    .clay-stats .stats-share:hover { background: var(--surface-2); border-color: var(--border-strong); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats .stats-share:hover { background: var(--surface-2); border-color: var(--border-strong); } }
 
     .review-row {
       display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0;
@@ -181,7 +183,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       background: var(--surface-2);
       color: var(--text);
     }
-    .clay-stats .seg-pills button:hover { color: var(--text); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats .seg-pills button:hover { color: var(--text); } }
 
     .stats-meta-bar {
       margin-top: 14px;
@@ -357,7 +359,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
     .stats-counts td { font-weight: 500; }
     .stats-counts td:last-child:not([colspan]) { color: var(--accent); }
     .stats-counts a { text-decoration: none; }
-    .stats-counts a:hover { color: var(--accent); text-decoration: underline; }
+    @media (hover: hover) and (pointer: fine) { .stats-counts a:hover { color: var(--accent); text-decoration: underline; } }
 
     /* Search Console Panel (matches clay.now/analytics SearchPanel.tsx + dashboard.css) */
     .search-delta {
@@ -406,7 +408,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
     .stats-search th:first-child { overflow-wrap: anywhere; }
     .stats-search td, .stats-search th:not(:first-child) { white-space: nowrap; }
     .clay-stats .stats-search th button { padding: 0; font-size: 12px; color: var(--muted); }
-    .clay-stats .stats-search th button:hover { color: var(--text); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats .stats-search th button:hover { color: var(--text); } }
     .clay-stats .stats-search .search-drill {
       padding: 0;
       text-align: left;
@@ -414,7 +416,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       text-decoration: underline;
       text-underline-offset: 4px;
     }
-    .clay-stats .search-drill:hover { color: var(--accent); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats .search-drill:hover { color: var(--accent); } }
     .search-index {
       margin-top: 20px;
       border-top: 1px solid var(--border);
@@ -480,7 +482,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       border: none;
       cursor: pointer;
     }
-    .clay-stats a.stats-login:hover { background: #7dffaa; color: var(--accent-ink); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats a.stats-login:hover { background: #7dffaa; color: var(--accent-ink); } }
     .gate-secondary {
       display: flex;
       align-items: center;
