@@ -1,3 +1,4 @@
+import { AI_MADE_CHECKED } from './aiMade';
 import type { FeedGameItem } from './registry';
 
 export interface Creator {
@@ -187,4 +188,14 @@ export function rankCreators(library: FeedGameItem[]): RankedCreator[] {
   });
   // The sort is stable, so equal points keep the order of each creator's best placed game.
   return [...ranked.values()].sort((a, b) => b.points - a.points);
+}
+
+/**
+ * The day the ranking last changed, as YYYY-MM-DD: the newest game change in the library, or the last check of the
+ * AI-made labels. Clay games are left out because the live Clay feed can date a game to the moment it was read.
+ */
+export function rankingUpdatedOn(library: FeedGameItem[]): string {
+  const newest = library.reduce((max, g) => (g.sourceKind === 'clay' ? max : Math.max(max, g.updatedAt || 0)), 0);
+  const day = new Date(newest).toISOString().slice(0, 10);
+  return day > AI_MADE_CHECKED ? day : AI_MADE_CHECKED;
 }

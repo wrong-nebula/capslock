@@ -13,8 +13,9 @@ import {
 } from './submissions';
 import { claimPostSlot } from './postLimit';
 import { canPostResults, handleRunRoutes } from './runs';
-import { rankCreators } from './creators';
+import { rankCreators, rankingUpdatedOn } from './creators';
 import { renderCreatorsPageHtml } from './creatorsPage';
+import { fetchPlayCounts } from './playCounts';
 import { renderCreatorPageHtml } from './creatorPage';
 import { CREATOR_PROFILES, findProfile, profilePath } from './creatorProfiles';
 import { renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
@@ -707,7 +708,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const urls: string[] = [
       `  <url><loc>${url.origin}/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
       `  <url><loc>${url.origin}/games</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
-      `  <url><loc>${url.origin}/creators</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
+      `  <url><loc>${url.origin}/creators</loc><lastmod>${rankingUpdatedOn(feed.games)}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
       ...CREATOR_PROFILES.map(
         (p) =>
           `  <url><loc>${url.origin}${profilePath(p)}</loc><lastmod>${p.checked}</lastmod><changefreq>monthly</changefreq><priority>0.80</priority></url>`
@@ -977,8 +978,11 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     return Response.redirect(`${url.origin}/creators`, 301);
   }
   if (path === '/creators' && (request.method === 'GET' || request.method === 'HEAD')) {
-    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
-    const html = renderCreatorsPageHtml(rankCreators(feed.games), url.origin);
+    const [feed, plays] = await Promise.all([
+      fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true),
+      fetchPlayCounts(env.REGISTRY_DB),
+    ]);
+    const html = renderCreatorsPageHtml(rankCreators(feed.games), url.origin, rankingUpdatedOn(feed.games), plays);
     return new Response(request.method === 'HEAD' ? null : html, {
       status: 200,
       headers: {

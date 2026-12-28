@@ -5,14 +5,12 @@ import {
   GITHUB_ICON,
   X_ICON,
   githubUrl,
+  longDate,
   renderCreatorsTopbar,
   xUrl,
 } from './creatorsPage';
 import { SHARED_BASE_CSS, escapeHtml, safeJsonLd } from './playPages';
 import type { FeedGameItem } from './registry';
-
-const longDate = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
 /** Without a cover, the title and the play button take its column. */
 function renderGame(game: FeedGameItem, notes: string[]): string {
