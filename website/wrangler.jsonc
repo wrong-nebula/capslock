@@ -26,6 +26,8 @@
       "/r/*",
       "/games",
       "/games/*",
+      "/creators",
+      "/creators/",
       "/privacy",
       "/analytics",
       "/analytics/*",

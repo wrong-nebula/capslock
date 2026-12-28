@@ -12,6 +12,9 @@ import {
   saveSubmission,
 } from './submissions';
 import { claimPostSlot } from './postLimit';
+import { canPostResults, handleRunRoutes } from './runs';
+import { rankCreators } from './creators';
+import { renderCreatorsPageHtml } from './creatorsPage';
 import { renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
 import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
 import {
@@ -702,6 +705,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     const urls: string[] = [
       `  <url><loc>${url.origin}/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
       `  <url><loc>${url.origin}/games</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
+      `  <url><loc>${url.origin}/creators</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
     ];
     for (const hub of CATEGORY_HUBS) {
       urls.push(
@@ -749,6 +753,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       '## Key URLs',
       `- [CAPSLOCK Home](${url.origin}/): Native overlay overview, HUD studio, and installers`,
       `- [Play Free Browser Games (${feed.games.length} titles)](${url.origin}/games): Instant no-download web, WebGPU, itch.io, and Clay directory with semantic search and Clay.now taste recommendations`,
+      `- [Top Browser Game Creators](${url.origin}/creators): Ranking of the people on X who made the games and remixes, with their GitHub`,
       `- [Semantic Search API](${url.origin}/api/v1/search?q=relaxing+driving): Hybrid lexical + Workers AI BGE-small embedding search`,
       `- [Unified Game Feed (capslock/0.1)](${url.origin}/api/v1/feed): JSON catalog of all public games`,
       `- [Protocol Manifest](${url.origin}/.well-known/capslock.json): Open capslock/0.1 discovery metadata`,
@@ -958,6 +963,22 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         },
       }
     );
+  }
+
+  // 2d. Ranking of the people behind the games
+  if (path === '/games/creators' || path === '/games/creators/' || path === '/creators/') {
+    return Response.redirect(`${url.origin}/creators`, 301);
+  }
+  if (path === '/creators' && (request.method === 'GET' || request.method === 'HEAD')) {
+    const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
+    const html = renderCreatorsPageHtml(rankCreators(feed.games), url.origin);
+    return new Response(request.method === 'HEAD' ? null : html, {
+      status: 200,
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'public, max-age=300',
+      },
+    });
   }
 
   if (path.startsWith('/games/') && request.method === 'GET') {
@@ -1375,43 +1396,8 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       });
     }
 
-    if (request.method === 'POST') {
-      try {
-        const body = (await request.json()) as {
-          seed?: string;
-          playerHandle?: string;
-          score?: number;
-          elapsedMs?: number;
-          ghostHash?: string;
-          checkpoints?: number[];
-        };
-        const runSeed = (body.seed || today).slice(0, 64);
-        const name = checkPlayerName(body.playerHandle || 'player');
-        if (!name.ok) return jsonResponse({ ok: false, error: name.error }, 422);
-        const player = name.name;
-        const score = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(Number(body.score) || 0)));
-        const elapsedMs = Math.min(86_400_000, Math.max(1, Math.round(Number(body.elapsedMs) || 1000)));
-        const ghostHash =
-          (body.ghostHash || `gh_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`).slice(0, 48);
-        const checkpoints = Array.isArray(body.checkpoints) ? body.checkpoints.slice(0, 32).map((n) => Number(n) || 0) : [];
-        const id = `${slug}-${runSeed}-${ghostHash}`;
-        const now = Date.now();
-        if (!(await claimPostSlot(env.REGISTRY_DB, request))) {
-          return jsonResponse({ ok: false, error: 'Too many runs posted. Try again in 10 minutes.' }, 429, { 'retry-after': '600' });
-        }
-
-        await env.REGISTRY_DB.prepare(
-          `INSERT OR IGNORE INTO ghost_runs (id, slug, seed, player_handle, score, elapsed_ms, ghost_hash, checkpoints_json, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-          .bind(id, slug, runSeed, player, score, elapsedMs, ghostHash, JSON.stringify(checkpoints), now)
-          .run();
-
-        return jsonResponse({ ok: true, id, slug, seed: runSeed, score, elapsedMs, ghostHash });
-      } catch {
-        return jsonResponse({ ok: false, error: 'Ghost save failed.' }, 400);
-      }
-    }
+    // Results are posted through /api/v1/challenges, from runs the server has replayed.
+    return jsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { allow: 'GET' });
   }
 
   // 6. Serve Path 2 Hosted Static Bundles from R2 with COOP/COEP headers for WASM threads
@@ -1465,9 +1451,13 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     });
   }
 
-  // 6b. Player challenges: post a run, share it as /r/:id, and preview it as /r/:id/card.png
+  // 6b. Runs the server replays and times itself
+  const runResponse = await handleRunRoutes(request, env.REGISTRY_DB, url.origin, today);
+  if (runResponse) return runResponse;
+
+  // 6c. Player challenges: post a checked run, share it as /r/:id, and preview it as /r/:id/card.png
   if (path === '/api/v1/challenges' && request.method === 'POST') {
-    return createChallenge(request, env.REGISTRY_DB, url.origin, today, (slug) => findGameBySlug(env, slug, url.origin, today));
+    return createChallenge(request, env.REGISTRY_DB, url.origin, (slug) => findGameBySlug(env, slug, url.origin, today));
   }
 
   let challenge: Challenge | null = null;
@@ -1538,6 +1528,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         origin: url.origin,
         relatedGames,
         categories,
+        canPost: canPostResults(game.slug),
         challenge,
         recentRuns: recentRuns.filter((run) => run.id !== challenge?.id),
       }),

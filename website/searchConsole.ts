@@ -35,6 +35,7 @@ const URL_PREFIX_PROPERTY = `https://${SITE_DOMAIN}/`;
 const IMPORTANT_PATHS = [
   '/',
   '/games',
+  '/creators',
   '/games/3d-webgpu',
   '/games/multiplayer',
   '/games/driving-racing',

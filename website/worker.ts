@@ -363,6 +363,7 @@ export default {
       (url.pathname === '/' ||
         url.pathname === '/games' ||
         url.pathname.startsWith('/games/') ||
+        url.pathname === '/creators' ||
         url.pathname.startsWith('/play/') ||
         url.pathname.startsWith('/r/'));
     if (isPageReq) {

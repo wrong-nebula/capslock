@@ -14,7 +14,7 @@ import { challengeHeadline, type Challenge } from './challenges';
 import { SHEET_CSS, SHEET_JS } from './sheet';
 import { INSTALL_DRAWER_CSS, INSTALL_DRAWER_JS, renderInstallDrawer } from './installDrawer';
 
-function escapeHtml(input: string): string {
+export function escapeHtml(input: string): string {
   return input
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -493,7 +493,7 @@ const LIVE_PREVIEW_ENGINE_JS = `
 })();
 `;
 
-const SHARED_BASE_CSS = `
+export const SHARED_BASE_CSS = `
   :root {
     color-scheme: dark;
     --bg: #0b0d10;
@@ -555,7 +555,7 @@ const SHARED_BASE_CSS = `
   }
 `;
 
-function safeJsonLd(data: unknown): string {
+export function safeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
 }
 
@@ -576,6 +576,8 @@ export interface RelatedGameCard {
 
 export interface PlayPageRenderOptions {
   origin?: string;
+  /** True for games whose runs the server can check. Only those get a post button. */
+  canPost?: boolean;
   /** Set when the page is opened through a /r/<id> challenge link. */
   challenge?: Challenge | null;
   recentRuns?: Challenge[];
@@ -1391,6 +1393,10 @@ export function renderGamesDirectoryHtml(
     .seo-footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
     .seo-footer a:hover { color: var(--accent); }
 
+    @media (max-width: 640px) {
+      /* The logo already links home. */
+      .nav-links .nav-overview { display: none; }
+    }
     @media (max-width: 820px) {
       .spotlight { grid-template-columns: 1fr; }
       .spotlight-scrim { background: linear-gradient(180deg, rgba(19, 22, 27, 0) 55%, rgba(19, 22, 27, 0.92) 100%); }
@@ -1407,7 +1413,8 @@ export function renderGamesDirectoryHtml(
         <span>CAPSLOCK</span>
       </a>
       <nav class="nav-links" aria-label="CAPSLOCK Play navigation">
-        <a href="/">Overview</a>
+        <a class="nav-overview" href="/">Overview</a>
+        <a href="/creators">Creators</a>
         <button type="button" class="clay-btn" id="clay-account-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="clay-auth-modal">
           <span class="clay-dot" aria-hidden="true"></span>
           <span id="clay-btn-label">Sign in with Clay</span>
@@ -2421,6 +2428,7 @@ export function renderPlayPageHtml(
   const seed = hashSlug(game.slug);
 
   const challenge = opts.challenge ?? null;
+  const canPost = opts.canPost ?? false;
   const shareTitle = challenge ? `${challengeHeadline(challenge)} in ${game.title}. Beat it.` : null;
   const shareImage = challenge ? `${origin}/r/${challenge.id}/card.png` : game.thumbnailUrl;
 
@@ -3328,7 +3336,7 @@ export function renderPlayPageHtml(
           ${renderTheaterTarget(challenge, escapeHtml)}
         </div>
         <div class="theater-right">
-          <button type="button" class="theater-pill theater-pill-accent" data-post-score>Post score</button>
+          ${canPost ? '<button type="button" class="theater-pill theater-pill-accent" data-post-score>Post score</button>' : ''}
           <button type="button" class="theater-pill" id="theater-fs-btn">Fullscreen</button>
           <a class="theater-pill" href="${escapeHtml(game.dailySeedUrl)}" target="_blank" rel="noopener">↗ New tab</a>
         </div>
@@ -3345,7 +3353,7 @@ export function renderPlayPageHtml(
       </div>
 
       <div class="body">
-        ${challenge ? renderChallengeBanner(challenge, escapeHtml) : ''}
+        ${challenge ? renderChallengeBanner(challenge, canPost, escapeHtml) : ''}
         <div class="squad-banner" id="squad-banner" hidden>
           <div class="squad-info">
             <span class="squad-code" id="squad-banner-code"></span>
@@ -3435,14 +3443,14 @@ export function renderPlayPageHtml(
         </div>
 
         ${ghostSectionHtml}
-        ${challenge && !opts.recentRuns?.length ? '' : renderRecentRuns(opts.recentRuns ?? [], escapeHtml)}
+        ${challenge && !opts.recentRuns?.length ? '' : renderRecentRuns(opts.recentRuns ?? [], canPost, escapeHtml)}
       </div>
     </article>
     ${relatedHtml}
   </main>
 
   ${renderInstallDrawer(game, escapeHtml)}
-  ${renderChallengeDialog(game, challenge, categories.some((c) => c.slug === 'racing') ? 'time' : 'score', escapeHtml)}
+  ${canPost ? renderChallengeDialog(game, challenge, escapeHtml) : ''}
 
   <script>
     ${LIVE_PREVIEW_ENGINE_JS}
