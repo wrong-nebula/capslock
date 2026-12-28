@@ -1,6 +1,7 @@
 import type { FeedGameItem, GhostRow } from './registry';
 import { findProfileByAuthor, profilePath, profileType } from './creatorProfiles';
 import { usesDailySeed } from './runs';
+import { findGuide, GUIDE_CSS, renderGuide, renderGuideMarkdown } from './gameGuides';
 import { CATEGORY_HUBS, hasTag, type CategoryHub } from './categories';
 import { CLAY_API_ORIGIN } from './clayTaste';
 import {
@@ -595,6 +596,7 @@ export function renderPlayMarkdown(
   relatedGames: RelatedGameCard[]
 ): string {
   const maker = findProfileByAuthor(game.authorHandle);
+  const guide = findGuide(game.slug);
   const catLinks = categories.map((c) => `[${c.label}](${origin}/games/${c.slug})`).join(', ');
   const relLines = relatedGames
     .map((r) => `- [${r.game.title}](${origin}/play/${encodeURIComponent(r.game.slug)}) (${r.matchPct}% match): ${r.game.tagline}`)
@@ -602,7 +604,7 @@ export function renderPlayMarkdown(
   return [
     `# ${game.title}`,
     '',
-    `> ${game.tagline}`,
+    `> ${guide?.summary ?? game.tagline}`,
     '',
     `- **Canonical URL:** ${origin}/play/${encodeURIComponent(game.slug)}`,
     `- **Play directly (no download):** ${game.playUrl}`,
@@ -620,6 +622,8 @@ export function renderPlayMarkdown(
     '',
     '## Quick Answer',
     `${game.title} is a free browser game by @${game.authorHandle} you can play immediately with zero download on CAPSLOCK. Launch it directly in your browser or press Caps Lock in the native CAPSLOCK app for macOS, Windows, and Linux/Omarchy to hop into encrypted squad voice.`,
+    '',
+    guide ? renderGuideMarkdown(guide, game.title) : '',
     '',
     relatedGames.length > 0 ? '## Related Games' : '',
     relLines,
@@ -653,22 +657,22 @@ export function renderGamesDirectoryHtml(
     ? `${games.length} Free Browser Games Like ${similarTo.anchor.title} (No Download) | CAPSLOCK`
     : category
       ? category.title
-      : `Play ${allCount}+ Free Browser Games (No Download) | CAPSLOCK`;
+      : `${allCount} Free Browser Games You Can Play Now (No Download) | CAPSLOCK`;
   const pageDescription = similarTo
     ? `Play ${games.length} free browser games like ${similarTo.anchor.title} with no download on CAPSLOCK.`
     : category
       ? category.description
-      : `Play ${allCount}+ free browser, 3D WebGPU, itch.io, Spawn, and Clay games with no download. Ultra-fast semantic search and Clay.now taste recommendations.`;
+      : `Play ${allCount} free browser games with no download: 3D worlds, puzzles, multiplayer games and new games made with AI. Search by mood or title and start playing.`;
   const heroHeading = similarTo
     ? `Games like ${similarTo.anchor.title}`
     : category
       ? category.h1
-      : 'Play right now.';
+      : 'Free browser games you can play now';
   const heroLead = similarTo
     ? ''
     : category
       ? category.answerSummary
-      : 'Launch any web, Spawn, itch.io, or Clay game with zero download. Search by vibe or title, or press R for a surprise.';
+      : `Pick from ${allCount} games that run in your browser, with nothing to download: 3D worlds, puzzles, multiplayer games and new ones made with AI. Search by mood or title, or press R for a surprise.`;
 
   const featured =
     (!category &&
@@ -2432,6 +2436,7 @@ export function renderPlayPageHtml(
   const preset = classifyPreviewPreset(game);
   const seed = hashSlug(game.slug);
   const maker = findProfileByAuthor(game.authorHandle);
+  const guide = findGuide(game.slug);
 
   const challenge = opts.challenge ?? null;
   const canPost = opts.canPost ?? false;
@@ -2441,7 +2446,9 @@ export function renderPlayPageHtml(
   const pageTitle = shareTitle ?? `Play ${game.title} Free Online (No Download) | CAPSLOCK`;
   const pageDescription = challenge
     ? `Play ${game.title} free in your browser and send your own score back. No download, no login.`
-    : `${game.tagline} Play ${game.title} free in your browser with zero download, or open in CAPSLOCK for squad voice.`;
+    : guide
+      ? guide.summary
+      : `${game.tagline} Play ${game.title} free in your browser with zero download, or open in CAPSLOCK for squad voice.`;
 
   const jsonLdGraph = {
     '@context': 'https://schema.org',
@@ -2464,7 +2471,7 @@ export function renderPlayPageHtml(
         '@type': ['VideoGame', 'WebApplication'],
         '@id': `${canonicalUrl}#game`,
         name: game.title,
-        description: game.tagline,
+        description: guide?.summary ?? game.tagline,
         url: canonicalUrl,
         image: game.thumbnailUrl || `${origin}/images/ui-play.webp`,
         genre: [game.genre, ...categories.map((c) => c.label)],
@@ -2519,6 +2526,15 @@ export function renderPlayPageHtml(
                   : `CAPSLOCK can start a new Clay.now project inspired by ${game.title}. It does not change or copy the original game.`,
             },
           },
+          ...(guide
+            ? [
+                {
+                  '@type': 'Question',
+                  name: `Can you play ${game.title} on a phone?`,
+                  acceptedAnswer: { '@type': 'Answer', text: guide.phone },
+                },
+              ]
+            : []),
           ...(usesDailySeed(game.slug)
             ? [
                 {
@@ -3310,7 +3326,7 @@ export function renderPlayPageHtml(
     .related-title { font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .related-reason { display: block; font-size: 0.76rem; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     @media (max-width: 560px) {
-      .related-grid { grid-template-columns: 1fr; }
+      .related-grid { grid-template-columns: minmax(0, 1fr); }
     }
 
     @media (prefers-reduced-transparency: reduce) {
@@ -3337,6 +3353,7 @@ export function renderPlayPageHtml(
     ${SHEET_CSS}
     ${INSTALL_DRAWER_CSS}
     ${CHALLENGE_CSS}
+    ${guide ? GUIDE_CSS : ''}
   </style>
 </head>
 <body>
@@ -3471,6 +3488,7 @@ export function renderPlayPageHtml(
         ${challenge && !opts.recentRuns?.length ? '' : renderRecentRuns(opts.recentRuns ?? [], canPost, escapeHtml)}
       </div>
     </article>
+    ${guide ? renderGuide(guide, game.title, maker && { name: maker.name, path: profilePath(maker) }, escapeHtml) : ''}
     ${relatedHtml}
   </main>
 
