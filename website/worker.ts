@@ -38,7 +38,7 @@ interface ExecutionContextLike {
 }
 
 // The Mac app ships on its own schedule; Windows and Linux share RELEASE_VERSION.
-const MACOS_VERSION = '0.3.1';
+const MACOS_VERSION = '0.3.2';
 const RELEASE_VERSION = '0.2.0';
 const MACOS_ZIP_NAME = `Capslock-${MACOS_VERSION}-arm64.zip`;
 const MACOS_DMG_NAME = `Capslock-${MACOS_VERSION}-arm64.dmg`;
