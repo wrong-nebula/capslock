@@ -23,6 +23,7 @@ import {
   type ShareQuestion,
 } from '../data/launch';
 import { detectInstallTarget } from '../utils/installTarget';
+import { PostPreview } from './PostPreview';
 import { ShareAfterDownload } from './ShareAfterDownload';
 import { isSfxEnabled, playClayUi, setSfxEnabled } from '../utils/clayUiSound';
 
@@ -68,6 +69,9 @@ export function EarlyAccessModal({
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 35 });
 
   const postInputRef = useRef<HTMLInputElement>(null);
+  const answerInputRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const confettiRef = useRef<HTMLCanvasElement>(null);
   const answer = answers[question.id] ?? '';
   const post = buildSharePost(question, answer);
@@ -86,14 +90,59 @@ export function EarlyAccessModal({
     if (open && !initialInviteCode) setMode(initialMode);
   }, [open, initialMode, initialInviteCode]);
 
-  // Play Clay open cue & close on Escape
   useEffect(() => {
     if (!open) return;
     playClayUi('open');
 
+    // Keep the page behind still, without a jump where its scrollbar was.
+    const root = document.documentElement;
+    const scrollbar = window.innerWidth - root.clientWidth;
+    root.style.overflow = 'hidden';
+    if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`;
+
+    const opener = document.activeElement;
+    // Focusing the input on a phone would open the keyboard over the window.
+    const canType = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    ((canType && answerInputRef.current) || titleRef.current)?.focus({ preventScroll: true });
+
+    return () => {
+      root.style.overflow = '';
+      root.style.paddingRight = '';
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  // Unlocking replaces the form that had focus, so move to the new heading.
+  const hasPass = Boolean(pass);
+  useEffect(() => {
+    if (!open || !hasPass) return;
+    titleRef.current?.focus({ preventScroll: true });
+    backdropRef.current?.scrollTo({ top: 0 });
+  }, [open, hasPass]);
+
+  useEffect(() => {
+    if (!open) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const stops = [
+        ...(backdropRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)') ?? []),
+      ];
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      const outside = !backdropRef.current?.contains(active);
+      if (e.shiftKey && (outside || active === first || active === titleRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (outside || active === last)) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -288,6 +337,7 @@ export function EarlyAccessModal({
 
   return (
     <div
+      ref={backdropRef}
       className="ea-backdrop"
       role="dialog"
       aria-modal="true"
@@ -401,7 +451,7 @@ export function EarlyAccessModal({
             <div className="ea-unlocked-head">
               <LockOpen size={19} color="#16a34a" strokeWidth={2.3} />
               <div>
-                <h2 id="ea-modal-title">You are in ({pass.passNumber})</h2>
+                <h2 id="ea-modal-title" ref={titleRef} tabIndex={-1}>You are in ({pass.passNumber})</h2>
                 <p>Your download and 3 squad invite links are ready.</p>
               </div>
             </div>
@@ -513,12 +563,12 @@ export function EarlyAccessModal({
           </div>
         ) : (
           <>
-            <h2 id="ea-modal-title" className="ea-title">
+            <h2 id="ea-modal-title" className="ea-title" ref={titleRef} tabIndex={-1}>
               {LAUNCH_LOCK ? 'Unlock your download.' : 'Get a pass and 3 squad invites.'}
             </h2>
             <p className="ea-optional">
               {LAUNCH_LOCK
-                ? 'Post about CAPSLOCK on X or use a friend’s invite. You also get a pass and 3 squad invites.'
+                ? 'Post on X or use a friend’s invite. You also get 3 invites to share.'
                 : 'Optional bonus. The CAPSLOCK download is free for everyone.'}
             </p>
 
@@ -553,7 +603,7 @@ export function EarlyAccessModal({
                 }}
               >
                 <KeyRound size={13} />
-                Squad Invite
+                Friend&apos;s invite
               </button>
             </div>
 
@@ -588,6 +638,7 @@ export function EarlyAccessModal({
                   {question.question}
                 </label>
                 <input
+                  ref={answerInputRef}
                   id="ea-answer"
                   type="text"
                   className="ea-input"
@@ -603,15 +654,10 @@ export function EarlyAccessModal({
                     if (post) handleOpenXIntent();
                   }}
                 />
-                {post && (
-                  <p className="ea-post-preview">
-                    {post}
-                    <span>You can change it on X before you post.</span>
-                  </p>
-                )}
+                <PostPreview question={question} post={post} />
 
                 <button type="button" className="btn-dark ea-full-btn ea-tactile-btn" disabled={!post} onClick={handleOpenXIntent}>
-                  <span>{step1Opened ? 'Post opened on X (re-open)' : 'Post on X'}</span>
+                  <span>{step1Opened ? 'Open X again' : 'Post on X'}</span>
                   <ArrowUpRight size={15} />
                 </button>
 
@@ -631,13 +677,19 @@ export function EarlyAccessModal({
                     type="url"
                     className="ea-input"
                     data-highlight={step1Opened}
-                    placeholder="https://x.com/yourhandle/status/..."
+                    placeholder="https://x.com/yourhandle/status/…"
                     value={postUrl}
-                    onChange={(e) => setPostUrl(e.target.value)}
+                    onChange={(e) => {
+                      setPostUrl(e.target.value);
+                      setError('');
+                    }}
+                    autoComplete="off"
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'ea-error' : undefined}
                     required
                   />
                   <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
-                    {loading ? 'Checking...' : LAUNCH_LOCK ? 'Unlock' : 'Get pass'}
+                    {loading ? 'Checking…' : LAUNCH_LOCK ? 'Unlock' : 'Get pass'}
                   </button>
                 </div>
               </form>
@@ -655,18 +707,24 @@ export function EarlyAccessModal({
                     className="ea-input"
                     placeholder="https://capslock.run/i/maya-1-a1b2c3d4"
                     value={inviteCode}
-                    onChange={(e) => setInviteCode(e.target.value)}
+                    onChange={(e) => {
+                      setInviteCode(e.target.value);
+                      setError('');
+                    }}
+                    autoComplete="off"
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'ea-error' : undefined}
                     required
                   />
                   <button type="submit" className="btn-dark ea-tactile-btn" disabled={loading}>
-                    {loading ? 'Checking...' : LAUNCH_LOCK ? 'Unlock' : 'Get pass'}
+                    {loading ? 'Checking…' : LAUNCH_LOCK ? 'Unlock' : 'Get pass'}
                   </button>
                 </div>
               </form>
             )}
 
             {error && (
-              <p className="ea-error" role="alert">
+              <p id="ea-error" className="ea-error" role="alert">
                 {error}
               </p>
             )}

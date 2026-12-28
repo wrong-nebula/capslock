@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { MAX_ANSWER_LENGTH, SHARE_QUESTIONS, buildSharePost, shareIntentUrl } from '../data/launch';
+import { PostPreview } from './PostPreview';
 
 const QUESTION = SHARE_QUESTIONS[0];
 
@@ -34,7 +35,7 @@ export function ShareAfterDownload() {
           Post on X
         </button>
       </div>
-      {post && <p className="ea-post-preview">{post}</p>}
+      <PostPreview question={QUESTION} post={post} />
     </form>
   );
 }

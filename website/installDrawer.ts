@@ -85,8 +85,8 @@ ${
           LAUNCH_LOCK
             ? `
         <div class="install-gate" id="install-gate">
-          <a class="btn btn-primary" href="${UNLOCK_PATH}" target="_blank" rel="noopener">Post on X to unlock</a>
-          <p class="install-note">CAPSLOCK is in early access. Post about it on X or use a friend's invite, and the free download appears here.</p>
+          <p class="sheet-lead">CAPSLOCK is in early access. Post about it on X or use a friend's invite, and the free download appears here.</p>
+          <a class="btn btn-primary" href="${UNLOCK_PATH}" target="_blank" rel="noopener">Unlock the free download</a>
         </div>`
             : ''
         }

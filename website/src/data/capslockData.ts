@@ -424,7 +424,7 @@ export const INSTALL_TARGETS: InstallTarget[] = [
     cta: 'Copy installer',
     gatekeeperNote: {
       title: 'Unsigned macOS preview build',
-      steps: 'Drag Capslock.app to Applications. If macOS blocks the first launch, open System Settings -> Privacy & Security -> click "Open Anyway", or run:',
+      steps: 'Drag Capslock.app to Applications. If macOS blocks the first launch, open System Settings → Privacy & Security → click "Open Anyway", or run:',
       fixCommand: 'xattr -cr /Applications/Capslock.app',
     },
   },
@@ -440,7 +440,7 @@ export const INSTALL_TARGETS: InstallTarget[] = [
     cta: 'Copy PowerShell',
     gatekeeperNote: {
       title: 'Unsigned Windows preview build',
-      steps: 'If Windows SmartScreen shows a prompt on first launch, click "More info" -> "Run anyway", or unblock the folder in PowerShell:',
+      steps: 'If Windows SmartScreen shows a prompt on first launch, click "More info" → "Run anyway", or unblock the folder in PowerShell:',
       fixCommand: 'Unblock-File "$env:LOCALAPPDATA\\Capslock\\capslock.exe"',
     },
   },
