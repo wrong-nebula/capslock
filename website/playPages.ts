@@ -1,6 +1,7 @@
 import type { FeedGameItem, GhostRow } from './registry';
 import { creatorName, creatorPath, findProfile, findProfileByAuthor, profileType } from './creatorProfiles';
 import { findCreatorByAuthor } from './creators';
+import { GAME_LINKS_CSS, platformLabel, renderGameLinks, type GameLink } from './gameLinks';
 import { usesDailySeed } from './runs';
 import { aiMadeLabel } from './aiMade';
 import { AI_MADE_CSS, AI_MADE_HUB_SLUG, aiMadeFaq, renderAiLine, renderAiMadeNotes } from './aiMadePage';
@@ -589,6 +590,8 @@ export interface PlayPageRenderOptions {
   challenge?: Challenge | null;
   /** Today's top 10, for games whose results can be posted. */
   board?: BoardRow[];
+  /** Other places to play the game, in the order they are shown. */
+  links?: GameLink[];
   relatedGames?: RelatedGameCard[];
   categories?: CategoryHub[];
 }
@@ -598,7 +601,8 @@ export function renderPlayMarkdown(
   origin: string,
   today: string,
   categories: CategoryHub[],
-  relatedGames: RelatedGameCard[]
+  relatedGames: RelatedGameCard[],
+  links: GameLink[] = []
 ): string {
   const creator = findCreatorByAuthor(game.authorHandle);
   const guide = findGuide(game.slug);
@@ -614,6 +618,7 @@ export function renderPlayMarkdown(
     '',
     `- **Canonical URL:** ${origin}/play/${encodeURIComponent(game.slug)}`,
     `- **Play directly (no download):** ${game.playUrl}`,
+    ...(links.length > 0 ? [`- **Also play on:** ${links.map((l) => `[${platformLabel(l.platform)}](${l.url})`).join(', ')}`] : []),
     `- **Open in CAPSLOCK native overlay:** \`${game.portalUri}\``,
     `- **Remix in Clay:** ${game.remixUrl}`,
     creator
@@ -2463,6 +2468,7 @@ export function renderPlayPageHtml(
 
   const challenge = opts.challenge ?? null;
   const canPost = opts.canPost ?? false;
+  const links = opts.links ?? [];
   const shareTitle = challenge ? `${challengeHeadline(challenge)} in ${game.title}. Beat it.` : null;
   const shareImage = challenge ? `${origin}/r/${challenge.id}/card.png` : game.thumbnailUrl;
 
@@ -2496,6 +2502,7 @@ export function renderPlayPageHtml(
         name: game.title,
         description: guide?.summary ?? game.tagline,
         url: canonicalUrl,
+        ...(links.length > 0 ? { sameAs: links.map((l) => l.url) } : {}),
         image: game.thumbnailUrl || `${origin}/images/ui-play.webp`,
         genre: [game.genre, ...categories.map((c) => c.label)],
         applicationCategory: 'Game',
@@ -3286,6 +3293,7 @@ export function renderPlayPageHtml(
       animation: labelBlurIn 180ms var(--ease-out) both;
     }
 
+${GAME_LINKS_CSS}
     .ghost-box {
       margin-top: 20px; padding: 14px 16px; border-radius: 14px;
       background: rgba(9, 11, 14, 0.52); border: 1px solid rgba(255, 255, 255, 0.08);
@@ -3508,6 +3516,7 @@ export function renderPlayPageHtml(
           </div>
         </div>
 
+        ${renderGameLinks(links, escapeHtml)}
         ${ghostSectionHtml}
         ${canPost ? renderDailyBoard(game.slug, opts.board ?? [], !challenge || challenge.seed === today, escapeHtml) : ''}
       </div>

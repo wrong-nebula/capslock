@@ -11,6 +11,7 @@ import {
   rejectSubmission,
   saveSubmission,
 } from './submissions';
+import { checkGameLinks, loadGameLinks, saveGameLinks } from './gameLinks';
 import { claimPostSlot } from './postLimit';
 import { rankCreators, rankingUpdatedOn } from './creators';
 import { loadBoard, readPlayer } from './dailyBoard';
@@ -41,6 +42,8 @@ export interface D1PreparedStatementLike {
 
 export interface D1DatabaseLike {
   prepare(query: string): D1PreparedStatementLike;
+  /** Runs every statement or none of them. */
+  batch(statements: D1PreparedStatementLike[]): Promise<unknown>;
 }
 
 export interface R2ObjectLike {
@@ -1287,6 +1290,28 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     return jsonResponse({ ok: true, playPageUrl: `${url.origin}/play/${encodeURIComponent(slug)}` });
   }
 
+  // 3c. Other places to play a game, for the catalog owner only. Saving replaces the whole list.
+  if (path === '/api/v1/game-links' && (request.method === 'GET' || request.method === 'POST')) {
+    if (!env.REGISTRY_DB) return jsonResponse({ ok: false, error: 'Registry database not configured.' }, 503);
+    if (!(await isCatalogOwner(request, env))) {
+      return jsonResponse({ ok: false, error: 'Only the CAPSLOCK owner can edit play links.' }, 403);
+    }
+    const body =
+      request.method === 'POST'
+        ? ((await request.json().catch(() => null)) as { slug?: unknown; links?: unknown } | null)
+        : { slug: url.searchParams.get('slug') };
+    const slug = typeof body?.slug === 'string' ? body.slug : '';
+    const game = slug ? await findGameBySlug(env, slug, url.origin, today) : null;
+    if (!game) return jsonResponse({ ok: false, error: 'No game has that short name.' }, 404);
+    if (request.method === 'GET') {
+      return jsonResponse({ ok: true, slug, links: await loadGameLinks(env.REGISTRY_DB, slug) });
+    }
+    const links = checkGameLinks((body as { links?: unknown }).links, game.playUrl);
+    if (!links.ok) return jsonResponse({ ok: false, error: links.error }, 422);
+    await saveGameLinks(env.REGISTRY_DB, slug, links.value);
+    return jsonResponse({ ok: true, slug, links: links.value, playPageUrl: game.playPageUrl });
+  }
+
   // 4. Path 2: Instant Static R2 Bundle Hosting (for vibecoders & game jams)
   if (path === '/api/v1/publish/bundle' && request.method === 'POST') {
     if (!env.REGISTRY_DB || !env.BUILDS) {
@@ -1611,13 +1636,14 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
 
     const categories = inferGameCategories(game);
     const boardKind = resultKind(game.slug);
-    const [relatedGames, board] = await Promise.all([
+    const [relatedGames, board, links] = await Promise.all([
       findRelatedGames(env, game, feed.games, 6),
       boardKind ? loadBoard(env.REGISTRY_DB, game.slug, today, boardKind).catch(() => []) : [],
+      loadGameLinks(env.REGISTRY_DB, game.slug).catch(() => []), // The page works without them.
     ]);
 
     if (isMarkdown) {
-      return new Response(renderPlayMarkdown(game, url.origin, today, categories, relatedGames), {
+      return new Response(renderPlayMarkdown(game, url.origin, today, categories, relatedGames, links), {
         status: 200,
         headers: {
           'content-type': 'text/markdown; charset=utf-8',
@@ -1634,6 +1660,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         canPost: canPostResults(game.slug),
         challenge,
         board,
+        links,
       }),
       {
         status: 200,
