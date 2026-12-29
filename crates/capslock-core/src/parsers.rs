@@ -275,7 +275,7 @@ mod tests {
         {
             "0"
             {
-                "path"      "/home/sam/.local/share/Steam"
+                "path"      "/home/player/.local/share/Steam"
             }
             "1"
             {
@@ -286,7 +286,7 @@ mod tests {
         let libs = parse_steam_library_folders(vdf);
         assert_eq!(
             libs,
-            vec!["/home/sam/.local/share/Steam", r"D:\SteamLibrary"]
+            vec!["/home/player/.local/share/Steam", r"D:\SteamLibrary"]
         );
 
         let acf = r#"

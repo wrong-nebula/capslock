@@ -6,7 +6,7 @@
 
 **One key for every game, 3D world, friend, and AI agent.**
 
-Hit **`⇪` Caps Lock** anywhere to launch games, jump into friends' worlds, talk in encrypted party voice, and approve AI agents — without alt-tabbing, losing browser logins, or getting trapped inside one launcher.
+Hit **`⇪` Caps Lock** (or any other key combo) anywhere to launch games, jump into friends' worlds, talk in encrypted party voice, and approve AI agents — without alt-tabbing, losing browser logins, or getting trapped inside one launcher.
 
 `macOS 15+` · `Windows 11` · `Linux / SteamOS` · `Omarchy`
 
