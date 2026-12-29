@@ -12,8 +12,19 @@ import {
   saveSubmission,
 } from './submissions';
 import { checkGameLinks, loadGameLinks, saveGameLinks } from './gameLinks';
+import {
+  clicksCountedSince,
+  createReportLink,
+  fetchGameStats,
+  findReportOwner,
+  listReportLinks,
+  renderReportPageHtml,
+  REPORT_HEADERS,
+  REPORT_PATH,
+  turnOffReportLink,
+} from './creatorReports';
 import { claimPostSlot } from './postLimit';
-import { rankCreators, rankingUpdatedOn } from './creators';
+import { CREATORS, rankCreators, rankingUpdatedOn } from './creators';
 import { loadBoard, readPlayer } from './dailyBoard';
 import { renderBoardRows } from './challengeUi';
 import { canPostResults, handleRunRoutes, resultKind } from './runs';
@@ -21,7 +32,7 @@ import { renderCreatorsPageHtml } from './creatorsPage';
 import { fetchPlayCounts } from './playCounts';
 import { findCreator, renderBadgePageHtml, renderBadgeSvg } from './creatorBadge';
 import { renderCreatorPageHtml } from './creatorPage';
-import { CREATOR_PROFILES, creatorPath } from './creatorProfiles';
+import { CREATOR_PROFILES, creatorName, creatorPath } from './creatorProfiles';
 import { escapeHtml, renderGamesDirectoryHtml, renderPlayMarkdown, renderPlayPageHtml } from './playPages';
 import { CATEGORY_HUBS, findCategoryHub, inferGameCategories } from './categories';
 import {
@@ -1310,6 +1321,57 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     if (!links.ok) return jsonResponse({ ok: false, error: links.error }, 422);
     await saveGameLinks(env.REGISTRY_DB, slug, links.value);
     return jsonResponse({ ok: true, slug, links: links.value, playPageUrl: game.playPageUrl });
+  }
+
+  // 3d. Private report links, for the catalog owner only. A link's code is sent once, when it is made.
+  if (path === '/api/v1/creator-reports' && (request.method === 'GET' || request.method === 'POST')) {
+    if (!env.REGISTRY_DB) return jsonResponse({ ok: false, error: 'Registry database not configured.' }, 503);
+    if (!(await isCatalogOwner(request, env))) {
+      return jsonResponse({ ok: false, error: 'Only the CAPSLOCK owner can manage creator reports.' }, 403);
+    }
+    if (request.method === 'GET') {
+      const links = await listReportLinks(env.REGISTRY_DB);
+      const creators = CREATORS.map((c) => ({ x: c.x, name: creatorName(c), linkMadeAt: links.get(c.x) ?? null }));
+      return jsonResponse({ ok: true, creators });
+    }
+    const body = (await request.json().catch(() => null)) as { action?: unknown; creator?: unknown } | null;
+    const creator = typeof body?.creator === 'string' ? findCreator(body.creator) : null;
+    if (!creator) return jsonResponse({ ok: false, error: 'That creator is not in the creators list.' }, 404);
+    if (body?.action === 'create') {
+      const token = await createReportLink(env.REGISTRY_DB, creator);
+      return jsonResponse({ ok: true, url: `${url.origin}/report/${token}` });
+    }
+    if (body?.action === 'turn-off') {
+      await turnOffReportLink(env.REGISTRY_DB, creator);
+      return jsonResponse({ ok: true });
+    }
+    return jsonResponse({ ok: false, error: 'Unknown action.' }, 400);
+  }
+
+  // 3e. A creator's private report
+  const report = REPORT_PATH.exec(path);
+  if (report && env.REGISTRY_DB && (request.method === 'GET' || request.method === 'HEAD')) {
+    const db = env.REGISTRY_DB;
+    try {
+      const creator = findCreator((await findReportOwner(db, report[1])) ?? '');
+      if (!creator) return null; // The worker answers with the 404 page.
+      const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
+      const entry = rankCreators(feed.games).find((e) => e.creator === creator);
+      const games = entry ? [...entry.games, ...entry.remixes] : [];
+      const [stats, since, links] = await Promise.all([
+        fetchGameStats(db, games.map((g) => g.slug)),
+        clicksCountedSince(db),
+        Promise.all(games.map((g) => loadGameLinks(db, g.slug))),
+      ]);
+      const rows = games.map((g, i) => ({ slug: g.slug, title: g.title, links: links[i], stats: stats.get(g.slug.toLowerCase())! }));
+      const html = renderReportPageHtml(creator, rows, since);
+      return new Response(request.method === 'HEAD' ? null : html, { status: 200, headers: REPORT_HEADERS });
+    } catch {
+      return new Response('The report is not available right now. Try again in a few minutes.', {
+        status: 503,
+        headers: { ...REPORT_HEADERS, 'content-type': 'text/plain; charset=utf-8' },
+      });
+    }
   }
 
   // 4. Path 2: Instant Static R2 Bundle Hosting (for vibecoders & game jams)

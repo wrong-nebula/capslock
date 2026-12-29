@@ -1,3 +1,4 @@
+import { isPlatform } from './gameLinks';
 import type { D1DatabaseLike } from './registry';
 import { CLAY_API_ORIGIN } from './clayTaste';
 import { renderAnalyticsDashboardHtml } from './analyticsPage';
@@ -40,6 +41,7 @@ export const ANALYTICS_EVENT_KINDS = new Set([
   'game_view',
   'portal_launch',
   'browser_play',
+  'platform_open',
   'clay_remix',
   'copy_link',
   'search',
@@ -1126,6 +1128,7 @@ export async function handleAnalyticsRoutes(
       if (kind === 'search') target = cleanSearchText(target);
       if (kind === 'search_pick') meta = cleanSearchText(meta);
       if (!ANALYTICS_EVENT_KINDS.has(kind) || !target) return new Response(null, { status: 204 });
+      if (kind === 'platform_open' && !isPlatform(meta)) return new Response(null, { status: 204 });
       const surface = body.surface === 'app' ? 'app' : 'web';
       const value =
         typeof body.value === 'number' && Number.isFinite(body.value)

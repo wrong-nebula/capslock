@@ -1682,7 +1682,7 @@ export function renderGamesDirectoryHtml(
       </div>
       <div>
         <h2>What we count</h2>
-        <p>We count which games get played, for how long, how well they load, what people search for, and how many people download CAPSLOCK or share it on X, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing. <a href="/privacy">Privacy</a></p>
+        <p>We count which games get played, for how long, how well they load, what people search for, which links to other platforms they click, and how many people download CAPSLOCK or share it on X, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing. <a href="/privacy">Privacy</a></p>
       </div>
     </footer>
   </div>
@@ -3695,7 +3695,7 @@ ${GAME_LINKS_CSS}
           </div>
         </div>
 
-        ${renderGameLinks(links, escapeHtml)}
+        ${renderGameLinks(game.slug, links, escapeHtml)}
         ${ghostSectionHtml}
         ${canPost ? renderDailyBoard(game.slug, opts.board ?? [], !challenge || challenge.seed === today, escapeHtml) : ''}
       </div>

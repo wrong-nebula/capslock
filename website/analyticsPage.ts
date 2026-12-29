@@ -139,6 +139,12 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
     .review-row strong { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
     .review-row a { display: block; margin-top: 2px; font-size: 13px; color: var(--text); overflow-wrap: anywhere; text-underline-offset: 3px; }
     .review-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+    .report-new { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .report-new select, .report-new input {
+      flex: 1 1 220px; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
+      background: transparent; color: var(--text); font: inherit; font-size: 16px;
+    }
+    .report-new option { color: #111; background: #fff; }
     @media (max-width: 560px) { .review-row { flex-direction: column; align-items: stretch; } }
 
     .stats-range {
@@ -567,6 +573,24 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         <p id="review-status" role="status" aria-live="polite"></p>
       </article>
 
+      <article id="creator-reports" hidden>
+        <header>
+          <h2>Creator reports</h2>
+          <span id="report-count"></span>
+        </header>
+        <p>A private page with visits, plays and clicks for one creator's games. Anyone who has the link can open it.</p>
+        <form class="report-new" id="report-form">
+          <select id="report-creator" aria-label="Creator" required></select>
+          <button type="submit" class="stats-share">Create link</button>
+        </form>
+        <div class="report-new" id="report-link" hidden>
+          <input id="report-url" readonly aria-label="Private report link" />
+          <button type="button" class="stats-share" id="report-copy">Copy</button>
+        </div>
+        <p id="report-status" role="status" aria-live="polite"></p>
+        <div id="report-list"></div>
+      </article>
+
       <!-- Article 1: Audience & Traffic (matches clay.now/analytics Panel) -->
       <article data-source="capslock">
         <header>
@@ -993,6 +1017,78 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         renderReviewQueue();
       });
 
+      // === Private creator reports (catalog owner only; the server enforces this) ===
+      const reportPanel = document.getElementById('creator-reports');
+      const reportList = document.getElementById('report-list');
+      const reportStatus = document.getElementById('report-status');
+      const reportSelect = document.getElementById('report-creator');
+      const reportLinkRow = document.getElementById('report-link');
+      const reportUrl = document.getElementById('report-url');
+
+      async function callCreatorReports(body) {
+        const res = await fetch('/api/v1/creator-reports', body
+          ? { method: 'POST', headers: { ...authHeaders(), 'content-type': 'application/json' }, body: JSON.stringify(body) }
+          : { headers: authHeaders(), cache: 'no-store' });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        return data;
+      }
+
+      async function loadCreatorReports() {
+        reportPanel.hidden = false;
+        try {
+          const creators = (await callCreatorReports()).creators;
+          const label = (c) => '@' + c.x + (c.name === '@' + c.x ? '' : ' (' + c.name + ')');
+          const withLink = creators.filter((c) => c.linkMadeAt);
+          document.getElementById('report-count').textContent = withLink.length ? fmtNum(withLink.length) : '';
+          reportSelect.innerHTML = '<option value="">Choose a creator…</option>' + creators.filter((c) => !c.linkMadeAt)
+            .map((c) => '<option value="' + esc(c.x) + '">' + esc(label(c)) + '</option>').join('');
+          reportList.innerHTML = withLink.map((c) =>
+            '<div class="review-row"><div><strong>' + esc(label(c)) + '</strong><p>Link created ' + esc(new Date(c.linkMadeAt).toLocaleDateString()) + '</p></div>' +
+            '<div class="review-actions"><button type="button" class="stats-share" data-report="turn-off" data-creator="' + esc(c.x) + '">Turn off</button>' +
+            '<button type="button" class="stats-share" data-report="create" data-creator="' + esc(c.x) + '">New link</button></div></div>'
+          ).join('');
+        } catch {
+          reportStatus.textContent = 'Could not load creator reports. Refresh to try again.';
+        }
+      }
+
+      async function changeReport(action, creator) {
+        reportPanel.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        try {
+          const data = await callCreatorReports({ action: action, creator: creator });
+          reportLinkRow.hidden = !data.url;
+          reportUrl.value = data.url || '';
+          reportStatus.textContent = data.url
+            ? 'Copy the link for @' + creator + ' now. It is not shown again.'
+            : 'The link for @' + creator + ' no longer works.';
+          await loadCreatorReports();
+        } catch (err) {
+          reportStatus.textContent = (err && err.message) || 'Could not save that. Try again.';
+        }
+        reportPanel.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      }
+
+      document.getElementById('report-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (reportSelect.value) changeReport('create', reportSelect.value);
+      });
+      reportList.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-report]') : null;
+        if (!btn) return;
+        if (!window.confirm('The current link for @' + btn.dataset.creator + ' will stop working. Continue?')) return;
+        changeReport(btn.dataset.report, btn.dataset.creator);
+      });
+      document.getElementById('report-copy').addEventListener('click', async () => {
+        reportUrl.select();
+        try {
+          await navigator.clipboard.writeText(reportUrl.value);
+          reportStatus.textContent = 'Link copied.';
+        } catch {
+          reportStatus.textContent = 'The link is selected. Copy it with your keyboard.';
+        }
+      });
+
       function renderReport(report) {
         lastReport = report;
         gateView.hidden = true;
@@ -1003,7 +1099,10 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           viewerChip.hidden = false;
           shareBtn.hidden = false;
           signoutBtn.hidden = false;
-          if (report.viewer.ownsCatalog) loadReviewQueue();
+          if (report.viewer.ownsCatalog) {
+            loadReviewQueue();
+            loadCreatorReports();
+          }
         } else if (report.viewer?.mode === 'share') {
           const exp = new Date(report.viewer.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           viewerChip.textContent = 'shared · expires ' + exp;

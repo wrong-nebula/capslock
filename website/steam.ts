@@ -308,7 +308,8 @@ function privacyPage(): Response {
     'Privacy',
     `<h1>Privacy</h1>
      <h2>What we count on the site</h2>
-     <p>We count which games get played, for how long, how well they load, what people search for, and how many people download CAPSLOCK or share it on X. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing.</p>
+     <p>We count which games get played, for how long, how well they load, what people search for, which links to other platforms they click, and how many people download CAPSLOCK or share it on X. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing.</p>
+     <p>We can give a creator the totals for their own games: visits, plays and clicks. They never see who visited.</p>
      <h2>Sign in with Steam</h2>
      <p>This is optional. You type your password on Steam's own site, so we never see it. Steam tells us your Steam ID, and we ask Steam for:</p>
      <ul>

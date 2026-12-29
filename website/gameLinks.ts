@@ -45,6 +45,9 @@ export function platformLabel(platform: string): string {
   return Object.hasOwn(PLATFORMS, platform) ? PLATFORMS[platform].label : SITE_LABEL;
 }
 
+/** True for every platform a link can have, including "site" for a creator's own website. */
+export const isPlatform = (platform: string) => platform === 'site' || Object.hasOwn(PLATFORMS, platform);
+
 /** Works the platform out from the address, so a link can never carry another platform's name. */
 export function checkGameLink(raw: unknown): Checked<GameLink> {
   const text = typeof raw === 'string' ? raw.trim() : '';
@@ -140,7 +143,7 @@ export const GAME_LINKS_CSS = `
 `;
 
 /** Empty when "Play now" is the only place to play. */
-export function renderGameLinks(links: GameLink[], esc: (text: string) => string): string {
+export function renderGameLinks(slug: string, links: GameLink[], esc: (text: string) => string): string {
   if (links.length === 0) return '';
   return `
         <section class="also-on" aria-labelledby="also-on-title">
@@ -149,7 +152,7 @@ export function renderGameLinks(links: GameLink[], esc: (text: string) => string
             .map((link) => {
               const label = esc(platformLabel(link.platform));
               return `
-            <li><a href="${esc(link.url)}" target="_blank" rel="noopener" aria-label="${label}, opens in a new tab">${label}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a></li>`;
+            <li><a href="${esc(link.url)}" target="_blank" rel="noopener" aria-label="${label}, opens in a new tab" data-cl-track="platform_open" data-cl-target="${esc(slug)}" data-cl-meta="${esc(link.platform)}">${label}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a></li>`;
             })
             .join('')}
           </ul>
