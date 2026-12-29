@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Consolidated Power & System space hosting Voice & Skydive, Shifts (Workflows),
-/// Extensions & local bridge, and Session Timeline behind a clean 4-pill sub-bar.
+/// Consolidated Power & System space hosting Voice & Skydive, Publish, Shifts (Workflows),
+/// Extensions & local bridge, and Session Timeline behind a clean 5-pill sub-bar.
 struct StudioPanelView: View {
     @Bindable var store: ShiftStore
 
@@ -9,7 +9,7 @@ struct StudioPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Compact 4-Pill Sub-Navigation
+            // Compact 5-Pill Sub-Navigation
             HStack(spacing: 6) {
                 ForEach(StudioSubTab.allCases) { sub in
                     let isSelected = store.selectedStudioSubTab == sub
@@ -55,6 +55,8 @@ struct StudioPanelView: View {
                 switch store.selectedStudioSubTab {
                 case .voiceSkydive:
                     VoiceSkydivePanelView(store: store)
+                case .publish:
+                    PublishPanelView(store: store, model: store.publish)
                 case .workflows:
                     WorkflowsPanelView(store: store)
                 case .extensions:
