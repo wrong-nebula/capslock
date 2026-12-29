@@ -8,6 +8,7 @@ import type { WorkersAiLike } from './embeddings';
 import { fillHomeRoot, renderHomeApp } from './homePage';
 import { mentionsCapslock, readXPost } from './xPost';
 import { sliceForRange } from './byteRange';
+import { servePageAsset } from './pageAssets';
 import { canonicalRedirect } from './canonicalHost';
 import { handleSteamRoutes } from './steam';
 import { handleAnalyticsRoutes, recordServerAnalyticsEvent, recordTrafficHit } from './analytics';
@@ -364,6 +365,10 @@ export default {
           headers,
         });
       }
+    }
+
+    if (url.pathname.startsWith('/assets/') && (request.method === 'GET' || request.method === 'HEAD')) {
+      return servePageAsset(request, env.ASSETS);
     }
 
     // The link preview video. /images/* skips this worker, so it has its own address.

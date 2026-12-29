@@ -13,8 +13,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // Everything goes through the worker so http can be redirected; pages only load these files over https.
-    "run_worker_first": ["/*", "!/assets/*", "!/images/*"]
+    // Everything goes through the worker so http can be redirected; pages only load images over https.
+    "run_worker_first": ["/*", "!/images/*"]
   },
   "rules": [
     {
