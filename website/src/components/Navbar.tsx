@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { DownloadButton } from './DownloadButton';
 
 interface NavbarProps {
   onSelectMode: (id: 'play' | 'squad' | 'ship') => void;
   gamesCount: number;
+  downloadLabel: string;
 }
 
-export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
+export function Navbar({ onSelectMode, gamesCount, downloadLabel }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 18);
@@ -24,14 +27,25 @@ export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
       if (e.key === 'Escape') setDrawerOpen(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const menuButton = menuButtonRef.current;
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = 'hidden';
+    closeButtonRef.current?.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      root.style.overflow = previousOverflow;
+      menuButton?.focus({ preventScroll: true });
+    };
   }, [drawerOpen]);
 
   const jumpMode = (id: 'play' | 'squad' | 'ship') => {
     onSelectMode(id);
     setDrawerOpen(false);
-    const target = document.getElementById('modes');
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Wait for the menu to close, since the page can't scroll while it is open.
+    requestAnimationFrame(() => {
+      document.getElementById('modes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
 
   return (
@@ -104,8 +118,9 @@ export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
           </nav>
 
           <div className="nav-actions">
-            <DownloadButton />
+            <DownloadButton label={downloadLabel} />
             <button
+              ref={menuButtonRef}
               type="button"
               className="mobile-menu-btn"
               aria-label="Open menu"
@@ -124,18 +139,19 @@ export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
         onClick={(e) => {
           if (e.target === e.currentTarget) setDrawerOpen(false);
         }}
-        aria-hidden={!drawerOpen}
+        inert={!drawerOpen}
       >
-        <div className="mobile-drawer-panel" role="dialog" aria-label="Navigation menu">
+        <div className="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <span className="nav-brand">
               <img src="/images/capslock-icon.webp" alt="" width={26} height={26} decoding="async" className="nav-brand-icon" />
               CAPSLOCK
             </span>
             <button
+              ref={closeButtonRef}
               type="button"
               className="btn-ghost"
-              style={{ padding: 6 }}
+              style={{ width: 44, padding: 0, marginRight: -10 }}
               aria-label="Close menu"
               onClick={() => setDrawerOpen(false)}
             >
@@ -162,7 +178,7 @@ export function Navbar({ onSelectMode, gamesCount }: NavbarProps) {
             capslock/0.1 Protocol
           </a>
           <div style={{ marginTop: 12 }}>
-            <DownloadButton onClick={() => setDrawerOpen(false)} fullWidth />
+            <DownloadButton label={downloadLabel} onClick={() => setDrawerOpen(false)} fullWidth />
           </div>
         </div>
       </div>

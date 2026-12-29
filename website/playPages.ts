@@ -521,10 +521,14 @@ export const SHARED_BASE_CSS = `
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html { background: var(--bg); }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  /* Taps answer at once instead of waiting to see if a double-tap zoom follows. */
+  a, button, select, summary, [role="button"] { touch-action: manipulation; }
+  button { user-select: none; -webkit-user-select: none; }
   body {
     margin: 0;
     min-height: 100vh;
+    min-height: 100svh;
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
@@ -686,7 +690,7 @@ export function renderGamesDirectoryHtml(
     ? ''
     : category
       ? category.answerSummary
-      : `Pick from ${allCount} games that run in your browser, with nothing to download: 3D worlds, puzzles, multiplayer games and new ones made with AI. Search by mood or title, or press R for a surprise.`;
+      : `Pick from ${allCount} games that run in your browser, with nothing to download: 3D worlds, puzzles, multiplayer games and new ones made with AI. Search by mood or title, or hit Random for a surprise.`;
 
   const featured =
     (!category &&
@@ -799,7 +803,13 @@ export function renderGamesDirectoryHtml(
             category?.slug === h.slug ? '1' : '0'
           }">${escapeHtml(h.shortLabel)}</a>`
       ).join('')}
-    </nav>`;
+    </nav>
+    <script>
+      (function (rail) {
+        const active = rail.querySelector('[data-active="1"]');
+        if (active) rail.scrollLeft = active.offsetLeft - (rail.clientWidth - active.offsetWidth) / 2;
+      })(document.querySelector('.hub-rail'));
+    </script>`;
 
   const featuredGhostStrip =
     featured && featuredGhosts.length > 0
@@ -880,7 +890,8 @@ export function renderGamesDirectoryHtml(
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d10" />
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(pageDescription)}" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
@@ -898,11 +909,15 @@ export function renderGamesDirectoryHtml(
   <script type="application/ld+json">${safeJsonLd(jsonLdGraph)}</script>
   <style>
     ${SHARED_BASE_CSS}
-    .page-shell { max-width: 1120px; margin: 0 auto; padding: 0 24px 80px; }
+    .page-shell {
+      /* In landscape the notch can be wider than the gutter. */
+      --gutter: max(24px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+      max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter) 80px;
+    }
 
     .topbar {
       position: sticky; top: 0; z-index: 30;
-      margin: 0 -24px; padding: 14px 24px;
+      margin: 0 calc(-1 * var(--gutter)); padding: max(14px, env(safe-area-inset-top, 0px)) var(--gutter) 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
       background: rgba(11, 13, 16, 0.80);
       backdrop-filter: blur(20px) saturate(150%);
@@ -976,7 +991,7 @@ export function renderGamesDirectoryHtml(
       transition: background-color 140ms ease, color 140ms ease, transform 120ms var(--ease-out);
     }
     .clay-x-btn:active { transform: scale(0.93); }
-    .clay-x-btn:hover { background: rgba(255, 255, 255, 0.10); color: var(--ink); }
+    @media (hover: hover) and (pointer: fine) { .clay-x-btn:hover { background: rgba(255, 255, 255, 0.10); color: var(--ink); } }
     .clay-panel-title { margin: 0; font-size: 1.18rem; font-weight: 700; letter-spacing: -0.024em; }
     .clay-panel-sub { margin: 0 0 18px; font-size: 0.85rem; color: var(--ink-secondary); line-height: 1.5; }
     .clay-oauth-stack { display: flex; flex-direction: column; gap: 9px; }
@@ -991,18 +1006,18 @@ export function renderGamesDirectoryHtml(
       background: #f4f6f8; color: #090b0e; border: 1px solid rgba(255, 255, 255, 0.9);
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     }
-    .clay-oauth-gh:hover { background: #ffffff; }
+    @media (hover: hover) and (pointer: fine) { .clay-oauth-gh:hover { background: #ffffff; } }
     .clay-oauth-dc {
       background: rgba(255, 255, 255, 0.06); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.13);
     }
-    .clay-oauth-dc:hover { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.22); }
+    @media (hover: hover) and (pointer: fine) { .clay-oauth-dc:hover { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.22); } }
     .clay-sso-link {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       width: 100%; margin-top: 10px; padding: 6px 0;
       font-size: 0.78rem; font-weight: 600; color: var(--accent); text-decoration: none;
       opacity: 0.9; transition: opacity 140ms ease;
     }
-    .clay-sso-link:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+    @media (hover: hover) and (pointer: fine) { .clay-sso-link:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; } }
     .clay-divider {
       display: flex; align-items: center; gap: 10px; margin: 16px 0 12px;
       font-family: var(--font-mono); font-size: 0.7rem; color: var(--ink-muted);
@@ -1028,7 +1043,7 @@ export function renderGamesDirectoryHtml(
       transition: transform 120ms var(--ease-out), background-color 140ms ease;
     }
     .clay-handle-go:active { transform: scale(0.96); }
-    .clay-handle-go:hover { background: #60e893; }
+    @media (hover: hover) and (pointer: fine) { .clay-handle-go:hover { background: #60e893; } }
     .clay-status { margin: 10px 0 0; font-size: 0.8rem; font-weight: 600; text-align: center; }
     .clay-status:empty { display: none; }
 
@@ -1093,7 +1108,7 @@ export function renderGamesDirectoryHtml(
       display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px;
       font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-muted); text-decoration: none;
     }
-    .hero-crumb:hover { color: var(--ink); }
+    @media (hover: hover) and (pointer: fine) { .hero-crumb:hover { color: var(--ink); } }
     .hero h1 {
       margin: 0 0 8px;
       font-size: clamp(1.9rem, 3.5vw, 2.65rem);
@@ -1119,7 +1134,7 @@ export function renderGamesDirectoryHtml(
     .hub-pill[data-active="1"] {
       background: rgba(255, 255, 255, 0.10); color: var(--ink); border-color: var(--border-strong);
     }
-    .hub-pill:hover { color: var(--ink); border-color: var(--border-strong); }
+    @media (hover: hover) and (pointer: fine) { .hub-pill:hover { color: var(--ink); border-color: var(--border-strong); } }
 
     .spotlight {
       margin-bottom: 26px;
@@ -1212,7 +1227,7 @@ export function renderGamesDirectoryHtml(
       color: var(--ink-secondary); font-family: var(--font-sans); font-size: 0.76rem; font-weight: 600;
       transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
     }
-    .vibe-chip:hover { color: var(--accent); border-color: var(--accent-border); background: var(--accent-fill); }
+    @media (hover: hover) and (pointer: fine) { .vibe-chip:hover { color: var(--accent); border-color: var(--accent-border); background: var(--accent-fill); } }
 
     .surprise-btn {
       height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer;
@@ -1222,7 +1237,7 @@ export function renderGamesDirectoryHtml(
       transition: color 140ms ease, border-color 140ms ease, transform 120ms var(--ease-out);
     }
     .surprise-btn:active { transform: scale(0.96); }
-    .surprise-btn:hover { color: var(--ink); border-color: var(--border-strong); }
+    @media (hover: hover) and (pointer: fine) { .surprise-btn:hover { color: var(--ink); border-color: var(--border-strong); } }
     .surprise-kbd {
       font-family: var(--font-mono); font-size: 0.68rem; color: var(--ink-muted);
       border: 1px solid var(--border); border-radius: 4px; padding: 0 4px;
@@ -1243,7 +1258,7 @@ export function renderGamesDirectoryHtml(
       background: rgba(255, 255, 255, 0.09); color: var(--ink); border-color: var(--border-strong);
     }
     .resume-rail {
-      display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none;
+      display: flex; gap: 10px; overflow-x: auto; min-height: 54px; padding-bottom: 4px; scrollbar-width: none;
     }
     .resume-rail::-webkit-scrollbar { display: none; }
     .resume-item {
@@ -1252,7 +1267,7 @@ export function renderGamesDirectoryHtml(
       background: var(--surface); border: 1px solid var(--border);
       transition: border-color 140ms ease, transform 140ms var(--ease-out);
     }
-    .resume-item:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    @media (hover: hover) and (pointer: fine) { .resume-item:hover { border-color: var(--border-strong); transform: translateY(-1px); } }
     .resume-thumb {
       width: 44px; height: 34px; border-radius: 7px; overflow: hidden;
       background: #0d1218; flex: 0 0 44px; position: relative;
@@ -1280,7 +1295,7 @@ export function renderGamesDirectoryHtml(
       display: inline-flex; align-items: center; justify-content: center;
       transition: color 130ms ease, background-color 130ms ease, transform 120ms var(--ease-out);
     }
-    .card-save-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
+    @media (hover: hover) and (pointer: fine) { .card-save-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); } }
     .card-save-btn[aria-pressed="true"] { color: var(--accent); }
     .card-save-btn[aria-pressed="true"] svg { fill: currentColor; }
     .taste-card-wrap { position: relative; }
@@ -1288,13 +1303,15 @@ export function renderGamesDirectoryHtml(
       position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; gap: 4px;
       opacity: 0; transition: opacity 140ms ease;
     }
-    .taste-card-wrap:hover .taste-card-ctrls, .taste-card-wrap:focus-within .taste-card-ctrls { opacity: 1; }
+    .taste-card-wrap:focus-within .taste-card-ctrls { opacity: 1; }
+    @media (hover: none) { .taste-card-ctrls { opacity: 1; } }
+    @media (hover: hover) and (pointer: fine) { .taste-card-wrap:hover .taste-card-ctrls { opacity: 1; } }
     .taste-mini-btn {
       width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--border);
       background: rgba(11, 13, 16, 0.86); color: var(--ink-secondary); cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
     }
-    .taste-mini-btn:hover { color: var(--ink); border-color: var(--border-strong); }
+    @media (hover: hover) and (pointer: fine) { .taste-mini-btn:hover { color: var(--ink); border-color: var(--border-strong); } }
     .taste-mini-btn[data-saved="1"] { color: var(--accent); border-color: var(--accent-border); }
     .search-telemetry {
       margin: 0 0 16px; min-height: 20px;
@@ -1305,7 +1322,7 @@ export function renderGamesDirectoryHtml(
     .search-telemetry strong { color: var(--accent); font-weight: 600; }
 
     @media (max-width: 640px) {
-      .search-input, .search-input:focus { width: 100%; font-size: 16px; height: 38px; }
+      .search-input, .search-input:focus { width: 100%; font-size: 16px; }
       .search-box, .controls-right { width: 100%; }
       .search-kbd { display: none; }
     }
@@ -1423,11 +1440,60 @@ export function renderGamesDirectoryHtml(
     .seo-footer h2 { margin: 0 0 8px; font-size: 0.96rem; color: var(--ink); }
     .seo-footer p { margin: 0 0 10px; }
     .seo-footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
-    .seo-footer a:hover { color: var(--accent); }
+    @media (hover: hover) and (pointer: fine) { .seo-footer a:hover { color: var(--accent); } }
 
     @media (max-width: 640px) {
+      .page-shell { --gutter: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
+      .hero { padding: 26px 0 16px; }
+
+      /* One line, always. A header that wraps covers the games and jumps when the font loads. */
+      .topbar { gap: 10px; }
+      .brand, .nav-creators, .nav-cta { flex: none; }
+      .nav-links { flex-wrap: nowrap; gap: 10px; min-width: 0; white-space: nowrap; }
       /* The logo already links home. */
-      .nav-links .nav-overview { display: none; }
+      .nav-links .nav-overview, .nav-wide { display: none; }
+      .clay-btn, .nav-cta { padding: 0 12px; }
+      /* A long Clay handle gives way before anything else does. */
+      .clay-btn, #clay-btn-label { min-width: 0; }
+      #clay-btn-label { overflow: hidden; text-overflow: ellipsis; }
+      .clay-dot { flex: none; }
+
+      /* Categories swipe sideways, search comes first, and the other filters share one line. */
+      .controls-row { gap: 8px; }
+      .hub-rail {
+        position: relative; flex: none; width: calc(100% + 2 * var(--gutter)); margin: 0 calc(-1 * var(--gutter)); padding: 4px var(--gutter);
+        flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+      }
+      .hub-rail::-webkit-scrollbar { display: none; }
+      .hub-pill { flex: none; height: 36px; }
+      .search-box { order: -1; }
+      .search-input, .search-input:focus { height: 44px; }
+      .source-select { flex: 1 1 110px; min-width: 0; text-overflow: ellipsis; }
+      .source-select, .surprise-btn, .submit-toggle { height: 40px; }
+      .resume-rail { margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 4px; scroll-padding: 0 var(--gutter); }
+    }
+    @media (max-width: 374px) {
+      .clay-dot { display: none; }
+    }
+    @media (max-width: 359px) {
+      /* The footer links to creators too. */
+      .nav-links .nav-creators { display: none; }
+    }
+    @media (hover: none) {
+      .surprise-kbd { display: none; }
+    }
+    @media (pointer: coarse) {
+      .source-select { font-size: 16px; }
+      .brand, .nav-creators { padding: 12px 0; margin: -12px 0; }
+      .hero-crumb { padding: 14px 0; margin: -14px 0 -4px; }
+      .clay-btn, .nav-cta, .hub-pill, .resume-tab, .vibe-chip, .card-save-btn, .taste-mini-btn, .clay-x-btn, .btn-sm { position: relative; }
+      .clay-btn::after, .nav-cta::after, .btn-sm::after { content: ''; position: absolute; inset: -6px -3px; }
+      .hub-pill::after { content: ''; position: absolute; inset: -4px -3px; }
+      .resume-tab::after, .vibe-chip::after, .clay-x-btn::after { content: ''; position: absolute; inset: -8px -3px; }
+      .card-save-btn::after { content: ''; position: absolute; inset: -9px; }
+      .taste-mini-btn { width: 32px; height: 32px; }
+      .taste-card { padding-right: 84px; }
+      .vibe-chips { gap: 14px 6px; }
     }
     @media (max-width: 820px) {
       .spotlight { grid-template-columns: 1fr; }
@@ -1447,12 +1513,12 @@ export function renderGamesDirectoryHtml(
       </a>
       <nav class="nav-links" aria-label="CAPSLOCK Play navigation">
         <a class="nav-overview" href="/">Overview</a>
-        <a href="/creators">Creators</a>
+        <a class="nav-creators" href="/creators">Creators</a>
         <button type="button" class="clay-btn" id="clay-account-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="clay-auth-modal">
           <span class="clay-dot" aria-hidden="true"></span>
-          <span id="clay-btn-label">Sign in with Clay</span>
+          <span id="clay-btn-label">Sign in<span class="nav-wide"> with Clay</span></span>
         </button>
-        <a href="/#download" class="nav-cta">Get the app</a>
+        <a href="/#download" class="nav-cta"><span>Get <span class="nav-wide">the </span>app</span></a>
       </nav>
     </header>
 
@@ -1477,7 +1543,7 @@ export function renderGamesDirectoryHtml(
         </div>
         <div class="clay-divider">or preview by handle</div>
         <form class="clay-handle-pill" id="clay-handle-form">
-          <input id="clay-handle-input" class="clay-handle-input" type="text" placeholder="@neilsonks" autocomplete="off" aria-label="Clay handle" />
+          <input id="clay-handle-input" class="clay-handle-input" type="text" placeholder="@neilsonks" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Clay handle" />
           <button type="submit" class="clay-handle-go" id="clay-analyze-btn">Go →</button>
         </form>
         <p class="clay-status" id="clay-status" role="status" aria-live="polite"></p>
@@ -1525,7 +1591,14 @@ export function renderGamesDirectoryHtml(
         </div>
       </div>
       <div class="resume-rail" id="resume-rail"></div>
-    </section>`
+    </section>
+    <script>
+      // Hold the shelf's space now. It fills in once the whole list has loaded, and would push the page down then.
+      try {
+        const has = (key) => JSON.parse(localStorage.getItem(key) || '[]').length > 0;
+        if (has('capslock.recentGames.v1') || has('capslock.savedGames.v1')) document.getElementById('resume-shelf').hidden = false;
+      } catch {}
+    </script>`
     }
 
     <div class="controls-row">
@@ -1542,7 +1615,7 @@ export function renderGamesDirectoryHtml(
         </select>
         <div class="search-box">
           <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="game-search" class="search-input" type="search" value="${escapeHtml(initialQuery)}" placeholder="Search by vibe or title..." autocomplete="off" aria-label="Search games semantically or by title" />
+          <input id="game-search" class="search-input" type="search" enterkeyhint="search" value="${escapeHtml(initialQuery)}" placeholder="Search by vibe or title..." autocomplete="off" aria-label="Search games semantically or by title" />
           <span class="search-kbd" aria-hidden="true">/</span>
           <div class="vibe-popover" id="vibe-popover" hidden>
             <p class="vibe-popover-label">Search by mood, squad, or time</p>
@@ -1605,11 +1678,11 @@ export function renderGamesDirectoryHtml(
       </div>
       <div>
         <h2>Open web discovery</h2>
-        <p>Powered by <a href="/.well-known/capslock.json">capslock/0.1</a>, Cloudflare Workers AI semantic embeddings, and <a href="https://clay.now" target="_blank" rel="noopener">Clay.now</a> creative taste profiles. Machine-readable catalog at <a href="/llms.txt">/llms.txt</a> and <a href="/sitemap.xml">/sitemap.xml</a>.</p>
+        <p>See the <a href="/creators">top game creators</a>. Powered by <a href="/.well-known/capslock.json">capslock/0.1</a>, Cloudflare Workers AI semantic embeddings, and <a href="https://clay.now" target="_blank" rel="noopener">Clay.now</a> creative taste profiles. Machine-readable catalog at <a href="/llms.txt">/llms.txt</a> and <a href="/sitemap.xml">/sitemap.xml</a>.</p>
       </div>
       <div>
         <h2>What we count</h2>
-        <p>We count which games get played, for how long, how well they load, and what people search for, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing. <a href="/privacy">Privacy</a></p>
+        <p>We count which games get played, for how long, how well they load, what people search for, and how many people download CAPSLOCK or share it on X, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing. <a href="/privacy">Privacy</a></p>
       </div>
     </footer>
   </div>
@@ -2052,6 +2125,14 @@ export function renderGamesDirectoryHtml(
     const CLAY_SSO_CHECK_URL = '${CLAY_API_ORIGIN}/api/v1/auth/sso/check?returnTo=${encodeURIComponent(`${origin}/games`)}';
     const clayBtn = document.getElementById('clay-account-btn');
     const clayBtnLabel = document.getElementById('clay-btn-label');
+    // Phones only show the first part, so the header stays on one line.
+    function setClayLabel(text, wideText) {
+      if (!clayBtnLabel) return;
+      const wide = document.createElement('span');
+      wide.className = 'nav-wide';
+      wide.textContent = wideText;
+      clayBtnLabel.replaceChildren(text, wide);
+    }
     const clayBackdrop = document.getElementById('clay-modal-backdrop');
     const clayClose = document.getElementById('clay-panel-close');
     const clayForm = document.getElementById('clay-handle-form');
@@ -2173,7 +2254,7 @@ export function renderGamesDirectoryHtml(
         });
       });
       tasteShelf.hidden = false;
-      if (clayBtnLabel) clayBtnLabel.textContent = '@' + data.profile.handle + ' · Clay';
+      setClayLabel('@' + data.profile.handle, ' · Clay');
       if (window.__registerCapslockCanvas) {
         tasteGrid.querySelectorAll('.live-preview-canvas').forEach((c) => window.__registerCapslockCanvas(c));
       }
@@ -2301,7 +2382,7 @@ export function renderGamesDirectoryHtml(
         writeClaySession(null);
         try { sessionStorage.setItem(CLAY_SIGNOUT_KEY, '1'); } catch {}
         if (tasteShelf) tasteShelf.hidden = true;
-        if (clayBtnLabel) clayBtnLabel.textContent = 'Sign in with Clay';
+        setClayLabel('Sign in', ' with Clay');
       });
     }
 
@@ -2709,6 +2790,71 @@ export function renderPlayPageHtml(
     'wakefire',
     'wickhollow',
     'wordville',
+    'a-graphic-adventure-collection',
+    'amsterdamn',
+    'bang-a-rang-d1-jam',
+    'bugel',
+    'chitte',
+    'cinder-sky',
+    'cold-smoke',
+    'college-hoops',
+    'costa-gt-rally',
+    'cruising-bones',
+    'daily-gami',
+    'delta-drift',
+    'demolition-derby',
+    'exotherm',
+    'fellrun',
+    'fever-dream',
+    'formulazero',
+    'hexwreck-arena',
+    'holding-point',
+    'hollowcast',
+    'ion-rush',
+    'jetstream',
+    'kapunch',
+    'kayon',
+    'last-chair',
+    'last-drop',
+    'leapfrog',
+    'lego-sky',
+    'lowline',
+    'model-drift',
+    'monaco-grand-prix',
+    'not-half-life-3',
+    'one-more-run',
+    'phaseblade',
+    'port-city-2050',
+    'ragdoll-havoc',
+    'ramhold',
+    'ridgeline',
+    'road-cycling-tour',
+    'rogue-rumble',
+    'shattershot',
+    'silicon-raid-3d',
+    'sky8',
+    'snow-rider',
+    'soccershooter',
+    'songwall',
+    'sparrow-palace',
+    'starship-game',
+    'su-battle-royale',
+    'sugar-game',
+    'sunny-wings-3d',
+    'tarnwake',
+    'temple-run-ai-founders',
+    'term-sht',
+    'the-call-sheet',
+    'the-lumen-accord',
+    'theogony',
+    'tickletron-daily-garden',
+    'tide-engine',
+    'tiny-osijek',
+    'turncoat-royale',
+    'val-blanc',
+    'vapor-strike',
+    'vapor-strike-3d',
+    'zero-trace',
   ]);
   const canInlineEmbed = game.sourceKind === 'bundle' || EMBEDDABLE_SLUGS.has(game.slug);
 
@@ -2718,7 +2864,7 @@ export function renderPlayPageHtml(
     <section class="related-panel" aria-labelledby="related-heading">
       <div class="related-head">
         <h2 id="related-heading">More games like ${escapeHtml(game.title)}</h2>
-        <a href="/games/like/${encodeURIComponent(game.slug)}">All 18 like ${escapeHtml(game.title)} →</a>
+        <a href="/games/like/${encodeURIComponent(game.slug)}">All 18 <span class="related-name">like ${escapeHtml(game.title)} </span>→</a>
       </div>
       <div class="related-grid">
         ${relatedGames
@@ -2748,7 +2894,8 @@ export function renderPlayPageHtml(
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d10" />
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(pageDescription)}" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
@@ -2777,7 +2924,7 @@ export function renderPlayPageHtml(
     body {
       display: grid;
       place-items: center;
-      padding: clamp(18px, 4vw, 40px) 18px;
+      padding: clamp(18px, 4vw, 40px) max(18px, env(safe-area-inset-right, 0px)) max(clamp(18px, 4vw, 40px), env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
       overflow-x: hidden;
     }
 
@@ -2890,7 +3037,10 @@ export function renderPlayPageHtml(
         flex: 1; min-height: 0; max-height: none; aspect-ratio: auto;
         margin-bottom: env(safe-area-inset-bottom);
       }
-      .theater-bar { flex-wrap: nowrap; padding: 8px 10px; border-radius: 0; }
+      .theater-bar {
+        flex-wrap: nowrap; border-radius: 0;
+        padding: max(8px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
+      }
       .theater-left { min-width: 0; flex: 1; flex-wrap: nowrap; }
       .theater-right { flex-wrap: nowrap; }
       .theater-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3069,11 +3219,17 @@ export function renderPlayPageHtml(
 
     .body { padding: 20px 26px 24px; }
     .meta-line {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 10px;
       font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-muted);
+      /* Each dot hangs in the gap before its item, so the one that would start a new line is cut off here. */
+      clip-path: inset(-12px -5px -12px -5px);
+    }
+    .meta-line > * { position: relative; }
+    .meta-line > :not(:first-child, .badge-live)::before {
+      content: '·'; position: absolute; left: -22px; width: 22px; text-align: center; color: var(--ink-muted); pointer-events: none;
     }
     .meta-line a { color: var(--ink-secondary); text-decoration: none; transition: color 140ms ease; }
-    .meta-line a:hover { color: var(--ink); }
+    @media (hover: hover) and (pointer: fine) { .meta-line a:hover { color: var(--ink); } }
     .badge-live {
       display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px;
       font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
@@ -3316,7 +3472,7 @@ ${GAME_LINKS_CSS}
       font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-muted);
     }
     .ghost-line a { color: var(--ink-secondary); text-decoration: none; font-family: var(--font-sans); font-weight: 600; transition: color 140ms ease; }
-    .ghost-line a:hover { color: var(--ink); }
+    @media (hover: hover) and (pointer: fine) { .ghost-line a:hover { color: var(--ink); } }
 
     .related-panel {
       margin-top: 14px; padding: 18px 20px; border-radius: 20px;
@@ -3330,7 +3486,7 @@ ${GAME_LINKS_CSS}
     }
     .related-head h2 { margin: 0; font-size: 0.94rem; font-weight: 700; letter-spacing: -0.015em; }
     .related-head a { color: var(--accent); text-decoration: none; font-size: 0.8rem; font-weight: 600; transition: opacity 140ms ease; }
-    .related-head a:hover { opacity: 0.85; }
+    @media (hover: hover) and (pointer: fine) { .related-head a:hover { opacity: 0.85; } }
     .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .related-card {
       display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 12px;
@@ -3377,9 +3533,32 @@ ${GAME_LINKS_CSS}
       .body { padding: 18px 18px 22px; }
       .squad-banner { flex-wrap: wrap; }
       .squad-sub { white-space: normal; }
-      .actions-main { width: 100%; }
-      .actions-main .btn { flex: 1 1 auto; }
-      .actions-utils { margin-left: auto; }
+      /* Play gets the full width. Everything else fits on the line below it. */
+      .actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; }
+      .actions-main { display: contents; }
+      .actions-main .btn-primary { grid-column: 1 / -1; height: 48px; font-size: 0.95rem; }
+      .actions-main .btn-secondary { padding: 0 8px; }
+      .related-head a { white-space: nowrap; }
+      .related-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    }
+    @media (max-width: 760px) {
+      /* Start at the top. Centering made the card slide up the screen while the page loaded. */
+      body { align-items: start; }
+    }
+    @media (max-width: 374px) {
+      .body { padding: 16px 14px 20px; }
+      .actions-main .btn-secondary { font-size: 0.8rem; }
+    }
+    @media (max-width: 349px) {
+      .actions { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (pointer: coarse) {
+      .top-crumb::after { content: ''; position: absolute; inset: -7px -4px; }
+      .meta-line a::after { content: ''; position: absolute; inset: -8px -6px; }
+      .related-head a, .ghost-line a { padding: 12px 0; margin: -12px 0; }
+      .more-item { min-height: 44px; }
+      .squad-close { position: relative; }
+      .squad-close::after { content: ''; position: absolute; inset: -8px; }
     }
     ${SHEET_CSS}
     ${INSTALL_DRAWER_CSS}
@@ -3446,10 +3625,10 @@ ${GAME_LINKS_CSS}
           ${categories
             .map(
               (c) =>
-                `<span aria-hidden="true">·</span><a href="/games/${encodeURIComponent(c.slug)}">${escapeHtml(c.shortLabel)}</a>`
+                `<a href="/games/${encodeURIComponent(c.slug)}">${escapeHtml(c.shortLabel)}</a>`
             )
             .join('')}
-          ${aiLabel ? `<span aria-hidden="true">·</span><a href="/games/${AI_MADE_HUB_SLUG}">${escapeHtml(aiLabel)}</a>` : ''}
+          ${aiLabel ? `<a href="/games/${AI_MADE_HUB_SLUG}">${escapeHtml(aiLabel)}</a>` : ''}
           ${game.hasLiveControls ? '<span class="badge-live">Live sliders</span>' : ''}
         </div>
 

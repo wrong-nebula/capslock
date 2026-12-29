@@ -1,4 +1,5 @@
 import { INSTALL_TARGETS } from './src/data/capslockData';
+import { LAUNCH_LOCK, PASS_STORAGE_KEY, UNLOCK_PATH } from './src/data/launch';
 import type { FeedGameItem } from './registry';
 import { SHEET_CLOSE_ICON } from './sheet';
 
@@ -19,7 +20,7 @@ const COMMAND_LABELS: Record<string, string> = {
 };
 
 export const INSTALL_DRAWER_CSS = `
-    .install-panel[hidden], .install-desktop[hidden], .install-mobile[hidden] { display: none; }
+    .install-gate[hidden], .install-options[hidden], .install-panel[hidden], .install-desktop[hidden], .install-mobile[hidden] { display: none; }
     .install-cmd-label { margin: 14px 0 6px; font-size: 0.78rem; font-weight: 600; color: var(--ink-secondary); }
     .install-cmd {
       display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 12px;
@@ -80,7 +81,18 @@ export function renderInstallDrawer(game: FeedGameItem, esc: (input: string) => 
       </div>
       <div class="install-desktop" id="install-desktop">
         <p class="sheet-lead">Get the 65% Ghost HUD, encrypted squad voice, and instant Caps Lock launch.</p>
+${
+          LAUNCH_LOCK
+            ? `
+        <div class="install-gate" id="install-gate">
+          <p class="sheet-lead">CAPSLOCK is in early access. Post about it on X or use a friend's invite, and the free download appears here.</p>
+          <a class="btn btn-primary" href="${UNLOCK_PATH}" target="_blank" rel="noopener">Unlock the free download</a>
+        </div>`
+            : ''
+        }
+        <div class="install-options" id="install-options"${LAUNCH_LOCK ? ' hidden' : ''}>
         <div class="sheet-tabs" role="group" aria-label="Choose your system">${tabs}</div>${panels}
+        </div>
         <p class="install-foot">Already installed? <a id="install-retry" href="${esc(game.portalUri)}">Try opening it again</a></p>
       </div>
       <div class="install-mobile" id="install-mobile" hidden>
@@ -190,6 +202,20 @@ export const INSTALL_DRAWER_JS = `
           }
         }
       });
+
+      // Unlocking happens on the homepage in another tab, so watch for the pass while this page stays open.
+      const gate = document.getElementById('install-gate');
+      function showDownloadsIfUnlocked() {
+        let pass = null;
+        try { pass = JSON.parse(localStorage.getItem('${PASS_STORAGE_KEY}') || 'null'); } catch { /* storage optional */ }
+        if (!pass || typeof pass.passNumber !== 'string') return;
+        gate.hidden = true;
+        document.getElementById('install-options').hidden = false;
+      }
+      if (gate) {
+        showDownloadsIfUnlocked();
+        window.addEventListener('storage', showDownloadsIfUnlocked);
+      }
 
       selectOs(detectedOs);
       if (isMobile) {

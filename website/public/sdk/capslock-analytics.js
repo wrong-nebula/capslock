@@ -270,6 +270,20 @@
   }
 
   window.__capslockTrack = trackEvent;
+  window.__capslockVisitor = function () {
+    if (!current) loadOrInitSession(Date.now());
+    return current.visitor;
+  };
+
+  // Tells the server which downloads came from the same browser. The link goes back to normal right after the click.
+  document.addEventListener('click', function (ev) {
+    var link = ev.target instanceof Element ? ev.target.closest('a[href^="/downloads/"]') : null;
+    if (!link) return;
+    var href = link.getAttribute('href');
+    if (href.indexOf('?') >= 0) return;
+    link.setAttribute('href', href + '?v=' + encodeURIComponent(window.__capslockVisitor()));
+    window.setTimeout(function () { link.setAttribute('href', href); }, 0);
+  }, true);
   window.__capslockMarkArea = function (areaName) {
     if (!current) loadOrInitSession(Date.now());
     current.features |= areaBit(areaName);

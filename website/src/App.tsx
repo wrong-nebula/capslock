@@ -16,9 +16,9 @@ import { TechnicalBento } from './components/TechnicalBento';
 import { DownloadSection } from './components/DownloadSection';
 import { EarlyAccessModal, type EarlyAccessPass } from './components/EarlyAccessModal';
 import { DownloadButton } from './components/DownloadButton';
+import { LAUNCH_LOCK, PASS_STORAGE_KEY } from './data/launch';
 import type { ShowcaseGame } from './data/homeShowcase';
 
-const PASS_STORAGE_KEY = 'capslock.earlyAccessPass.v1';
 const FALLBACK_GAMES_COUNT = 209;
 
 export interface AppProps {
@@ -46,6 +46,7 @@ export function App({ initialGamesCount, showcase }: AppProps) {
   const [modeId, setModeId] = useState<'play' | 'squad' | 'ship'>('play');
   const [toast, setToast] = useState<{ message: string; open: boolean }>({ message: '', open: false });
   const [earlyAccessOpen, setEarlyAccessOpen] = useState(false);
+  const [earlyAccessMode, setEarlyAccessMode] = useState<'share' | 'invite'>('share');
   const [earlyAccessPass, setEarlyAccessPass] = useState<EarlyAccessPass | null>(null);
   const [incomingInvite, setIncomingInvite] = useState<string | undefined>(undefined);
   const [gamesCount, setGamesCount] = useState<number>(initialGamesCount ?? FALLBACK_GAMES_COUNT);
@@ -54,6 +55,8 @@ export function App({ initialGamesCount, showcase }: AppProps) {
   useEffect(() => {
     const stored = readStoredPass();
     if (stored) setEarlyAccessPass(stored);
+    // The play page drawer sends people here to unlock.
+    else if (LAUNCH_LOCK && new URLSearchParams(window.location.search).has('unlock')) setEarlyAccessOpen(true);
   }, []);
 
   useEffect(() => {
@@ -122,6 +125,7 @@ export function App({ initialGamesCount, showcase }: AppProps) {
     };
   }, []);
 
+  const downloadLabel = LAUNCH_LOCK && !earlyAccessPass ? 'Get access' : 'Download';
   const activeMode = AUDIENCE_LENSES.find((a) => a.id === modeId) ?? AUDIENCE_LENSES[0];
 
   return (
@@ -129,6 +133,7 @@ export function App({ initialGamesCount, showcase }: AppProps) {
       <Navbar
         onSelectMode={setModeId}
         gamesCount={gamesCount}
+        downloadLabel={downloadLabel}
       />
 
       <main>
@@ -262,7 +267,7 @@ export function App({ initialGamesCount, showcase }: AppProps) {
                 <p className="section-lead">
                   0.16 ms p50 bitmask search, pre-mapped native Swift panel, six HUD themes, and 65% ghost opacity that stays out of your way.
                 </p>
-                <DownloadButton />
+                <DownloadButton label={downloadLabel} />
               </div>
             </div>
 
@@ -277,18 +282,22 @@ export function App({ initialGamesCount, showcase }: AppProps) {
           attribution="CAPSLOCK · Native Swift & Rust · 0.16 ms p50 search."
         />
 
-        {/* 10. Open downloads, optional squad pass + Footer */}
+        {/* 10. Downloads (locked during launch), squad pass + Footer */}
         <DownloadSection
           onNotify={notify}
           earlyAccessPass={earlyAccessPass}
           gamesCount={gamesCount}
-          onOpenEarlyAccess={() => setEarlyAccessOpen(true)}
+          onOpenEarlyAccess={(mode = 'share') => {
+            setEarlyAccessMode(mode);
+            setEarlyAccessOpen(true);
+          }}
         />
       </main>
 
       <EarlyAccessModal
         open={earlyAccessOpen}
         pass={earlyAccessPass}
+        initialMode={earlyAccessMode}
         initialInviteCode={incomingInvite}
         onClose={() => setEarlyAccessOpen(false)}
         onUnlocked={handleUnlocked}

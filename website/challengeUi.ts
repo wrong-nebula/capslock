@@ -175,7 +175,7 @@ export function renderChallengeDialog(
         <img class="challenge-card" id="challenge-card" alt="" width="1200" height="630" />
         <div class="challenge-share">
           <button type="button" class="btn btn-primary" id="challenge-copy" data-cl-track="copy_link" data-cl-target="${esc(game.slug)}" data-cl-meta="challenge"><span aria-live="polite">Copy challenge</span></button>
-          <a class="btn btn-secondary" id="challenge-x" target="_blank" rel="noopener">Post on X</a>
+          <a class="btn btn-secondary" id="challenge-x" data-cl-track="x_share" data-cl-target="challenge" target="_blank" rel="noopener">Post on X</a>
         </div>
       </div>
     </dialog>`;

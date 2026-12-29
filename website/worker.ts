@@ -6,6 +6,8 @@ import {
 } from './registry';
 import type { WorkersAiLike } from './embeddings';
 import { fillHomeRoot, renderHomeApp } from './homePage';
+import { mentionsCapslock, readXPost } from './xPost';
+import { sliceForRange } from './byteRange';
 import { canonicalRedirect } from './canonicalHost';
 import { handleSteamRoutes } from './steam';
 import { handleAnalyticsRoutes, recordServerAnalyticsEvent, recordTrafficHit } from './analytics';
@@ -99,7 +101,7 @@ if [ "$OS" = "Darwin" ]; then
   VERSION="${MACOS_VERSION}"
   ZIP_NAME="${MACOS_ZIP_NAME}"
   echo "Downloading CAPSLOCK v$VERSION for macOS (Apple Silicon)..."
-  curl -fSL --progress-bar "$ORIGIN/downloads/$ZIP_NAME" -o "$TMP_DIR/$ZIP_NAME"
+  curl -fSL --progress-bar "$ORIGIN/downloads/$ZIP_NAME?via=installer" -o "$TMP_DIR/$ZIP_NAME"
   verify_sha256 "$TMP_DIR/$ZIP_NAME" "$ZIP_NAME"
 
   echo "Extracting Capslock.app..."
@@ -127,7 +129,7 @@ if [ "$OS" = "Linux" ]; then
   fi
   TAR_NAME="${LINUX_TAR_NAME}"
   echo "Downloading CAPSLOCK v$VERSION for Linux / Omarchy (x86_64)..."
-  curl -fSL --progress-bar "$ORIGIN/downloads/$TAR_NAME" -o "$TMP_DIR/$TAR_NAME"
+  curl -fSL --progress-bar "$ORIGIN/downloads/$TAR_NAME?via=installer" -o "$TMP_DIR/$TAR_NAME"
   verify_sha256 "$TMP_DIR/$TAR_NAME" "$TAR_NAME"
 
   mkdir -p "$TMP_DIR/unpacked"
@@ -185,7 +187,7 @@ try {
   New-Item -ItemType Directory -Force -Path $TmpDir | Out-Null
   $ZipPath = Join-Path $TmpDir $ZipName
   Write-Host "Downloading CAPSLOCK v$Version for Windows (x64)..." -ForegroundColor Green
-  Invoke-WebRequest -UseBasicParsing -Uri "$Origin/downloads/$ZipName" -OutFile $ZipPath
+  Invoke-WebRequest -UseBasicParsing -Uri "$Origin/downloads/\${ZipName}?via=installer" -OutFile $ZipPath
 
   try {
     $Sums = (Invoke-WebRequest -UseBasicParsing -Uri "$Origin/downloads/SHA256SUMS.txt").Content -split "\`n"
@@ -364,6 +366,22 @@ export default {
       }
     }
 
+    // The link preview video. /images/* skips this worker, so it has its own address.
+    if (url.pathname === '/preview.mp4' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const file = await env.ASSETS.fetch(new Request(`${url.origin}/images/og-home.mp4`));
+      if (file.ok) {
+        const headers = new Headers({
+          'content-type': 'video/mp4',
+          'cache-control': 'public, max-age=86400',
+          'x-content-type-options': 'nosniff',
+        });
+        const etag = file.headers.get('etag');
+        if (etag) headers.set('etag', etag);
+        const part = sliceForRange(await file.arrayBuffer(), request.headers.get('range'), headers);
+        return request.method === 'HEAD' ? new Response(null, part) : part;
+      }
+    }
+
     const steamResp = await handleSteamRoutes(request, env);
     if (steamResp) return steamResp;
 
@@ -396,7 +414,7 @@ export default {
     }
 
     if (url.pathname === '/install.sh' && (request.method === 'GET' || request.method === 'HEAD')) {
-      if (request.method === 'GET') bg(recordServerAnalyticsEvent(env, request, 'download', 'install.sh'));
+      // Counted when the script fetches the app, not here: people also open this file just to read it.
       const script = buildInstallScript(url.origin);
       return new Response(request.method === 'HEAD' ? null : script, {
         status: 200,
@@ -409,7 +427,6 @@ export default {
     }
 
     if (url.pathname === '/install.ps1' && (request.method === 'GET' || request.method === 'HEAD')) {
-      if (request.method === 'GET') bg(recordServerAnalyticsEvent(env, request, 'download', 'install.ps1'));
       const script = buildWindowsInstallScript(url.origin);
       return new Response(request.method === 'HEAD' ? null : script, {
         status: 200,
@@ -452,7 +469,13 @@ export default {
                 : filename.includes('linux')
                   ? 'linux-omarchy'
                   : filename;
-          bg(recordServerAnalyticsEvent(env, request, 'download', dlTarget, filename));
+          const fromInstaller = url.searchParams.get('via') === 'installer';
+          bg(
+            recordServerAnalyticsEvent(env, request, 'download', fromInstaller ? `${dlTarget}-terminal` : dlTarget, filename, {
+              visitor: url.searchParams.get('v') ?? '',
+              fromInstaller,
+            })
+          );
         }
       }
       const body = request.method === 'HEAD' ? null : (obj as R2ObjectBodyLike).body;
@@ -461,7 +484,7 @@ export default {
 
     if (url.pathname === '/api/unlock/verify-x' && request.method === 'POST') {
       try {
-        const body = (await request.json()) as { postUrl?: string };
+        const body = (await request.json()) as { postUrl?: string; visitor?: string };
         const parsed = parseXStatusURL(body.postUrl ?? '');
         if (!parsed) {
           return json(
@@ -474,7 +497,7 @@ export default {
         }
 
         // Verify post publicly via X's free oEmbed endpoint (zero OAuth / zero paid API key)
-        const oembedUrl = `https://publish.twitter.com/oembed?omit_script=true&url=${encodeURIComponent(parsed.normalizedUrl)}`;
+        const oembedUrl = `https://publish.x.com/oembed?omit_script=true&url=${encodeURIComponent(parsed.normalizedUrl)}`;
         const oembedResp = await fetch(oembedUrl, {
           headers: { 'user-agent': 'CAPSLOCK-EarlyAccess/1.0 (+https://capslock.run)' },
         });
@@ -489,14 +512,12 @@ export default {
           );
         }
 
-        const oembed = (await oembedResp.json()) as { html?: string; author_name?: string; author_url?: string };
-        const htmlLower = (oembed.html ?? '').toLowerCase();
-        const mentionsCapslock =
-          htmlLower.includes('capslock.run') ||
-          htmlLower.includes('capslock') ||
-          htmlLower.includes('t.co/');
+        const post = readXPost((await oembedResp.json()) as { html?: string; author_url?: string });
+        if (!post) {
+          return json({ ok: false, error: 'Could not read that post. Make sure it is public and try again.' }, 422);
+        }
 
-        if (!mentionsCapslock) {
+        if (!(await mentionsCapslock(post))) {
           return json(
             {
               ok: false,
@@ -510,24 +531,24 @@ export default {
         const memberNum = 210 + (parseInt(hashHex.slice(0, 4), 16) % 780);
         const passNumber = `#${String(memberNum).padStart(4, '0')}`;
         const invites = await Promise.all([
-          makeInviteCode(secret, parsed.handle, 1),
-          makeInviteCode(secret, parsed.handle, 2),
-          makeInviteCode(secret, parsed.handle, 3),
+          makeInviteCode(secret, post.handle, 1),
+          makeInviteCode(secret, post.handle, 2),
+          makeInviteCode(secret, post.handle, 3),
         ]);
 
         console.log(
           JSON.stringify({
             event: 'early_access_unlocked_x',
-            handle: parsed.handle,
+            handle: post.handle,
             passNumber,
           })
         );
-        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'x-post'));
+        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'x-post', '', { visitor: String(body.visitor ?? '') }));
 
         return json({
           ok: true,
           method: 'x-post',
-          handle: `@${parsed.handle}`,
+          handle: `@${post.handle}`,
           passNumber,
           invites: invites.map((code) => `https://capslock.run/i/${code}`),
         });
@@ -539,7 +560,7 @@ export default {
 
     if (url.pathname === '/api/unlock/verify-invite' && request.method === 'POST') {
       try {
-        const body = (await request.json()) as { code?: string };
+        const body = (await request.json()) as { code?: string; visitor?: string };
         let raw = (body.code ?? '').trim();
         if (raw.includes('/i/')) {
           raw = raw.split('/i/').pop()?.split(/[?#]/)[0] ?? raw;
@@ -564,7 +585,7 @@ export default {
             passNumber,
           })
         );
-        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'invite'));
+        bg(recordServerAnalyticsEvent(env, request, 'early_access_unlock', 'invite', '', { visitor: String(body.visitor ?? '') }));
 
         return json({
           ok: true,

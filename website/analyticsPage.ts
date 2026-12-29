@@ -10,6 +10,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0c0d0c" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Analytics | CAPSLOCK</title>
   <link rel="icon" type="image/png" href="/images/favicon.png" />
@@ -79,7 +80,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       font-size: 14px;
       letter-spacing: -0.02em;
     }
-    .stats-home:hover { opacity: 0.82; }
+    @media (hover: hover) and (pointer: fine) { .stats-home:hover { opacity: 0.82; } }
     .stats-brand-dot {
       width: 9px;
       height: 9px;
@@ -94,7 +95,8 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       flex-wrap: wrap;
     }
     .nav-right a { text-decoration: none; }
-    .nav-right a:hover { color: var(--text); }
+    @media (pointer: coarse) { .stats-home, .nav-right a { padding: 12px 0; margin: -12px 0; } }
+    @media (hover: hover) and (pointer: fine) { .nav-right a:hover { color: var(--text); } }
 
     .clay-stats :is(h1, h2, h3, dd) {
       margin: 0;
@@ -126,7 +128,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       font-size: 13px;
       font-weight: 500;
     }
-    .clay-stats .stats-share:hover { background: var(--surface-2); border-color: var(--border-strong); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats .stats-share:hover { background: var(--surface-2); border-color: var(--border-strong); } }
 
     .review-row {
       display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0;
@@ -181,7 +183,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       background: var(--surface-2);
       color: var(--text);
     }
-    .clay-stats .seg-pills button:hover { color: var(--text); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats .seg-pills button:hover { color: var(--text); } }
 
     .stats-meta-bar {
       margin-top: 14px;
@@ -241,9 +243,9 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       margin-bottom: 8px;
     }
-    .clay-stats #kpi-plays { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    #kpi-plays dd small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
-    #plays-note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 72ch; }
+    .clay-stats :is(#kpi-plays, .stats-people) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    :is(#kpi-plays, .stats-people) dd small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+    :is(#plays-note, .stats-note) { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 72ch; }
     .stats-users > div {
       display: flex;
       flex-direction: column;
@@ -357,7 +359,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
     .stats-counts td { font-weight: 500; }
     .stats-counts td:last-child:not([colspan]) { color: var(--accent); }
     .stats-counts a { text-decoration: none; }
-    .stats-counts a:hover { color: var(--accent); text-decoration: underline; }
+    @media (hover: hover) and (pointer: fine) { .stats-counts a:hover { color: var(--accent); text-decoration: underline; } }
 
     /* Search Console Panel (matches clay.now/analytics SearchPanel.tsx + dashboard.css) */
     .search-delta {
@@ -406,7 +408,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
     .stats-search th:first-child { overflow-wrap: anywhere; }
     .stats-search td, .stats-search th:not(:first-child) { white-space: nowrap; }
     .clay-stats .stats-search th button { padding: 0; font-size: 12px; color: var(--muted); }
-    .clay-stats .stats-search th button:hover { color: var(--text); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats .stats-search th button:hover { color: var(--text); } }
     .clay-stats .stats-search .search-drill {
       padding: 0;
       text-align: left;
@@ -414,7 +416,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       text-decoration: underline;
       text-underline-offset: 4px;
     }
-    .clay-stats .search-drill:hover { color: var(--accent); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats .search-drill:hover { color: var(--accent); } }
     .search-index {
       margin-top: 20px;
       border-top: 1px solid var(--border);
@@ -480,7 +482,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       border: none;
       cursor: pointer;
     }
-    .clay-stats a.stats-login:hover { background: #7dffaa; color: var(--accent-ink); }
+    @media (hover: hover) and (pointer: fine) { .clay-stats a.stats-login:hover { background: #7dffaa; color: var(--accent-ink); } }
     .gate-secondary {
       display: flex;
       align-items: center;
@@ -492,7 +494,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
 
     @media (max-width: 760px) {
       .stats-counts { grid-template-columns: 1fr; }
-      .clay-stats :is(.stats-users, #kpi-plays) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .clay-stats :is(.stats-users, .stats-people, #kpi-plays) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 580px) {
       .clay-stats .stats-time { font-size: 12px; }
@@ -595,6 +597,16 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           <section class="stats-ranking" id="devices-list"></section>
           <section class="stats-ranking" id="sources-list"></section>
         </div>
+      </article>
+
+      <!-- Downloads and X shares -->
+      <article data-source="growth">
+        <header>
+          <h2>Downloads &amp; X shares</h2>
+          <span>CAPSLOCK</span>
+        </header>
+        <dl class="stats-people" id="kpi-growth"></dl>
+        <p class="stats-note">A posted share is one we checked when someone pasted their post to unlock CAPSLOCK. Opening X only means they pressed a share button, so they may not have posted. Terminal installs and rows from before people were counted each count as one person.</p>
       </article>
 
       <!-- Article 2: Google Search Console (mirrors clay.now/analytics SearchPanel.tsx) -->
@@ -1051,6 +1063,20 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           (d) => devNames[d] || d
         );
         renderClayRanking(document.getElementById('sources-list'), 'Sources', report.sources, Math.max(1, a.sessions || 0));
+
+        const gr = report.growth || {};
+        document.getElementById('kpi-growth').innerHTML = [
+          ['People who downloaded', gr.downloads, 'download'],
+          ['People who posted on X', gr.xPosts, 'post'],
+          ['People who opened X to share', gr.xShares, 'click'],
+          ['Unlocked with an invite', gr.invites, 'unlock'],
+        ]
+          .map(([dt, g, unit]) => {
+            const n = g || { people: 0, times: 0, peopleEver: 0 };
+            return '<div><dt>' + dt + '</dt><dd>' + fmtNum(n.people) + '<small>' + fmtNum(n.times) + ' ' + unit + (n.times === 1 ? '' : 's') +
+              ' · ' + fmtNum(n.peopleEver) + ' ' + (n.peopleEver === 1 ? 'person' : 'people') + ' all time</small></dd></div>';
+          })
+          .join('');
 
         const pl = report.plays || {};
         document.getElementById('kpi-plays').innerHTML = [

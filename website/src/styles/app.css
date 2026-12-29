@@ -13,6 +13,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
@@ -34,6 +35,12 @@ body {
 input,
 textarea {
   caret-color: var(--phosphor-deep);
+}
+
+button,
+input,
+select,
+textarea {
   font-family: inherit;
 }
 
@@ -43,9 +50,16 @@ textarea {
   border-radius: 6px;
 }
 
+/* Every control has its own pressed state, and taps answer without waiting for a double-tap. */
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 a {
@@ -64,7 +78,8 @@ img {
   width: 8px;
   height: 8px;
 }
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
@@ -282,12 +297,20 @@ img {
   width: min(320px, 86vw);
   height: 100%;
   background: var(--surface);
-  padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transform: translateX(100%);
   transition: transform 260ms var(--ease-drawer);
+}
+
+.mobile-drawer-panel .btn-ghost {
+  flex: none;
+  height: 44px;
+  font-size: 1rem;
 }
 
 .mobile-drawer[data-open='true'] .mobile-drawer-panel {
@@ -1396,7 +1419,9 @@ img {
   width: 100%;
   height: 100%;
   user-select: none;
-  touch-action: none;
+  -webkit-user-select: none;
+  /* Sideways drags move the slider. Up and down still scroll the page. */
+  touch-action: pan-y;
   cursor: ew-resize;
   background: #0c1016;
 }
@@ -1883,6 +1908,16 @@ img {
    RESPONSIVE BREAKPOINTS
    ========================================================= */
 @media (max-width: 900px) {
+  /* The full menu needs about 900px, which a phone on its side doesn't have. */
+  .nav-links,
+  .nav-actions .btn-ghost {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
   .audience-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1901,15 +1936,6 @@ img {
 }
 
 @media (max-width: 720px) {
-  .nav-links,
-  .nav-actions .btn-ghost {
-    display: none;
-  }
-
-  .mobile-menu-btn {
-    display: inline-flex;
-  }
-
   .composer-shell {
     padding: 6px;
   }
@@ -2102,6 +2128,92 @@ img {
   }
 }
 
+.ea-gate-card {
+  max-width: 620px;
+  margin: 24px auto 0;
+  padding: 26px 28px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid rgba(22, 22, 22, 0.1);
+  text-align: center;
+}
+
+.ea-gate-card p {
+  margin: 0 0 18px;
+  color: var(--ink-secondary);
+  font-size: 0.98rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.ea-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ea-share-after {
+  flex: 1;
+  min-width: 0;
+  margin: 14px 0;
+  display: grid;
+  gap: 10px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.install-bonus .ea-share-after {
+  margin: 0;
+}
+
+.ea-share-after strong {
+  color: var(--ink);
+}
+
+.ea-question {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ea-post-preview,
+.install-bonus .ea-post-preview {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 17, 21, 0.05);
+  transition: color 150ms ease;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ea-post-preview[data-empty='true'],
+.install-bonus .ea-post-preview[data-empty='true'] {
+  color: var(--ink-tertiary);
+}
+
+.ea-post-preview small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.ea-form .btn-dark:disabled,
+.ea-share-after .btn-dark:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ea-input-row .btn-dark {
+  flex: 0 0 auto;
+  height: auto;
+}
+
 .ea-optional {
   margin: 6px 0 14px;
   font-size: 0.86rem;
@@ -2115,9 +2227,10 @@ img {
   background: rgba(10, 12, 16, 0.56);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  display: grid;
-  place-items: center;
+  display: flex;
   padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: eaFadeIn 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
@@ -2126,8 +2239,11 @@ img {
   overflow: hidden;
   width: 100%;
   max-width: 540px;
+  /* Centres the window, and keeps its top reachable when it is taller than the screen. */
+  margin: auto;
+  flex-shrink: 0;
   background: #fbfaf7;
-  color: var(--ink-primary);
+  color: var(--ink);
   border-radius: 26px;
   border: 1px solid rgba(15, 17, 21, 0.1);
   box-shadow:
@@ -2152,7 +2268,7 @@ img {
   border-radius: 999px;
   border: 1px solid rgba(15, 17, 21, 0.1);
   background: #f1efe9;
-  color: var(--ink-primary);
+  color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 600;
@@ -2291,7 +2407,7 @@ img {
   height: 22px;
   border-radius: 999px;
   background: #eae7df;
-  color: var(--ink-primary);
+  color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
@@ -2304,7 +2420,7 @@ img {
 
 .ea-step-pill[data-done='true'],
 .ea-step-pill[data-active='true'] {
-  background: #16a34a;
+  background: var(--phosphor-deep);
   color: #ffffff;
 }
 
@@ -2315,8 +2431,9 @@ img {
 }
 
 .ea-vibe-chip {
-  height: 24px;
-  padding: 0 9px;
+  position: relative;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   border: 1px solid rgba(15, 17, 21, 0.11);
   background: #f2f0ea;
@@ -2331,6 +2448,19 @@ img {
   background: #14161a;
   color: #ffffff;
   border-color: #14161a;
+}
+
+.ea-vibe-chip::after {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ea-vibe-chip:not([data-active='true']):hover {
+    background: #e8e5dc;
+    color: var(--ink);
+  }
 }
 
 .ea-vibe-chip:active {
@@ -2375,17 +2505,24 @@ img {
 }
 
 .ea-close-btn {
+  position: relative;
   width: 32px;
   height: 32px;
   border-radius: 999px;
   border: 1px solid rgba(15, 17, 21, 0.1);
   background: #f5f6f8;
-  color: var(--ink-primary);
+  color: var(--ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease;
+}
+
+.ea-close-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .ea-close-btn:hover {
@@ -2436,32 +2573,36 @@ img {
 .ea-label {
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--ink-primary);
+  color: var(--ink);
 }
 
-.ea-textarea,
 .ea-input {
   width: 100%;
   border-radius: 12px;
   border: 1px solid rgba(15, 17, 21, 0.14);
   background: #fafafa;
-  color: var(--ink-primary);
+  color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  padding: 10px 12px;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  min-height: 42px;
+  padding: 9px 12px;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
-.ea-textarea:focus,
+.ea-input::placeholder {
+  color: var(--ink-tertiary);
+  opacity: 1;
+}
+
+.ea-input[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
 .ea-input:focus {
   outline: none;
-  border-color: #16a34a;
+  border-color: var(--phosphor-deep);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
   background: #ffffff;
-}
-
-.ea-textarea {
-  resize: vertical;
-  line-height: 1.45;
 }
 
 .ea-full-btn {
@@ -2476,9 +2617,11 @@ img {
 
 .ea-input-row .ea-input {
   flex: 1;
+  min-width: 0;
 }
 
 .ea-error {
+  scroll-margin-bottom: 26px;
   margin: 10px 0 0;
   font-size: 0.83rem;
   color: #dc2626;
@@ -2510,10 +2653,15 @@ img {
 
 .ea-download-btn {
   width: 100%;
-  height: 44px;
+  height: auto;
+  min-height: 44px;
+  padding: 9px 18px;
   justify-content: center;
   text-decoration: none;
+  text-align: center;
+  text-wrap: balance;
   font-size: 0.9rem;
+  line-height: 1.25;
 }
 
 .ea-gatekeeper-note {
@@ -2627,6 +2775,258 @@ img {
   border-radius: 10px;
   background: #f5f6f8;
   font-size: 0.78rem;
+}
+
+.ea-title:focus,
+.ea-unlocked-head h2:focus {
+  outline: none;
+}
+
+@media (max-width: 600px) {
+  .ea-backdrop {
+    padding: 10px 12px;
+  }
+
+  .ea-modal {
+    padding: 14px 16px 16px;
+    border-radius: 24px;
+  }
+
+  .ea-modal-top {
+    margin-bottom: 10px;
+  }
+
+  /* The pass takes one row, so both steps fit on an iPhone without scrolling.
+     The lines hidden here repeat the badge above and the text below. */
+  .ea-toy-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 14px 9px 10px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+  }
+
+  .ea-toy-row {
+    flex: 1;
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .ea-pass-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  /* An unlocked pass drops the icon to leave room for the member's handle. */
+  .ea-toy-card[data-member='true'] {
+    padding-left: 14px;
+  }
+
+  .ea-toy-card[data-member='true'] .ea-pass-icon,
+  .ea-toy-kicker,
+  .ea-toy-meta {
+    display: none;
+  }
+
+  .ea-toy-name {
+    overflow: hidden;
+    font-size: 0.92rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ea-toy-swatches {
+    flex: none;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .ea-swatch-dot {
+    position: relative;
+    width: 18px;
+    height: 18px;
+  }
+
+  .ea-swatch-dot::after {
+    content: '';
+    position: absolute;
+    inset: -13px -4px;
+  }
+
+  .ea-title {
+    margin-bottom: 4px;
+    font-size: 1.3rem;
+  }
+
+  .ea-optional {
+    margin: 0 0 10px;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+
+  .ea-mode-tabs {
+    display: flex;
+    margin-bottom: 12px;
+  }
+
+  .ea-mode-tabs .segmented-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* The question right below says the same. Screen readers still get it. */
+  .ea-step-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ea-form .ea-post-preview {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .ea-form .ea-post-preview small {
+    margin-top: 2px;
+    font-size: 0.75rem;
+  }
+
+  .ea-unlocked-head,
+  .ea-install-tabs {
+    margin-bottom: 12px;
+  }
+
+  .ea-gate-card {
+    padding: 22px 20px;
+  }
+
+  .ea-gate-actions > button {
+    width: 100%;
+    height: 44px;
+  }
+
+  .ea-vibe-chips {
+    display: flex;
+    flex: 1;
+    margin-left: 0;
+    gap: 6px;
+  }
+
+  .ea-vibe-chip {
+    flex: 1;
+    height: 34px;
+    font-size: 0.8rem;
+  }
+
+  .ea-vibe-chip::after {
+    inset: -5px -3px;
+  }
+
+  .ea-full-btn {
+    height: 44px;
+  }
+
+  /* The label takes two lines here, so keep it narrow enough for the icon to sit beside it. */
+  .ea-download-btn span {
+    max-width: 23ch;
+  }
+}
+
+/* Leaves room for the longest theme name. */
+@media (max-width: 429px) {
+  .ea-toy-card,
+  .ea-toy-row {
+    gap: 8px;
+  }
+
+  .ea-pass-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .ea-toy-name {
+    font-size: 0.82rem;
+    letter-spacing: -0.03em;
+  }
+
+  .ea-toy-swatches {
+    gap: 4px;
+  }
+
+  .ea-swatch-dot::after {
+    inset: -13px -2px;
+  }
+}
+
+@media (max-width: 359px) {
+  .ea-badge,
+  .ea-mode-tabs .segmented-btn {
+    white-space: nowrap;
+  }
+
+  .ea-mode-tabs .segmented-btn {
+    padding-inline: 8px;
+  }
+
+  .ea-sfx-btn span {
+    display: none;
+  }
+}
+
+/* The shortest iPhones (SE, mini): the steps matter more than the pass preview. */
+@media (max-width: 600px) and (max-height: 620px) {
+  .ea-backdrop {
+    padding-block: 6px;
+  }
+
+  .ea-modal-top {
+    margin-bottom: 8px;
+  }
+
+  .ea-toy-card {
+    display: none;
+  }
+}
+
+/* Small laptops: keep both steps on screen without scrolling. */
+@media (max-height: 760px) and (min-width: 601px) {
+  .ea-backdrop {
+    padding: 12px;
+  }
+
+  .ea-modal {
+    padding: 16px 22px 18px;
+  }
+
+  .ea-modal-top,
+  .ea-toy-card,
+  .ea-mode-tabs {
+    margin-bottom: 12px;
+  }
+
+  .ea-toy-card {
+    padding: 12px 16px 10px;
+  }
+
+  .ea-toy-swatches {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+}
+
+/* iPhones zoom the page in when a focused input has text smaller than 16px. */
+@media (max-width: 600px), (pointer: coarse) {
+  .ea-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
 }
 
 .ea-copy-small {
@@ -3019,8 +3419,109 @@ img {
   }
 }
 
+/* =========================================================
+   PHONES
+   ========================================================= */
+@media (max-width: 720px) {
+  .stage-caption {
+    text-align: left;
+  }
+}
+
 @media (max-width: 600px) {
+  /* One swipeable row instead of six stacked cards, which made up a third of the page. */
+  .games-band-card {
+    --band-pad: clamp(22px, 3.6vw, 38px);
+  }
+
   .games-band-grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--band-pad));
+    padding-inline: var(--band-pad);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--band-pad);
+    scrollbar-width: none;
+  }
+
+  .games-band-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .games-band-tile {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+  }
+
+  .opacity-toggle {
+    width: 100%;
+  }
+
+  .opacity-btn {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 374px) {
+  .nav-inner,
+  .nav-actions,
+  .nav-brand {
+    gap: 8px;
+  }
+
+  .nav-actions .btn-ea-layer {
+    padding: 0 14px;
+  }
+
+  .nav-actions .btn-ea-dot,
+  .nav-actions .btn-ea-arrow {
+    display: none;
+  }
+}
+
+/* Small controls keep their size and get a bigger area to tap. */
+@media (pointer: coarse) {
+  .nav-brand,
+  .starter-chip,
+  .audience-tab,
+  .swatch-btn,
+  .opacity-btn,
+  .composer-keycap-btn,
+  .ticket-copy-btn {
+    position: relative;
+  }
+
+  .nav-brand::after,
+  .starter-chip::after,
+  .audience-tab::after,
+  .swatch-btn::after,
+  .opacity-btn::after,
+  .composer-keycap-btn::after,
+  .ticket-copy-btn::after {
+    content: '';
+    position: absolute;
+    inset: -6px -3px;
+  }
+
+  .starter-chip::after {
+    inset: -4px;
+  }
+
+  .nav-brand::after,
+  .swatch-btn::after {
+    inset: -7px -5px;
+  }
+
+  .ticket-copy-btn::after {
+    inset: -11px -8px;
+  }
+
+  .matrix-row {
+    min-height: 40px;
   }
 }
