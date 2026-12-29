@@ -37,8 +37,8 @@ extension ShiftStore {
             if self.timelineEvents.isEmpty {
                 self.logTimeline(
                     kind: .system,
-                    title: "CAPSLOCK Runtime Booted",
-                    detail: "Loaded \(self.workflows.count) workflows · \(self.userExtensions.count) drop-in extensions · \(self.discoveredMCPServers.count) MCP servers"
+                    title: "CAPSLOCK started",
+                    detail: "Shifts: \(self.workflows.count) · Extensions: \(self.userExtensions.count) · AI tools: \(self.discoveredMCPServers.count)"
                 )
             }
         }
