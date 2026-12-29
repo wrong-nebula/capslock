@@ -42,6 +42,7 @@ export const ANALYTICS_EVENT_KINDS = new Set([
   'portal_launch',
   'browser_play',
   'platform_open',
+  'goal_done',
   'clay_remix',
   'copy_link',
   'search',

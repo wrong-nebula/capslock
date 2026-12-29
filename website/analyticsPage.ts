@@ -144,6 +144,10 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       flex: 1 1 220px; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
       background: transparent; color: var(--text); font: inherit; font-size: 16px;
     }
+    .report-new textarea {
+      flex: 1 1 100%; min-height: 190px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; resize: vertical;
+      background: transparent; color: var(--text); font: inherit; font-size: 16px; line-height: 1.5;
+    }
     .report-new option { color: #111; background: #fff; }
     @media (max-width: 560px) { .review-row { flex-direction: column; align-items: stretch; } }
 
@@ -571,6 +575,23 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         </header>
         <div id="review-list"></div>
         <p id="review-status" role="status" aria-live="polite"></p>
+      </article>
+
+      <article id="daily-goals" hidden>
+        <header>
+          <h2>Daily goals</h2>
+          <span id="goals-game"></span>
+        </header>
+        <p>Seven goals written by the game's creator. The game page shows one a day, with the creator's name.</p>
+        <form class="report-new" id="goals-find">
+          <input id="goals-slug" aria-label="Game page link or short name" placeholder="Game page link or short name" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+          <button type="submit" class="stats-share">Open</button>
+        </form>
+        <form class="report-new" id="goals-form" hidden>
+          <textarea id="goals-text" aria-label="Seven goals, one on each line" placeholder="One goal on each line. Save it empty to remove the goals."></textarea>
+          <button type="submit" class="stats-share">Save goals</button>
+        </form>
+        <p id="goals-status" role="status" aria-live="polite"></p>
       </article>
 
       <article id="creator-reports" hidden>
@@ -1089,6 +1110,52 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         }
       });
 
+      // === Daily goals (catalog owner only; the server enforces this) ===
+      const goalsForm = document.getElementById('goals-form');
+      const goalsText = document.getElementById('goals-text');
+      const goalsStatus = document.getElementById('goals-status');
+      let goalsSlug = '';
+
+      async function callGoals(slug, goals) {
+        const res = goals
+          ? await fetch('/api/v1/game-goals', { method: 'POST', headers: { ...authHeaders(), 'content-type': 'application/json' }, body: JSON.stringify({ slug: slug, goals: goals }) })
+          : await fetch('/api/v1/game-goals?slug=' + encodeURIComponent(slug), { headers: authHeaders(), cache: 'no-store' });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        return data;
+      }
+      function showGoals(data, message) {
+        goalsSlug = data.slug;
+        document.getElementById('goals-game').textContent = data.title;
+        goalsText.value = data.goals.join('\\n');
+        goalsForm.hidden = false;
+        goalsStatus.textContent = message;
+      }
+      document.getElementById('goals-find').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const slug = document.getElementById('goals-slug').value.trim().split('/play/').pop().split(/[/?#]/)[0].toLowerCase();
+        goalsForm.hidden = true;
+        document.getElementById('goals-game').textContent = '';
+        try {
+          const data = await callGoals(slug);
+          showGoals(data, data.goals.length ? 'These goals are on the page now.' : data.title + ' has no goals yet.');
+        } catch (err) {
+          goalsStatus.textContent = (err && err.message) || 'Could not open that game. Try again.';
+        }
+      });
+      goalsForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const button = goalsForm.querySelector('button');
+        button.disabled = true;
+        try {
+          const data = await callGoals(goalsSlug, goalsText.value.split('\\n'));
+          showGoals(data, data.goals.length ? 'Saved. The page shows today’s goal within a minute.' : 'The goals were removed.');
+        } catch (err) {
+          goalsStatus.textContent = (err && err.message) || 'Could not save that. Try again.';
+        }
+        button.disabled = false;
+      });
+
       function renderReport(report) {
         lastReport = report;
         gateView.hidden = true;
@@ -1102,6 +1169,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           if (report.viewer.ownsCatalog) {
             loadReviewQueue();
             loadCreatorReports();
+            document.getElementById('daily-goals').hidden = false;
           }
         } else if (report.viewer?.mode === 'share') {
           const exp = new Date(report.viewer.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

@@ -64,6 +64,8 @@ export interface Count {
 export interface GameStats {
   visits: Count;
   plays: Count;
+  /** Visitors who tapped "I did it" on a daily goal. */
+  goals: Count;
   /** By platform key. */
   clicks: Map<string, Count>;
 }
@@ -85,19 +87,19 @@ export async function fetchGameStats(db: D1DatabaseLike, slugs: string[], now = 
               COUNT(DISTINCT CASE WHEN day >= ? THEN visitor_key || ':' || day END) AS week,
               COUNT(DISTINCT visitor_key || ':' || day) AS month
        FROM analytics_events
-       WHERE kind IN ('game_view', 'browser_play', 'app_play', 'platform_open') AND ts >= ? AND visitor_key != ''
+       WHERE kind IN ('game_view', 'browser_play', 'app_play', 'platform_open', 'goal_done') AND ts >= ? AND visitor_key != ''
          AND target IN (SELECT value FROM json_each(?))
        GROUP BY 1, 2, 3`
     )
     .bind(today - WEEK + 1, firstDay * DAY_MS, JSON.stringify(slugs.map((slug) => slug.toLowerCase())))
     .all<{ target: string; what: string; platform: string; week: number; month: number }>();
 
-  const stats = new Map(slugs.map((slug) => [slug.toLowerCase(), { visits: none(), plays: none(), clicks: new Map() } as GameStats]));
+  const stats = new Map(slugs.map((slug) => [slug.toLowerCase(), { visits: none(), plays: none(), goals: none(), clicks: new Map() } as GameStats]));
   for (const { target, what, platform, week, month } of results) {
     const game = stats.get(target);
     if (!game) continue;
     if (what === 'platform_open') game.clicks.set(platform, { week, month });
-    else game[what === 'game_view' ? 'visits' : 'plays'] = { week, month };
+    else game[what === 'game_view' ? 'visits' : what === 'goal_done' ? 'goals' : 'plays'] = { week, month };
   }
   return stats;
 }
@@ -113,10 +115,11 @@ export interface ReportGame {
   slug: string;
   title: string;
   links: GameLink[];
+  hasGoals: boolean;
   stats: GameStats;
 }
 
-function renderGame({ slug, title, links, stats }: ReportGame): string {
+function renderGame({ slug, title, links, hasGoals, stats }: ReportGame): string {
   const row = (label: string, { week, month }: Count) =>
     `<tr><th scope="row">${label}</th><td>${week.toLocaleString('en-US')}</td><td>${month.toLocaleString('en-US')}</td></tr>`;
   const shown = links.map((link) => link.platform);
@@ -132,6 +135,7 @@ function renderGame({ slug, title, links, stats }: ReportGame): string {
           <tbody>
             ${row('Page visits', stats.visits)}
             ${row('Plays on CAPSLOCK', stats.plays)}
+            ${hasGoals || stats.goals.month > 0 ? row('Daily goal marked done', stats.goals) : ''}
           </tbody>
           <tbody>
             <tr class="group"><th colspan="3" scope="rowgroup">Clicks to other platforms</th></tr>

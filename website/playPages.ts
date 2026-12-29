@@ -1,6 +1,7 @@
 import type { FeedGameItem, GhostRow } from './registry';
 import { creatorName, creatorPath, findProfile, findProfileByAuthor, profileType } from './creatorProfiles';
 import { findCreatorByAuthor } from './creators';
+import { GAME_GOAL_CSS, GAME_GOAL_JS, goalOfTheDay, renderGoal } from './gameGoals';
 import { GAME_LINKS_CSS, platformLabel, renderGameLinks, type GameLink } from './gameLinks';
 import { usesDailySeed } from './runs';
 import { aiMadeLabel } from './aiMade';
@@ -596,6 +597,8 @@ export interface PlayPageRenderOptions {
   board?: BoardRow[];
   /** Other places to play the game, in the order they are shown. */
   links?: GameLink[];
+  /** All of the game's daily goals. The page picks today's. */
+  goals?: string[];
   relatedGames?: RelatedGameCard[];
   categories?: CategoryHub[];
 }
@@ -1682,7 +1685,7 @@ export function renderGamesDirectoryHtml(
       </div>
       <div>
         <h2>What we count</h2>
-        <p>We count which games get played, for how long, how well they load, what people search for, which links to other platforms they click, and how many people download CAPSLOCK or share it on X, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing. <a href="/privacy">Privacy</a></p>
+        <p>We count which games get played, for how long, how well they load, what people search for, which links to other platforms they click, how many finish a daily goal, and how many people download CAPSLOCK or share it on X, so we know what to add and what to fix. No names, emails, or IP addresses are stored. Turn on Do Not Track or Global Privacy Control in your browser and we count nothing. <a href="/privacy">Privacy</a></p>
       </div>
     </footer>
   </div>
@@ -2550,6 +2553,8 @@ export function renderPlayPageHtml(
   const challenge = opts.challenge ?? null;
   const canPost = opts.canPost ?? false;
   const links = opts.links ?? [];
+  // A game with a checked top 10 shows that instead.
+  const goal = canPost ? null : goalOfTheDay(opts.goals ?? [], today);
   const shareTitle = challenge ? `${challengeHeadline(challenge)} in ${game.title}. Beat it.` : null;
   const shareImage = challenge ? `${origin}/r/${challenge.id}/card.png` : game.thumbnailUrl;
 
@@ -3450,6 +3455,7 @@ export function renderPlayPageHtml(
     }
 
 ${GAME_LINKS_CSS}
+${GAME_GOAL_CSS}
     .ghost-box {
       margin-top: 20px; padding: 14px 16px; border-radius: 14px;
       background: rgba(9, 11, 14, 0.52); border: 1px solid rgba(255, 255, 255, 0.08);
@@ -3696,6 +3702,7 @@ ${GAME_LINKS_CSS}
         </div>
 
         ${renderGameLinks(game.slug, links, escapeHtml)}
+        ${goal ? renderGoal({ slug: game.slug, title: game.title, goal, by: maker?.name ?? `@${game.authorHandle}`, today, pageUrl: canonicalUrl }, escapeHtml) : ''}
         ${ghostSectionHtml}
         ${canPost ? renderDailyBoard(game.slug, opts.board ?? [], !challenge || challenge.seed === today, escapeHtml) : ''}
       </div>
@@ -4078,6 +4085,7 @@ ${GAME_LINKS_CSS}
     ${SHEET_JS}
     ${INSTALL_DRAWER_JS}
     ${CHALLENGE_JS}
+    ${GAME_GOAL_JS}
   </script>
   <script src="/sdk/capslock-analytics.js" defer data-area="GamePage" data-game-slug="${escapeHtml(game.slug)}" data-game-platform="${escapeHtml(game.platform)}"></script>
 </body>

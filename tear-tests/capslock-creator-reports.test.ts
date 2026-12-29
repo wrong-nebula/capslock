@@ -20,7 +20,7 @@ let db: any;
 
 beforeEach(() => {
   sql = new Database(":memory:");
-  for (const name of ["0006_analytics", "0011_play_and_search_detail", "0018_game_links", "0020_creator_reports"]) {
+  for (const name of ["0006_analytics", "0011_play_and_search_detail", "0018_game_links", "0020_creator_reports", "0021_game_goals"]) {
     sql.exec(readFileSync(fileURLToPath(new URL(`../website/migrations/${name}.sql`, import.meta.url)), "utf8"));
   }
   sql.exec(`CREATE TABLE games (slug TEXT, title TEXT, tagline TEXT, author_handle TEXT, source_kind TEXT, play_url TEXT, tags_json TEXT,
@@ -79,15 +79,17 @@ test("one visitor counts once a day per platform, over 7 and 30 days", async () 
   click("steam", "c", 30); click("steam", ""); // Too old, and no visitor to tell repeats apart.
   event("game_view", "low-sun", "a"); event("game_view", "low-sun", "a"); event("game_view", "low-sun", "b", 10);
   event("browser_play", "low-sun", "a"); event("app_play", "low-sun", "a"); event("app_play", "low-sun", "b");
+  event("goal_done", "low-sun", "a"); event("goal_done", "low-sun", "a"); event("goal_done", "low-sun", "b", 8);
   event("game_view", "other", "a");
 
   const stats = await fetchGameStats(db, ["low-sun", "quiet"], NOW);
   expect(stats.get("low-sun")).toEqual({
     visits: { week: 1, month: 2 },
     plays: { week: 2, month: 2 },
+    goals: { week: 1, month: 2 },
     clicks: new Map([["itch", { week: 1, month: 1 }], ["steam", { week: 3, month: 5 }]]),
   });
-  expect(stats.get("quiet")).toEqual({ visits: { week: 0, month: 0 }, plays: { week: 0, month: 0 }, clicks: new Map() });
+  expect(stats.get("quiet")).toEqual({ visits: { week: 0, month: 0 }, plays: { week: 0, month: 0 }, goals: { week: 0, month: 0 }, clicks: new Map() });
   expect(stats.has("other")).toBe(false);
 });
 
@@ -164,6 +166,9 @@ test("a report shows only that creator's public games, and stays private", async
   expect(row("itch.io")).toEqual(["0", "0"]);
   expect(row("Poki <small>link removed</small>")).toEqual(["1", "1"]);
   expect(html).toContain("Clicks are not plays");
+  expect(html).not.toContain("Daily goal"); // Only for games that have goals.
+  sql.exec("INSERT INTO game_goals VALUES ('low-sun', 0, 'Finish')");
+  expect(await (await open(url))!.text()).toContain("Daily goal marked done");
 });
 
 test("a database failure shows an error, never zeros", async () => {

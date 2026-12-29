@@ -11,6 +11,7 @@ import {
   rejectSubmission,
   saveSubmission,
 } from './submissions';
+import { checkGoals, loadGoals, saveGoals } from './gameGoals';
 import { checkGameLinks, loadGameLinks, saveGameLinks } from './gameLinks';
 import {
   clicksCountedSince,
@@ -1323,6 +1324,31 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
     return jsonResponse({ ok: true, slug, links: links.value, playPageUrl: game.playPageUrl });
   }
 
+  // 3c-2. A game's seven daily goals, for the catalog owner only. Saving replaces all of them.
+  if (path === '/api/v1/game-goals' && (request.method === 'GET' || request.method === 'POST')) {
+    if (!env.REGISTRY_DB) return jsonResponse({ ok: false, error: 'Registry database not configured.' }, 503);
+    if (!(await isCatalogOwner(request, env))) {
+      return jsonResponse({ ok: false, error: 'Only the CAPSLOCK owner can edit daily goals.' }, 403);
+    }
+    const body =
+      request.method === 'POST'
+        ? ((await request.json().catch(() => null)) as { slug?: unknown; goals?: unknown } | null)
+        : { slug: url.searchParams.get('slug') };
+    const slug = typeof body?.slug === 'string' ? body.slug : '';
+    const game = slug ? await findGameBySlug(env, slug, url.origin, today) : null;
+    if (!game) return jsonResponse({ ok: false, error: 'No game has that short name.' }, 404);
+    if (canPostResults(slug)) {
+      return jsonResponse({ ok: false, error: `${game.title} already has a checked top 10 every day.` }, 409);
+    }
+    if (request.method === 'GET') {
+      return jsonResponse({ ok: true, slug, title: game.title, goals: await loadGoals(env.REGISTRY_DB, slug) });
+    }
+    const goals = checkGoals((body as { goals?: unknown }).goals);
+    if (!goals.ok) return jsonResponse({ ok: false, error: goals.error }, 422);
+    await saveGoals(env.REGISTRY_DB, slug, goals.value);
+    return jsonResponse({ ok: true, slug, title: game.title, goals: goals.value });
+  }
+
   // 3d. Private report links, for the catalog owner only. A link's code is sent once, when it is made.
   if (path === '/api/v1/creator-reports' && (request.method === 'GET' || request.method === 'POST')) {
     if (!env.REGISTRY_DB) return jsonResponse({ ok: false, error: 'Registry database not configured.' }, 503);
@@ -1358,12 +1384,13 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       const feed = await fetchMergedFeed(env, url.origin, today, FULL_LIBRARY_LIMIT, true);
       const entry = rankCreators(feed.games).find((e) => e.creator === creator);
       const games = entry ? [...entry.games, ...entry.remixes] : [];
-      const [stats, since, links] = await Promise.all([
+      const [stats, since, links, goals] = await Promise.all([
         fetchGameStats(db, games.map((g) => g.slug)),
         clicksCountedSince(db),
         Promise.all(games.map((g) => loadGameLinks(db, g.slug))),
+        Promise.all(games.map((g) => loadGoals(db, g.slug))),
       ]);
-      const rows = games.map((g, i) => ({ slug: g.slug, title: g.title, links: links[i], stats: stats.get(g.slug.toLowerCase())! }));
+      const rows = games.map((g, i) => ({ slug: g.slug, title: g.title, links: links[i], hasGoals: goals[i].length > 0, stats: stats.get(g.slug.toLowerCase())! }));
       const html = renderReportPageHtml(creator, rows, since);
       return new Response(request.method === 'HEAD' ? null : html, { status: 200, headers: REPORT_HEADERS });
     } catch {
@@ -1698,10 +1725,11 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
 
     const categories = inferGameCategories(game);
     const boardKind = resultKind(game.slug);
-    const [relatedGames, board, links] = await Promise.all([
+    const [relatedGames, board, links, goals] = await Promise.all([
       findRelatedGames(env, game, feed.games, 6),
       boardKind ? loadBoard(env.REGISTRY_DB, game.slug, today, boardKind).catch(() => []) : [],
       loadGameLinks(env.REGISTRY_DB, game.slug).catch(() => []), // The page works without them.
+      loadGoals(env.REGISTRY_DB, game.slug).catch(() => []),
     ]);
 
     if (isMarkdown) {
@@ -1723,6 +1751,7 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
         challenge,
         board,
         links,
+        goals,
       }),
       {
         status: 200,
