@@ -11,7 +11,11 @@ export const PASS_STORAGE_KEY = 'capslock.earlyAccessPass.v1';
 /** Opens the homepage with the share step already showing. */
 export const UNLOCK_PATH = '/?unlock=1#download';
 
-const SITE_LINK = 'https://capslock.run';
+/**
+ * X saves a link's preview for about a week, so a changed preview image only shows on an address it hasn't seen.
+ * Raise the number whenever the homepage preview changes.
+ */
+const SITE_LINK = 'https://capslock.run/?v=3';
 
 /**
  * People answer in their own words, because X treats many near-identical posts as spam.
