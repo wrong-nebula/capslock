@@ -23,6 +23,7 @@ test("the author comes from X, not from the pasted link", () => {
 test("a post counts when it names CAPSLOCK or links to it", async () => {
   expect(await mentionsCapslock(readXPost(oembed("Trying CAPSLOCK today"))!, offline)).toBe(true);
   expect(await mentionsCapslock(readXPost(oembed(`Try this ${link("abc")}`))!, redirectsTo("https://capslock.run/"))).toBe(true);
+  expect(await mentionsCapslock(readXPost(oembed(`Try this ${link("abc")}`))!, redirectsTo("https://capslock.run/?v=3"))).toBe(true);
 });
 
 test("other links, other posts and the author's own name do not count", async () => {
@@ -43,7 +44,7 @@ test("the homepage and the drawer follow the launch lock", () => {
 
 test("every answer becomes a different post that passes our own check", async () => {
   const [game] = SHARE_QUESTIONS;
-  expect(buildSharePost(game, "  Hades ")).toBe("Hades. Getting CAPSLOCK to launch it with one key: https://capslock.run");
+  expect(buildSharePost(game, "  Hades ")).toBe("Hades. Getting CAPSLOCK to launch it with one key: https://capslock.run/?v=3");
   expect(buildSharePost(game, "Hades!")).toStartWith("Hades! Getting");
   for (const question of SHARE_QUESTIONS) {
     expect(buildSharePost(question, "x".repeat(MAX_ANSWER_LENGTH)).length).toBeLessThanOrEqual(280);
