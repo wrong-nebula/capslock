@@ -136,7 +136,7 @@ test("only the catalog owner can read or change links", async () => {
 
   signInAs("wrong-nebula");
   expect(await call("POST", { slug: "comet", links: [STEAM, ITCH] })).toMatchObject({ status: 200, links: [{ platform: "steam" }, { platform: "itch" }] });
-  expect(await call("GET", undefined, "?slug=comet")).toMatchObject({ status: 200, links: [{ url: STEAM }, { url: ITCH }] });
+  expect(await call("GET", undefined, "?slug=comet")).toMatchObject({ status: 200, title: "Comet", links: [{ url: STEAM, label: "Steam" }, { url: ITCH, label: "itch.io" }] });
 });
 
 test("a refused save changes nothing", async () => {

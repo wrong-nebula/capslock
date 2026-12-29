@@ -3,6 +3,7 @@ import { creatorName, creatorPath, findProfile, findProfileByAuthor, profileType
 import { findCreatorByAuthor } from './creators';
 import { GAME_GOAL_CSS, GAME_GOAL_JS, goalOfTheDay, renderGoal } from './gameGoals';
 import { GAME_LINKS_CSS, platformLabel, renderGameLinks, type GameLink } from './gameLinks';
+import { RENAMED_GAMES_JS } from './renamedGames';
 import { usesDailySeed } from './runs';
 import { aiMadeLabel } from './aiMade';
 import { AI_MADE_CSS, AI_MADE_HUB_SLUG, aiMadeFaq, renderAiLine, renderAiMadeNotes } from './aiMadePage';
@@ -1943,6 +1944,7 @@ export function renderGamesDirectoryHtml(
     }
 
     // --- 1b. Continue Playing, Saved Shelf, Random (R) & Keyboard Arcade Nav ---
+    ${RENAMED_GAMES_JS}
     const RECENT_KEY = 'capslock.recentGames.v1';
     const SAVED_KEY = 'capslock.savedGames.v1';
     const DISMISSED_KEY = 'capslock.dismissedTaste.v1';
@@ -2706,7 +2708,7 @@ export function renderPlayPageHtml(
     'a-dark-room',
     'townscaper-web',
     'zubspace',
-    'baba-make-level',
+    'shapez-io',
     'codenames',
     'costcodle',
     'deadshot',
@@ -3768,6 +3770,7 @@ ${GAME_GOAL_CSS}
       thumb: ${safeJsonLd(game.thumbnailUrl || '')},
       url: ${safeJsonLd(`/play/${encodeURIComponent(game.slug)}`)},
     };
+    ${RENAMED_GAMES_JS}
     const RECENT_KEY = 'capslock.recentGames.v1';
     const SAVED_KEY = 'capslock.savedGames.v1';
     try {

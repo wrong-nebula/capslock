@@ -12,7 +12,7 @@ import {
   saveSubmission,
 } from './submissions';
 import { checkGoals, loadGoals, saveGoals } from './gameGoals';
-import { checkGameLinks, loadGameLinks, saveGameLinks } from './gameLinks';
+import { checkGameLinks, loadGameLinks, platformLabel, saveGameLinks, type GameLink } from './gameLinks';
 import {
   clicksCountedSince,
   createReportLink,
@@ -28,6 +28,7 @@ import { claimPostSlot } from './postLimit';
 import { CREATORS, rankCreators, rankingUpdatedOn } from './creators';
 import { loadBoard, readPlayer } from './dailyBoard';
 import { renderBoardRows } from './challengeUi';
+import { renamedTo } from './renamedGames';
 import { canPostResults, handleRunRoutes, resultKind } from './runs';
 import { renderCreatorsPageHtml } from './creatorsPage';
 import { fetchPlayCounts } from './playCounts';
@@ -626,6 +627,8 @@ async function findGameBySlug(
 ): Promise<FeedGameItem | null> {
   const row = await env.REGISTRY_DB?.prepare('SELECT * FROM games WHERE slug = ? AND removed_at IS NULL').bind(slug).first<GameRow>();
   if (row) return rowToFeedItem(row, origin, today);
+  const newSlug = renamedTo(slug);
+  if (newSlug) return findGameBySlug(env, newSlug, origin, today);
   return (await fetchClayLiveGames(origin, today)).find((g) => g.slug === slug) ?? null;
 }
 
@@ -1312,16 +1315,17 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       request.method === 'POST'
         ? ((await request.json().catch(() => null)) as { slug?: unknown; links?: unknown } | null)
         : { slug: url.searchParams.get('slug') };
-    const slug = typeof body?.slug === 'string' ? body.slug : '';
-    const game = slug ? await findGameBySlug(env, slug, url.origin, today) : null;
+    const game = typeof body?.slug === 'string' && body.slug ? await findGameBySlug(env, body.slug, url.origin, today) : null;
     if (!game) return jsonResponse({ ok: false, error: 'No game has that short name.' }, 404);
+    const { slug, title } = game; // Not always the name that was sent, because an old one also finds the game.
+    const withLabels = (list: GameLink[]) => list.map((link) => ({ ...link, label: platformLabel(link.platform) }));
     if (request.method === 'GET') {
-      return jsonResponse({ ok: true, slug, links: await loadGameLinks(env.REGISTRY_DB, slug) });
+      return jsonResponse({ ok: true, slug, title, links: withLabels(await loadGameLinks(env.REGISTRY_DB, slug)) });
     }
     const links = checkGameLinks((body as { links?: unknown }).links, game.playUrl);
     if (!links.ok) return jsonResponse({ ok: false, error: links.error }, 422);
     await saveGameLinks(env.REGISTRY_DB, slug, links.value);
-    return jsonResponse({ ok: true, slug, links: links.value, playPageUrl: game.playPageUrl });
+    return jsonResponse({ ok: true, slug, title, links: withLabels(links.value), playPageUrl: game.playPageUrl });
   }
 
   // 3c-2. A game's seven daily goals, for the catalog owner only. Saving replaces all of them.
@@ -1334,19 +1338,19 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
       request.method === 'POST'
         ? ((await request.json().catch(() => null)) as { slug?: unknown; goals?: unknown } | null)
         : { slug: url.searchParams.get('slug') };
-    const slug = typeof body?.slug === 'string' ? body.slug : '';
-    const game = slug ? await findGameBySlug(env, slug, url.origin, today) : null;
+    const game = typeof body?.slug === 'string' && body.slug ? await findGameBySlug(env, body.slug, url.origin, today) : null;
     if (!game) return jsonResponse({ ok: false, error: 'No game has that short name.' }, 404);
+    const { slug, title } = game; // Not always the name that was sent, because an old one also finds the game.
     if (canPostResults(slug)) {
-      return jsonResponse({ ok: false, error: `${game.title} already has a checked top 10 every day.` }, 409);
+      return jsonResponse({ ok: false, error: `${title} already has a checked top 10 every day.` }, 409);
     }
     if (request.method === 'GET') {
-      return jsonResponse({ ok: true, slug, title: game.title, goals: await loadGoals(env.REGISTRY_DB, slug) });
+      return jsonResponse({ ok: true, slug, title, goals: await loadGoals(env.REGISTRY_DB, slug) });
     }
     const goals = checkGoals((body as { goals?: unknown }).goals);
     if (!goals.ok) return jsonResponse({ ok: false, error: goals.error }, 422);
     await saveGoals(env.REGISTRY_DB, slug, goals.value);
-    return jsonResponse({ ok: true, slug, title: game.title, goals: goals.value });
+    return jsonResponse({ ok: true, slug, title, goals: goals.value });
   }
 
   // 3d. Private report links, for the catalog owner only. A link's code is sent once, when it is made.
@@ -1705,6 +1709,13 @@ export async function handleRegistryRoutes(request: Request, env: RegistryEnv): 
 
     if (!game) {
       game = feed.games.find((g) => g.slug === slug) ?? null;
+    }
+
+    const newSlug = game ? null : renamedTo(slug);
+    if (newSlug) {
+      const location = `${url.origin}/play/${newSlug}${isMarkdown ? '.md' : ''}${url.search}`;
+      // Not cached for long, because the game that really has the old name could be added one day.
+      return new Response(null, { status: 301, headers: { location, 'cache-control': 'public, max-age=3600' } });
     }
 
     if (!game) {

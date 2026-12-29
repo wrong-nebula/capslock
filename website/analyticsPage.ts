@@ -148,6 +148,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
       flex: 1 1 100%; min-height: 190px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; resize: vertical;
       background: transparent; color: var(--text); font: inherit; font-size: 16px; line-height: 1.5;
     }
+    #links-game:empty, #goals-game:empty { display: none; }
     .report-new option { color: #111; background: #fff; }
     @media (max-width: 560px) { .review-row { flex-direction: column; align-items: stretch; } }
 
@@ -575,6 +576,24 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         </header>
         <div id="review-list"></div>
         <p id="review-status" role="status" aria-live="polite"></p>
+      </article>
+
+      <article id="play-links" hidden>
+        <header>
+          <h2>Play links</h2>
+          <span id="links-game"></span>
+        </header>
+        <p>Other places to play a game. The game page shows them as buttons under “Also play on”.</p>
+        <form class="report-new" id="links-find">
+          <input id="links-slug" aria-label="Game page link or short name" placeholder="Game page link or short name" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+          <button type="submit" class="stats-share">Open</button>
+        </form>
+        <form class="report-new" id="links-form" hidden>
+          <textarea id="links-text" aria-label="Play links, one on each line" placeholder="One link on each line. Save it empty to remove the links." autocapitalize="off" spellcheck="false"></textarea>
+          <button type="submit" class="stats-share">Save links</button>
+        </form>
+        <p id="links-status" role="status" aria-live="polite"></p>
+        <p id="links-saved" hidden></p>
       </article>
 
       <article id="daily-goals" hidden>
@@ -1110,50 +1129,77 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
         }
       });
 
-      // === Daily goals (catalog owner only; the server enforces this) ===
-      const goalsForm = document.getElementById('goals-form');
-      const goalsText = document.getElementById('goals-text');
-      const goalsStatus = document.getElementById('goals-status');
-      let goalsSlug = '';
+      // === Play links and daily goals (catalog owner only; the server enforces this) ===
+      // Opens one game, shows its list with one item on each line, and saves the whole list.
+      function setUpGameList(name, api, lines, onShow) {
+        const get = (part) => document.getElementById(name + '-' + part);
+        const form = get('form');
+        const text = get('text');
+        const status = get('status');
+        let slug = '';
 
-      async function callGoals(slug, goals) {
-        const res = goals
-          ? await fetch('/api/v1/game-goals', { method: 'POST', headers: { ...authHeaders(), 'content-type': 'application/json' }, body: JSON.stringify({ slug: slug, goals: goals }) })
-          : await fetch('/api/v1/game-goals?slug=' + encodeURIComponent(slug), { headers: authHeaders(), cache: 'no-store' });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error);
-        return data;
-      }
-      function showGoals(data, message) {
-        goalsSlug = data.slug;
-        document.getElementById('goals-game').textContent = data.title;
-        goalsText.value = data.goals.join('\\n');
-        goalsForm.hidden = false;
-        goalsStatus.textContent = message;
-      }
-      document.getElementById('goals-find').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const slug = document.getElementById('goals-slug').value.trim().split('/play/').pop().split(/[/?#]/)[0].toLowerCase();
-        goalsForm.hidden = true;
-        document.getElementById('goals-game').textContent = '';
-        try {
-          const data = await callGoals(slug);
-          showGoals(data, data.goals.length ? 'These goals are on the page now.' : data.title + ' has no goals yet.');
-        } catch (err) {
-          goalsStatus.textContent = (err && err.message) || 'Could not open that game. Try again.';
+        async function call(query, options) {
+          const res = await fetch(api + query, { cache: 'no-store', ...options });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error);
+          return data;
         }
+        function show(data, saved) {
+          slug = data.slug;
+          get('game').textContent = data.title;
+          text.value = lines(data).join('\\n');
+          form.hidden = false;
+          status.textContent = onShow(data, saved);
+        }
+        get('find').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const wanted = get('slug').value.trim().split('/play/').pop().split(/[/?#]/)[0].toLowerCase();
+          form.hidden = true;
+          get('game').textContent = '';
+          onShow(null);
+          try {
+            show(await call('?slug=' + encodeURIComponent(wanted), { headers: authHeaders() }), false);
+          } catch (err) {
+            status.textContent = (err && err.message) || 'Could not open that game. Try again.';
+          }
+        });
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const button = form.querySelector('button');
+          button.disabled = true;
+          try {
+            const list = text.value.split('\\n').map((line) => line.trim()).filter(Boolean);
+            const headers = { ...authHeaders(), 'content-type': 'application/json' };
+            show(await call('', { method: 'POST', headers: headers, body: JSON.stringify({ slug: slug, [name]: list }) }), true);
+          } catch (err) {
+            status.textContent = (err && err.message) || 'Could not save that. Try again.';
+          }
+          button.disabled = false;
+        });
+      }
+
+      setUpGameList('links', '/api/v1/game-links', (data) => data.links.map((link) => link.url), (data, saved) => {
+        // The server checks how a link is written, not whether the page exists, so offer each one to open.
+        const list = document.getElementById('links-saved');
+        const links = data ? data.links : [];
+        list.hidden = links.length === 0;
+        list.replaceChildren('Open each one to check it: ');
+        links.forEach((link, i) => {
+          const a = document.createElement('a');
+          a.href = link.url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = link.label;
+          list.append(i ? ', ' : '', a);
+        });
+        if (!data) return '';
+        if (saved) return links.length ? 'Saved. The page shows them within a minute.' : 'The links were removed.';
+        return links.length ? 'These links are on the page now.' : data.title + ' has no other links yet.';
       });
-      goalsForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const button = goalsForm.querySelector('button');
-        button.disabled = true;
-        try {
-          const data = await callGoals(goalsSlug, goalsText.value.split('\\n'));
-          showGoals(data, data.goals.length ? 'Saved. The page shows today’s goal within a minute.' : 'The goals were removed.');
-        } catch (err) {
-          goalsStatus.textContent = (err && err.message) || 'Could not save that. Try again.';
-        }
-        button.disabled = false;
+      setUpGameList('goals', '/api/v1/game-goals', (data) => data.goals, (data, saved) => {
+        if (!data) return '';
+        if (saved) return data.goals.length ? 'Saved. The page shows today’s goal within a minute.' : 'The goals were removed.';
+        return data.goals.length ? 'These goals are on the page now.' : data.title + ' has no goals yet.';
       });
 
       function renderReport(report) {
@@ -1169,6 +1215,7 @@ export function renderAnalyticsDashboardHtml(originInput: string): string {
           if (report.viewer.ownsCatalog) {
             loadReviewQueue();
             loadCreatorReports();
+            document.getElementById('play-links').hidden = false;
             document.getElementById('daily-goals').hidden = false;
           }
         } else if (report.viewer?.mode === 'share') {
