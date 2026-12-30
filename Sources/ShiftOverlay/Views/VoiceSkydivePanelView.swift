@@ -2,456 +2,322 @@ import SwiftUI
 
 struct VoiceSkydivePanelView: View {
     let store: ShiftStore
-    @State private var manualUtterance = ""
+    @State private var typedCommand = ""
+    @State private var showsSettings = false
 
     private var palette: ShiftPalette { store.palette }
 
+    private var trimmedCommand: String {
+        typedCommand.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The store seeds two sample rows at launch. Only show commands the person actually gave.
+    private var recentCommands: [VoiceCommandTrace] {
+        Array(store.voiceTraces.lazy.filter { !$0.id.hasPrefix("seed-") }.prefix(4))
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            // Top Voice PTT & Live Transcript Header
-            HStack(spacing: 12) {
-                Button(action: store.toggleVoiceListening) {
-                    HStack(spacing: 8) {
-                        Image(systemName: store.isVoiceListening ? "stop.fill" : "mic.fill")
-                            .font(.system(size: 13, weight: .bold))
-                        Text(store.isVoiceListening ? "Listening... (Click to Commit)" : "Push-to-Talk")
-                            .font(.system(size: 13, weight: .semibold))
+        StudioPage(isBottomOpen: showsSettings) {
+            notices
+            commandBar
+            if store.showSkydiveHints { numberedTargets }
+            examples
+            if !recentCommands.isEmpty { recent }
+            StudioDisclosure(title: "Voice settings", palette: palette, isExpanded: $showsSettings) {
+                settings
+            }
+        }
+    }
+
+    // MARK: - Things that need an answer
+
+    private var needsNotice: Bool {
+        store.pendingSafetyUtterance != nil || store.pendingGlideDSLCommand != nil
+            || store.activeWatcherSummary != nil || !store.isAccessibilityTrusted
+    }
+
+    @ViewBuilder private var notices: some View {
+        if needsNotice {
+            StudioRows(palette: palette) {
+                if let pending = store.pendingSafetyUtterance {
+                    approvalRow(
+                        "Run \"\(pending.utterance)\"?", reason: pending.reason,
+                        deny: store.denyPendingSafetyAction, allow: store.allowPendingSafetyActionOnce
+                    )
+                }
+                if let pending = store.pendingGlideDSLCommand {
+                    approvalRow(
+                        "Run \"\(pending.dsl)\"?", reason: pending.reason,
+                        deny: store.denyPendingGlideAction, allow: store.approvePendingGlideActionOnce
+                    )
+                }
+                if let watcher = store.activeWatcherSummary {
+                    StudioRow(title: watcher, palette: palette) {
+                        Button("Stop watching", action: store.cancelActiveScreenWatchers)
+                            .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
                     }
+                }
+                if !store.isAccessibilityTrusted {
+                    StudioRow(
+                        title: "Let CAPSLOCK click for you",
+                        detail: "Clicking and moving windows needs Accessibility access.",
+                        palette: palette
+                    ) {
+                        Button("Open settings", action: store.requestAccessibilityPermission)
+                            .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                    }
+                }
+            }
+        }
+    }
+
+    private func approvalRow(
+        _ title: String, reason: String, deny: @escaping () -> Void, allow: @escaping () -> Void
+    ) -> some View {
+        StudioRow(title: title, detail: reason, palette: palette) {
+            HStack(spacing: 8) {
+                Button("Deny", action: deny)
+                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                Button("Allow once", action: allow)
+                    .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+            }
+        }
+    }
+
+    // MARK: - The one main action
+
+    private var commandBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button(action: store.toggleVoiceListening) {
+                    HStack(spacing: 7) {
+                        Image(systemName: store.isVoiceListening ? "stop.fill" : "mic.fill")
+                        Text(store.isVoiceListening ? "Done" : "Talk")
+                    }
+                    .frame(minWidth: 58, minHeight: 24)
                 }
                 .buttonStyle(ShiftPrimaryButtonStyle(palette: palette))
 
-                // Live Audio Level Waveform
-                HStack(spacing: 3) {
-                    ForEach(0..<10, id: \.self) { idx in
-                        let barHeight = waveformHeight(index: idx)
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(store.isVoiceListening ? palette.terminalGreen : palette.mutedText.opacity(0.4))
-                            .frame(width: 3, height: barHeight)
+                if store.isVoiceListening {
+                    listeningField
+                } else {
+                    StudioTextField(placeholder: "Or type a command", text: $typedCommand, palette: palette, height: 38)
+                        .onSubmit(runTypedCommand)
+                    if !trimmedCommand.isEmpty {
+                        Button("Run", action: runTypedCommand)
+                            .buttonStyle(ShiftSecondaryButtonStyle(palette: palette))
                     }
                 }
-                .frame(height: 22)
-                .animation(.easeOut(duration: 0.08), value: store.voiceAudioLevel)
+            }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(store.liveTranscript.isEmpty ? "Say \"show numbers\", \"click 2\", \"tile left\", \"ask savi ...\", or \"relay grok to claude ...\"" : "\"\(store.liveTranscript)\"")
-                        .font(.system(size: 12.5, weight: store.liveTranscript.isEmpty ? .regular : .semibold, design: .monospaced))
-                        .foregroundStyle(store.liveTranscript.isEmpty ? palette.secondaryText : palette.terminalGreen)
-                        .lineLimit(1)
-                    Text("STT: \(store.sttEngineLabel) · PTT: \(store.activeVoiceShortcut?.displayString ?? "Click") · \(store.connectedGamepads.isEmpty ? "Gamepad Ready" : "🎮 \(store.connectedGamepads[0])")")
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(palette.mutedText)
-                }
-
+            HStack {
+                Text(talkHint)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(palette.secondaryText)
                 Spacer()
-
-                Button("Stop (Esc×2)", action: store.emergencyStop)
-                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .background(palette.footerBackground)
-
-            Rectangle().fill(palette.divider).frame(height: 1)
-
-            // SafetyGate Pending Approval Banner (if triggered)
-            if let pending = store.pendingSafetyUtterance {
-                HStack(spacing: 10) {
-                    Text("[SAFETY GATE]")
-                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(palette.terminalGreen)
-                    Text("\"\(pending.utterance)\" — \(pending.reason)")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(palette.primaryText)
-                        .lineLimit(1)
-                    Spacer()
-                    Button("Deny", action: store.denyPendingSafetyAction)
-                        .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                    Button("Allow Once", action: store.allowPendingSafetyActionOnce)
-                        .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(palette.terminalGreenFill)
-                Rectangle().fill(palette.terminalGreenBorder).frame(height: 1)
-            }
-
-            // Glide SafetyGate Pending Approval Banner (for T4–T5 visual actions)
-            if let pendingGlide = store.pendingGlideDSLCommand {
-                HStack(spacing: 10) {
-                    Text("[GLIDE GATE]")
-                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(palette.terminalGreen)
-                    Text("\(pendingGlide.dsl) — \(pendingGlide.reason)")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(palette.primaryText)
-                        .lineLimit(1)
-                    Spacer()
-                    Button("Deny", action: store.denyPendingGlideAction)
-                        .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                    Button("Allow Once", action: store.approvePendingGlideActionOnce)
-                        .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(palette.terminalGreenFill)
-                Rectangle().fill(palette.terminalGreenBorder).frame(height: 1)
-            }
-
-            // Active Zero-Token Screen Watcher Banner
-            if let watcher = store.activeWatcherSummary {
-                HStack(spacing: 10) {
-                    Circle()
-                        .fill(palette.terminalGreen)
-                        .frame(width: 7, height: 7)
-                    Text(watcher)
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(palette.primaryText)
-                        .lineLimit(1)
-                    Spacer()
-                    Text("$0 LOCAL POLL")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(palette.terminalGreen)
-                    Button("Stop Watching", action: store.cancelActiveScreenWatchers)
-                        .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(palette.cardFill)
-                Rectangle().fill(palette.divider).frame(height: 1)
-            }
-
-            // Main Split: Left = Skydive Controls & Screen Targets | Right = 6-Tier Ladder & Voice Trace
-            HStack(spacing: 0) {
-                // LEFT: Skydive Screen Numbers + Window Tiling + Permissions Doctor
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        // GlideCore Engine, Coexistence & Opt-In Voice Upgrades (FluidAudio ANE) — surfaced above the fold
-                        VStack(alignment: .leading, spacing: 9) {
-                            HStack {
-                                Text("GLIDECORE VOICE & COEXISTENCE")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(palette.mutedText)
-                                Spacer()
-                                Text(store.glideCoexistenceMode.badgeLabel)
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(palette.terminalGreen)
-                            }
-
-                            Text(store.glideStatusSummary)
-                                .font(.system(size: 11.5, design: .monospaced))
-                                .foregroundStyle(palette.secondaryText)
-                                .lineLimit(1)
-
-                            HStack(spacing: 6) {
-                                Button(store.glideVoiceUpgrades.parakeetReady ? "Parakeet Ultra ●" : "Warm Parakeet ANE") {
-                                    store.warmParakeetUltraSTT()
-                                }
-                                .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
-
-                                Button("Undo Last Task") {
-                                    store.triggerMultiStepRewind()
-                                }
-                                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                            }
-
-                            HStack(spacing: 6) {
-                                ForEach(GlideVoiceUpgrade.allCases) { upg in
-                                    let isOn = isGlideUpgradeEnabled(upg)
-                                    Button {
-                                        store.toggleGlideVoiceUpgrade(upg)
-                                    } label: {
-                                        HStack(spacing: 4) {
-                                            Circle()
-                                                .fill(isOn ? palette.terminalGreen : palette.mutedText.opacity(0.4))
-                                                .frame(width: 5.5, height: 5.5)
-                                            Text(upg.label)
-                                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                        }
-                                        .foregroundStyle(isOn ? palette.primaryText : palette.secondaryText)
-                                        .padding(.horizontal, 7.5)
-                                        .padding(.vertical, 4.5)
-                                        .background(isOn ? palette.terminalGreenFill : palette.elevatedControlFill, in: .rect(cornerRadius: 6))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 6)
-                                                .strokeBorder(isOn ? palette.terminalGreenBorder : palette.elevatedControlBorder, lineWidth: 0.75)
-                                        }
-                                    }
-                                    .buttonStyle(ShiftMicroButtonStyle())
-                                    .help(upg.detail)
-                                }
-                            }
-                        }
-                        .padding(13)
-                        .background(palette.cardFill, in: .rect(cornerRadius: 11))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 11).strokeBorder(palette.cardBorder, lineWidth: 1)
-                        }
-
-                        // Screen Numbers & Tiling Controls
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                Text("SKYDIVE OS CONTROL")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(palette.mutedText)
-                                Spacer()
-                                Text(store.isAccessibilityTrusted ? "AX LIVE ●" : "PRACTICE MODE")
-                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(store.isAccessibilityTrusted ? palette.terminalGreen : palette.secondaryText)
-                            }
-
-                            HStack(spacing: 7) {
-                                Button(store.showSkydiveHints ? "Hide Numbers ●" : "T1 AX Numbers") {
-                                    store.toggleSkydiveHints()
-                                }
-                                .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
-                                .lineLimit(1)
-
-                                Button("T3 Vision OCR") {
-                                    store.runTier3VisionOCRScan(forceRefresh: true)
-                                }
-                                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                                .lineLimit(1)
-
-                                if !store.isAccessibilityTrusted {
-                                    Button("Grant AX") {
-                                        store.requestAccessibilityPermission()
-                                    }
-                                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                                    .lineLimit(1)
-                                }
-
-                                if !store.hasScreenRecordingPermission {
-                                    Button("Grant Screen") {
-                                        store.requestScreenRecordingPermission()
-                                    }
-                                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                                    .lineLimit(1)
-                                }
-                            }
-
-                            Text("T3 Tile-Diff: \(store.lastVisionDiffSummary) · Password managers & CAPSLOCK excluded")
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(palette.mutedText)
-
-                            HStack(spacing: 6) {
-                                tileButton("Tile Left", command: "tile left")
-                                tileButton("Tile Right", command: "tile right")
-                                tileButton("Maximize", command: "maximize")
-                                tileButton("Center", command: "center")
-                            }
-                        }
-                        .padding(13)
-                        .background(palette.cardFill, in: .rect(cornerRadius: 11))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 11).strokeBorder(palette.cardBorder, lineWidth: 1)
-                        }
-
-                        // Discovered Numbered Screen Targets
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("NUMBERED TARGETS · \(store.skydiveTargetAppName.uppercased())")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(palette.mutedText)
-                                    .lineLimit(1)
-                                Spacer()
-                                Text("\(store.skydiveTargets.count) found")
-                                    .font(.system(size: 11, design: .monospaced))
-                                    .foregroundStyle(palette.secondaryText)
-                            }
-
-                            LazyVGrid(
-                                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                                spacing: 8
-                            ) {
-                                ForEach(store.skydiveTargets.prefix(12)) { target in
-                                    Button {
-                                        store.processVoiceUtterance("click \(target.number)")
-                                    } label: {
-                                        HStack(spacing: 8) {
-                                            Text("#\(target.number)")
-                                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                                .foregroundStyle(palette.terminalGreenInk)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(palette.terminalGreen, in: .rect(cornerRadius: 4))
-
-                                            VStack(alignment: .leading, spacing: 1) {
-                                                Text(target.title)
-                                                    .font(.system(size: 12.5, weight: .semibold))
-                                                    .foregroundStyle(palette.primaryText)
-                                                    .lineLimit(1)
-                                                Text(target.role.replacingOccurrences(of: "AX", with: ""))
-                                                    .font(.system(size: 10.5, design: .monospaced))
-                                                    .foregroundStyle(palette.mutedText)
-                                            }
-                                            Spacer(minLength: 0)
-                                        }
-                                        .padding(9)
-                                        .background(palette.cardFill, in: .rect(cornerRadius: 8))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 8).strokeBorder(palette.cardBorder, lineWidth: 1)
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-
-                        // Quick Voice Grammar Chips
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("INSTANT VOICE GRAMMAR (T0–T5 · WATCHERS · REWIND)")
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .tracking(0.8)
-                                .foregroundStyle(palette.mutedText)
-
-                            FlowLikeChips(
-                                items: [
-                                    "show numbers",
-                                    "click 1",
-                                    "tell me when UE5 finishes baking",
-                                    "click Join when lobby opens",
-                                    "undo all of that",
-                                    "stop watching",
-                                    "relay grok to claude",
-                                    "again"
-                                ],
-                                palette: palette
-                            ) { phrase in
-                                store.processVoiceUtterance(phrase)
-                            }
-                        }
-                    }
-                    .padding(14)
-                }
-                .scrollIndicators(.hidden)
-                .frame(width: 470)
-
-                Rectangle().fill(palette.divider).frame(width: 1)
-
-                // RIGHT: 6-Tier Escalation Ladder + Execution Trace + Direct Voice Input
-                VStack(spacing: 0) {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 14) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("6-TIER LOCAL-FIRST LADDER")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(palette.mutedText)
-
-                                ForEach(ExecutionTier.allCases) { tier in
-                                    let isLast = store.lastExecutedTier == tier
-                                    HStack(spacing: 8) {
-                                        Text(tier.rawValue)
-                                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(isLast ? palette.terminalGreenInk : palette.secondaryText)
-                                            .frame(width: 28, height: 20)
-                                            .background(isLast ? palette.terminalGreen : palette.monoBadgeFill, in: .rect(cornerRadius: 4))
-                                        Text(tier.title)
-                                            .font(.system(size: 12.5, weight: isLast ? .semibold : .regular))
-                                            .foregroundStyle(isLast ? palette.primaryText : palette.secondaryText)
-                                        Spacer()
-                                        Text(tier.tokenCost)
-                                            .font(.system(size: 11, design: .monospaced))
-                                            .foregroundStyle(isLast ? palette.terminalGreen : palette.mutedText)
-                                    }
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 6)
-                                    .background(isLast ? palette.terminalGreenFill : palette.cardFill, in: .rect(cornerRadius: 7))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 7)
-                                            .strokeBorder(isLast ? palette.terminalGreenBorder : palette.cardBorder, lineWidth: 1)
-                                    }
-                                }
-                            }
-
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("VOICE & SKYDIVE TRACE")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(palette.mutedText)
-
-                                ForEach(store.voiceTraces.prefix(8)) { trace in
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        HStack {
-                                            Text(trace.tier.rawValue)
-                                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                                .foregroundStyle(palette.terminalGreen)
-                                            Text("\"\(trace.utterance)\"")
-                                                .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                                                .foregroundStyle(palette.primaryText)
-                                                .lineLimit(1)
-                                            Spacer()
-                                            Text(String(format: "%.1f ms", trace.latencyMs))
-                                                .font(.system(size: 11, design: .monospaced))
-                                                .foregroundStyle(palette.mutedText)
-                                                .monospacedDigit()
-                                        }
-                                        Text(trace.outcome)
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(palette.secondaryText)
-                                            .lineLimit(2)
-                                    }
-                                    .padding(10)
-                                    .background(palette.cardFill, in: .rect(cornerRadius: 8))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 8).strokeBorder(palette.cardBorder, lineWidth: 1)
-                                    }
-                                }
-                            }
-                        }
-                        .padding(14)
-                    }
-                    .scrollIndicators(.hidden)
-
-                    Rectangle().fill(palette.divider).frame(height: 1)
-
-                    // Type-or-Speak Voice Command Bar
-                    HStack(alignment: .center, spacing: 8) {
-                        TextField("Type a voice command (click 2, tile left, undo)...", text: $manualUtterance)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 12.5, design: .monospaced))
-                            .foregroundStyle(palette.primaryText)
-                            .padding(.horizontal, 10)
-                            .frame(height: 32)
-                            .background(palette.cardFill, in: .rect(cornerRadius: 8, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(palette.cardBorder, lineWidth: 1)
-                            }
-                            .onSubmit(runTypedUtterance)
-
-                        Button("Run ⏎", action: runTypedUtterance)
-                            .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
-                            .frame(height: 32)
-                            .disabled(manualUtterance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                    .padding(12)
-                    .background(palette.footerBackground)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(palette.inspectorBackground)
+                StudioQuietButton(title: "Stop everything", palette: palette, action: store.emergencyStop)
+                    .help("Stops listening, watching and anything waiting to run. You can also press Esc twice.")
             }
         }
     }
 
-    private func waveformHeight(index: Int) -> CGFloat {
-        guard store.isVoiceListening else { return 5 }
-        let phase = sin(Double(index) * 0.9 + Double(store.voiceAudioLevel) * 9.0)
-        let amp = max(0.18, Double(store.voiceAudioLevel))
-        return CGFloat(5.0 + (abs(phase) * 16.0 * amp))
+    /// The shortcut is `nil` when macOS refused it, usually because another app owns it.
+    private var talkHint: String {
+        if store.isVoiceListening { return "Click Done when you finish speaking." }
+        guard let shortcut = store.activeVoiceShortcut else { return "Click Talk, then say a command." }
+        return "Press \(shortcut.displayString) to talk from any app."
     }
 
-    private func tileButton(_ title: String, command: String) -> some View {
-        Button(title) {
+    private var listeningField: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 3) {
+                ForEach(0..<8, id: \.self) { index in
+                    Capsule()
+                        .fill(palette.terminalGreen)
+                        .frame(width: 3, height: waveformHeight(index))
+                }
+            }
+            .frame(height: 22)
+            .animation(.easeOut(duration: 0.08), value: store.voiceAudioLevel)
+            .accessibilityHidden(true)
+
+            Text(store.liveTranscript.isEmpty ? "Listening…" : store.liveTranscript)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.primaryText)
+                .lineLimit(1)
+                .truncationMode(.head)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 11)
+        .frame(height: 38)
+        .background(palette.terminalGreenFill, in: .rect(cornerRadius: 8, style: .continuous))
+    }
+
+    private func waveformHeight(_ index: Int) -> CGFloat {
+        let level = Double(store.voiceAudioLevel)
+        return CGFloat(5 + abs(sin(Double(index) * 0.9 + level * 9)) * 16 * max(0.18, level))
+    }
+
+    // MARK: - Numbers on screen (only while they are showing)
+
+    private var showsSampleTargets: Bool {
+        store.skydiveTargets.first?.isSimulated ?? false
+    }
+
+    private var numberedTargets: some View {
+        StudioSection(
+            title: showsSampleTargets ? "Practice numbers" : "Numbers are showing in \(store.skydiveTargetAppName)",
+            note: showsSampleTargets
+                ? "These are samples. Give Accessibility access to click things in your real apps."
+                : "Say \"click\" and a number, or pick one here.",
+            palette: palette
+        ) {
+            Button("Hide numbers", action: store.toggleSkydiveHints)
+                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+        } content: {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                ForEach(store.skydiveTargets.prefix(12)) { target in
+                    Button {
+                        store.processVoiceUtterance("click \(target.number)")
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text("\(target.number)")
+                                .font(.system(size: 12, weight: .bold).monospacedDigit())
+                                .foregroundStyle(palette.terminalGreenInk)
+                                .frame(minWidth: 22, minHeight: 20)
+                                .background(palette.terminalGreen, in: .rect(cornerRadius: 5))
+                            Text(target.title)
+                                .font(.system(size: 13))
+                                .foregroundStyle(palette.primaryText)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 10)
+                        .frame(height: 34)
+                        .background(palette.cardFill, in: .rect(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(ShiftCardButtonStyle())
+                }
+            }
+        }
+    }
+
+    // MARK: - What you can say
+
+    private var examples: some View {
+        StudioSection(title: "Things you can say", palette: palette) {
+            StudioRows(palette: palette) {
+                example("show numbers", "Puts a number on everything you can click. Then say \"click 2\".")
+                StudioRow(title: "\"tile left\"", detail: "Moves the window you were using.", palette: palette) {
+                    HStack(spacing: 4) {
+                        windowButton("Left half", icon: "rectangle.lefthalf.filled", command: "tile left")
+                        windowButton("Right half", icon: "rectangle.righthalf.filled", command: "tile right")
+                        windowButton("Maximize", icon: "rectangle.fill", command: "maximize")
+                        windowButton("Center", icon: "rectangle.center.inset.filled", command: "center")
+                    }
+                }
+                example("tell me when UE5 finishes baking", "Watches your screen and lets you know.")
+                example("undo all of that", "Reverses the last thing CAPSLOCK did.")
+            }
+        }
+    }
+
+    private func example(_ phrase: String, _ meaning: String) -> some View {
+        StudioRow(title: "\"\(phrase)\"", detail: meaning, palette: palette) {
+            Button("Try it") { store.processVoiceUtterance(phrase) }
+                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                .accessibilityLabel("Try \(phrase)")
+        }
+    }
+
+    private func windowButton(_ name: String, icon: String, command: String) -> some View {
+        Button {
             store.processVoiceUtterance(command)
+        } label: {
+            Image(systemName: icon).frame(width: 18, height: 15)
         }
         .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+        .help(name)
+        .accessibilityLabel(name)
     }
 
-    private func isGlideUpgradeEnabled(_ upgrade: GlideVoiceUpgrade) -> Bool {
+    // MARK: - Recent
+
+    private var recent: some View {
+        StudioSection(title: "Recent", palette: palette) {
+            StudioQuietButton(title: "Undo last", palette: palette, action: store.triggerMultiStepRewind)
+        } content: {
+            StudioRows(palette: palette) {
+                ForEach(recentCommands) { trace in
+                    StudioRow(title: trace.utterance, detail: trace.outcome, palette: palette) {
+                        Text(trace.timestampLabel)
+                            .font(.system(size: 12).monospacedDigit())
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Settings (collapsed by default)
+
+    private var settings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            StudioRows(palette: palette) {
+                ForEach(GlideVoiceUpgrade.allCases) { upgrade in
+                    StudioRow(title: upgrade.plainTitle, detail: upgrade.plainDetail, palette: palette) {
+                        Toggle(upgrade.plainTitle, isOn: Binding(
+                            get: { isEnabled(upgrade) },
+                            set: { _ in store.toggleGlideVoiceUpgrade(upgrade) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .tint(palette.terminalGreen)
+                    }
+                }
+                StudioRow(
+                    title: "High-accuracy speech",
+                    detail: "Loads the on-device speech model now, so your first command is faster.",
+                    palette: palette
+                ) {
+                    if store.glideVoiceUpgrades.parakeetReady {
+                        Text("Ready").font(.system(size: 12.5)).foregroundStyle(palette.secondaryText)
+                    } else {
+                        Button("Load", action: store.warmParakeetUltraSTT)
+                            .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                    }
+                }
+                StudioRow(
+                    title: "Read text in games",
+                    detail: "Finds things to click when an app has no normal buttons. Password managers are skipped.",
+                    palette: palette
+                ) {
+                    if store.hasScreenRecordingPermission {
+                        Button("Scan now") { store.runTier3VisionOCRScan(forceRefresh: true) }
+                            .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                    } else {
+                        Button("Allow screen access", action: store.requestScreenRecordingPermission)
+                            .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                    }
+                }
+            }
+            Text(technicalSummary)
+                .font(.system(size: 12))
+                .foregroundStyle(palette.secondaryText)
+                .textSelection(.enabled)
+        }
+    }
+
+    private var technicalSummary: String {
+        var parts = ["Speech: \(store.sttEngineLabel)", store.glideStatusSummary, "Screen scan: \(store.lastVisionDiffSummary)"]
+        if let last = recentCommands.first {
+            parts.append(String(format: "Last command: %@, %.1f ms, %@", last.tier.title, last.latencyMs, last.tier.tokenCost))
+        }
+        return parts.joined(separator: "\n")
+    }
+
+    private func isEnabled(_ upgrade: GlideVoiceUpgrade) -> Bool {
         switch upgrade {
         case .neuralAEC: store.glideVoiceUpgrades.neuralAECEnabled
         case .sileroVAD: store.glideVoiceUpgrades.sileroVADEnabled
@@ -460,43 +326,29 @@ struct VoiceSkydivePanelView: View {
         }
     }
 
-    private func runTypedUtterance() {
-        let text = manualUtterance.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        store.processVoiceUtterance(text)
-        manualUtterance = ""
+    private func runTypedCommand() {
+        guard !trimmedCommand.isEmpty else { return }
+        store.processVoiceUtterance(trimmedCommand)
+        typedCommand = ""
     }
 }
 
-private struct FlowLikeChips: View {
-    let items: [String]
-    let palette: ShiftPalette
-    let onTap: (String) -> Void
+private extension GlideVoiceUpgrade {
+    var plainTitle: String {
+        switch self {
+        case .neuralAEC: "Ignore game sound"
+        case .sileroVAD: "Detect speech better"
+        case .smartTurn: "Wait until I finish"
+        case .voiceID: "Only listen to me"
+        }
+    }
 
-    var body: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 120), spacing: 6)],
-            alignment: .leading,
-            spacing: 6
-        ) {
-            ForEach(items, id: \.self) { item in
-                Button {
-                    onTap(item)
-                } label: {
-                    Text("\"\(item)\"")
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                        .foregroundStyle(palette.primaryText)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(palette.elevatedControlFill, in: .rect(cornerRadius: 6))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 6).strokeBorder(palette.elevatedControlBorder, lineWidth: 0.75)
-                        }
-                }
-                .buttonStyle(.plain)
-            }
+    var plainDetail: String {
+        switch self {
+        case .neuralAEC: "Filters out loud audio from your speakers. About 19 MB."
+        case .sileroVAD: "Tells your voice apart from background noise. About 2 MB."
+        case .smartTurn: "Notices when you have finished your sentence. About 16 MB."
+        case .voiceID: "Ignores other people's voices. About 8 MB."
         }
     }
 }

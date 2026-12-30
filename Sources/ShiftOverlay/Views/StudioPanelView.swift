@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Consolidated Power & System space hosting Voice & Skydive, Shifts (Workflows),
-/// Extensions & local bridge, and Session Timeline behind a clean 4-pill sub-bar.
+/// Studio: talk to your Mac, run Shifts, manage connections, and look back at what happened.
 struct StudioPanelView: View {
     @Bindable var store: ShiftStore
 
@@ -9,72 +8,46 @@ struct StudioPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Compact 4-Pill Sub-Navigation
-            HStack(spacing: 6) {
-                ForEach(StudioSubTab.allCases) { sub in
-                    let isSelected = store.selectedStudioSubTab == sub
+            HStack(spacing: 4) {
+                ForEach(StudioSubTab.allCases) { tab in
+                    let isSelected = store.selectedStudioSubTab == tab
                     Button {
-                        store.selectedStudioSubTab = sub
+                        store.selectedStudioSubTab = tab
                     } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: sub.systemImage)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(isSelected ? palette.terminalGreen : palette.mutedText)
-                            Text(sub.title)
-                                .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
-                                .foregroundStyle(isSelected ? palette.primaryText : palette.secondaryText)
-                        }
-                        .padding(.horizontal, 11)
-                        .frame(height: 28)
-                        .background(isSelected ? palette.terminalGreenFill : palette.subtleFill, in: .rect(cornerRadius: 7, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(isSelected ? palette.terminalGreenBorder : palette.cardBorder, lineWidth: 1)
-                        }
+                        // The hidden bold copy reserves the wider width, so tabs never shift when selected.
+                        Text(tab.title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .hidden()
+                            .accessibilityHidden(true)
+                            .overlay {
+                                Text(tab.title)
+                                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                                    .foregroundStyle(isSelected ? palette.primaryText : palette.secondaryText)
+                                    .fixedSize()
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(height: 28)
+                            .background(
+                                isSelected ? palette.elevatedControlFill : .clear,
+                                in: .rect(cornerRadius: 7, style: .continuous)
+                            )
                     }
                     .buttonStyle(ShiftMicroButtonStyle())
-                }
-
-                Spacer()
-
-                // Compact live readiness pills
-                HStack(spacing: 8) {
-                    statusDot(label: ":\(store.daemonPort)", active: store.isLocalDaemonOnline)
-                    statusDot(label: "AX", active: store.isAccessibilityTrusted)
-                    statusDot(label: "OCR", active: store.hasScreenRecordingPermission)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 9)
-            .background(palette.footerBackground)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 12)
 
-            Rectangle().fill(palette.divider).frame(height: 1)
-
-            // Active Studio Module
             Group {
                 switch store.selectedStudioSubTab {
-                case .voiceSkydive:
-                    VoiceSkydivePanelView(store: store)
-                case .workflows:
-                    WorkflowsPanelView(store: store)
-                case .extensions:
-                    IntegrationsCatalogView(store: store)
-                case .timeline:
-                    TimelinePanelView(store: store)
+                case .voiceSkydive: VoiceSkydivePanelView(store: store)
+                case .workflows: WorkflowsPanelView(store: store)
+                case .extensions: IntegrationsCatalogView(store: store)
+                case .timeline: TimelinePanelView(store: store)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func statusDot(label: String, active: Bool) -> some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(active ? palette.terminalGreen : palette.mutedText)
-                .frame(width: 6, height: 6)
-            Text(label)
-                .font(ShiftTypography.mono(10.5, weight: .semibold))
-                .foregroundStyle(active ? palette.primaryText : palette.mutedText)
         }
     }
 }

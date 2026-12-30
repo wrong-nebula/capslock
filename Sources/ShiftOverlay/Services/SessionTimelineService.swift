@@ -67,13 +67,20 @@ struct SessionTimelineService: Sendable {
     }
 
     func buildDigest(events: [TimelineEvent]) -> String {
-        guard !events.isEmpty else { return "No session events logged yet." }
-        let meshCount = events.filter { $0.kind == .mesh }.count
-        let voiceCount = events.filter { $0.kind == .voice }.count
-        let wfCount = events.filter { $0.kind == .workflow }.count
-        let skydiveCount = events.filter { $0.kind == .skydive }.count
-        let daemonCount = events.filter { $0.kind == .daemon }.count
-        let latest = events.first?.title ?? ""
-        return "Session digest (\(events.count) events): \(voiceCount) voice · \(meshCount) mesh · \(wfCount) shifts · \(skydiveCount) skydive · \(daemonCount) daemon. Latest: \(latest)"
+        guard let latest = events.first else { return "Nothing has happened yet." }
+        func count(_ kind: TimelineKind, _ one: String, _ many: String) -> String? {
+            let total = events.filter { $0.kind == kind }.count
+            return total == 0 ? nil : "\(total) \(total == 1 ? one : many)"
+        }
+        let parts = [
+            count(.voice, "voice command", "voice commands"),
+            count(.workflow, "Shift", "Shifts"),
+            count(.skydive, "screen action", "screen actions"),
+            count(.mesh, "agent message", "agent messages"),
+            count(.liveOps, "game tweak", "game tweaks"),
+            count(.daemon, "message from other apps", "messages from other apps"),
+            count(.system, "app event", "app events")
+        ].compactMap { $0 }
+        return "\(parts.joined(separator: ", ")). Latest: \(latest.title)"
     }
 }

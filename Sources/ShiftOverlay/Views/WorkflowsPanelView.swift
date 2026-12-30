@@ -3,152 +3,168 @@ import SwiftUI
 struct WorkflowsPanelView: View {
     let store: ShiftStore
 
+    @State private var openShiftID: String?
+    @State private var isCreating = false
     @State private var newName = ""
     @State private var newVoiceTrigger = ""
     @State private var newSurface: SurfaceKind = .unreal
 
     private var palette: ShiftPalette { store.palette }
+    private var canSave: Bool { !newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Circle().fill(palette.terminalGreen).frame(width: 8, height: 8)
-                    Text("COMPOSABLE WORKFLOWS & TRIGGERS")
-                        .font(.system(size: 12, weight: .bold, design: .monospaced))
-                        .tracking(0.8)
-                        .foregroundStyle(palette.primaryText)
+        StudioPage {
+            StudioSection(
+                title: "Run several steps at once",
+                note: "Start a Shift with one click, or by saying its phrase.",
+                palette: palette
+            ) {
+                if !isCreating {
+                    Button("New Shift") { isCreating = true }
+                        .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
                 }
-                Spacer()
-                Button("Open ~/.config/capslock/workflows") {
-                    store.openConfigFolder("workflows")
-                }
-                .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(palette.footerBackground)
-
-            Rectangle().fill(palette.divider).frame(height: 1)
-
-            ScrollView {
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)],
-                    spacing: 14
-                ) {
-                    ForEach(store.workflows) { workflow in
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack(spacing: 8) {
-                                Text(workflow.name)
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(palette.primaryText)
-                                Spacer()
-                                Text("\"\(workflow.voiceTrigger)\"")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(palette.terminalGreenFill, in: .rect(cornerRadius: 5))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 5)
-                                            .strokeBorder(palette.terminalGreenBorder, lineWidth: 0.75)
-                                    }
-                                    .foregroundStyle(palette.terminalGreen)
-                            }
-
-                            Text(workflow.subtitle)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(palette.secondaryText)
-                                .lineLimit(2)
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                ForEach(workflow.steps) { step in
-                                    HStack(alignment: .top, spacing: 6) {
-                                        Text("→")
-                                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(palette.terminalGreen)
-                                        Text(step.label)
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(palette.primaryText.opacity(0.9))
-                                            .lineLimit(1)
-                                    }
-                                }
-                            }
-
-                            Spacer(minLength: 4)
-
-                            HStack(spacing: 8) {
-                                if let autoSurface = workflow.autoTriggerSurface {
-                                    Button(workflow.autoTriggerEnabled ? "Auto on \(autoSurface.uppercased()) ●" : "Auto-Trigger: Off") {
-                                        store.toggleWorkflowAutoTrigger(workflow.id)
-                                    }
-                                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
-                                }
-                                Spacer()
-                                Button("Run Shift ⏎") {
-                                    store.runWorkflow(workflow)
-                                }
-                                .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
-                            }
-                        }
-                        .padding(15)
-                        .background(palette.cardFill, in: .rect(cornerRadius: 12))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12)
-                                .strokeBorder(workflow.autoTriggerEnabled ? palette.terminalGreenBorder : palette.cardBorder, lineWidth: 1)
+            } content: {
+                VStack(alignment: .leading, spacing: 14) {
+                    if isCreating { creator.padding(.top, 6) }
+                    if store.workflows.isEmpty {
+                        Text("No Shifts yet. Create one to set up your apps in one go.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.secondaryText)
+                    } else {
+                        StudioRows(palette: palette) {
+                            ForEach(store.workflows) { shiftRow($0) }
                         }
                     }
-                }
-                .padding(16)
-            }
-            .scrollIndicators(.hidden)
-
-            Rectangle().fill(palette.divider).frame(height: 1)
-
-            // Quick Workflow Creator
-            HStack(spacing: 8) {
-                TextField("New Shift name (e.g. Blender Lookdev)", text: $newName)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(palette.primaryText)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(palette.cardFill, in: .rect(cornerRadius: 7))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 7).strokeBorder(palette.cardBorder, lineWidth: 1)
-                    }
-
-                TextField("Voice phrase", text: $newVoiceTrigger)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(palette.primaryText)
-                    .frame(width: 150)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(palette.cardFill, in: .rect(cornerRadius: 7))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 7).strokeBorder(palette.cardBorder, lineWidth: 1)
-                    }
-
-                Picker("Surface", selection: $newSurface) {
-                    ForEach([SurfaceKind.unreal, .steam, .spawn, .vr, .blender, .obs]) { s in
-                        Text(s.shortName).tag(s)
+                    StudioQuietButton(title: "Open Shifts folder", palette: palette) {
+                        store.openConfigFolder("workflows")
                     }
                 }
-                .labelsHidden()
-                .frame(width: 95)
-
-                Button("Save Shift", action: createWorkflow)
-                    .buttonStyle(ShiftPrimaryButtonStyle(palette: palette))
-                    .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            .padding(12)
-            .background(palette.footerBackground)
         }
     }
 
-    private func createWorkflow() {
+    private func shiftRow(_ shift: ShiftWorkflow) -> some View {
+        let isOpen = openShiftID == shift.id
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Button {
+                    openShiftID = isOpen ? nil : shift.id
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(palette.secondaryText)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(shift.name)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(palette.primaryText)
+                                .lineLimit(1)
+                            Text("Say \"\(shift.voiceTrigger)\"\(shift.autoTriggerEnabled ? ", or runs by itself" : "")")
+                                .font(.system(size: 12))
+                                .foregroundStyle(palette.secondaryText)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(ShiftCardButtonStyle())
+                .help(shift.subtitle)
+                .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+
+                Button("Run") { store.runWorkflow(shift) }
+                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                    .accessibilityLabel("Run \(shift.name)")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(Array(shift.steps.enumerated()), id: \.element.id) { index, step in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(index + 1)")
+                                .font(.system(size: 12).monospacedDigit())
+                                .foregroundStyle(palette.secondaryText)
+                                .frame(width: 14, alignment: .trailing)
+                            Text(step.label)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(palette.primaryText)
+                        }
+                    }
+                    if let surface = shift.autoTriggerSurface {
+                        let app = SurfaceKind(rawValue: surface)?.displayName ?? surface
+                        Toggle("Run when I switch to \(app)", isOn: Binding(
+                            get: { shift.autoTriggerEnabled },
+                            set: { _ in store.toggleWorkflowAutoTrigger(shift.id) }
+                        ))
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .tint(palette.terminalGreen)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(palette.primaryText)
+                        .padding(.top, 6)
+                    }
+                }
+                .padding(.leading, 34)
+                .padding(.trailing, 14)
+                .padding(.bottom, 14)
+            }
+        }
+    }
+
+    private var creator: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                field("Name") {
+                    StudioTextField(placeholder: "Blender lookdev", text: $newName, palette: palette)
+                        .onSubmit(create)
+                }
+                field("Phrase to say (optional)") {
+                    StudioTextField(placeholder: "lookdev mode", text: $newVoiceTrigger, palette: palette)
+                        .onSubmit(create)
+                }
+                field("App") {
+                    Picker("App", selection: $newSurface) {
+                        ForEach([SurfaceKind.unreal, .steam, .spawn, .vr, .blender, .obs]) {
+                            Text($0.displayName).tag($0)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 140, height: 32)
+                }
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel", action: closeCreator)
+                    .buttonStyle(ShiftSecondaryButtonStyle(palette: palette, compact: true))
+                Button("Save Shift", action: create)
+                    .buttonStyle(ShiftPrimaryButtonStyle(palette: palette, compact: true))
+                    .disabled(!canSave)
+                    .opacity(canSave ? 1 : 0.45)
+            }
+        }
+    }
+
+    private func field(_ label: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(palette.secondaryText)
+            content()
+        }
+    }
+
+    private func create() {
+        guard canSave else { return }
         store.createQuickWorkflow(name: newName, voiceTrigger: newVoiceTrigger, surface: newSurface)
+        closeCreator()
+    }
+
+    private func closeCreator() {
         newName = ""
         newVoiceTrigger = ""
+        isCreating = false
     }
 }
