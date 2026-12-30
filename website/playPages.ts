@@ -3,6 +3,7 @@ import { creatorName, creatorPath, findProfile, findProfileByAuthor, profileType
 import { findCreatorByAuthor } from './creators';
 import { GAME_GOAL_CSS, GAME_GOAL_JS, goalOfTheDay, renderGoal } from './gameGoals';
 import { GAME_LINKS_CSS, platformLabel, renderGameLinks, type GameLink } from './gameLinks';
+import { offersRemix, phoneNote } from './gameNotes';
 import { RENAMED_GAMES_JS } from './renamedGames';
 import { usesDailySeed } from './runs';
 import { aiMadeLabel } from './aiMade';
@@ -628,7 +629,7 @@ export function renderPlayMarkdown(
     `- **Play directly (no download):** ${game.playUrl}`,
     ...(links.length > 0 ? [`- **Also play on:** ${links.map((l) => `[${platformLabel(l.platform)}](${l.url})`).join(', ')}`] : []),
     `- **Open in CAPSLOCK native overlay:** \`${game.portalUri}\``,
-    `- **Remix in Clay:** ${game.remixUrl}`,
+    ...(offersRemix(game.slug) ? [`- **Remix in Clay:** ${game.remixUrl}`] : []),
     creator
       ? `- **Creator:** [${creatorName(creator)}](${origin}${creatorPath(creator)})${findProfile(creator.x) ? ` (@${creator.x})` : ''}`
       : `- **Creator:** @${game.authorHandle}`,
@@ -851,7 +852,7 @@ export function renderGamesDirectoryHtml(
             <span>${usesDailySeed(featured.slug) ? 'Race today’s seed' : 'Play now'}</span>
           </a>
           <a class="btn btn-secondary" href="${escapeHtml(featured.portalUri)}" data-cl-track="portal_launch" data-cl-target="${escapeHtml(featured.slug)}">Open in CAPSLOCK</a>
-          <a class="btn btn-ghost" href="${escapeHtml(featured.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(featured.slug)}">Remix in Clay</a>
+          ${offersRemix(featured.slug) ? `<a class="btn btn-ghost" href="${escapeHtml(featured.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(featured.slug)}">Remix in Clay</a>` : ''}
         </div>
       </div>
     </section>`
@@ -2551,6 +2552,7 @@ export function renderPlayPageHtml(
   const maker = findProfileByAuthor(game.authorHandle);
   const creator = findCreatorByAuthor(game.authorHandle);
   const guide = findGuide(game.slug);
+  const note = phoneNote(game.slug);
 
   const challenge = opts.challenge ?? null;
   const canPost = opts.canPost ?? false;
@@ -2633,17 +2635,21 @@ export function renderPlayPageHtml(
               text: `No. ${game.title} runs directly in your web browser for free with zero download. You can also open it via ${game.portalUri} inside the native CAPSLOCK overlay for full-screen focus and squad voice.`,
             },
           },
-          {
-            '@type': 'Question',
-            name: `Can I remix ${game.title}?`,
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text:
-                game.sourceKind === 'clay'
-                  ? `Yes. ${game.title} runs on Clay.now, where you can remix it in one click.`
-                  : `CAPSLOCK can start a new Clay.now project inspired by ${game.title}. It does not change or copy the original game.`,
-            },
-          },
+          ...(offersRemix(game.slug)
+            ? [
+                {
+                  '@type': 'Question',
+                  name: `Can I remix ${game.title}?`,
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text:
+                      game.sourceKind === 'clay'
+                        ? `Yes. ${game.title} runs on Clay.now, where you can remix it in one click.`
+                        : `CAPSLOCK can start a new Clay.now project inspired by ${game.title}. It does not change or copy the original game.`,
+                  },
+                },
+              ]
+            : []),
           ...(guide
             ? [
                 {
@@ -3450,6 +3456,18 @@ export function renderPlayPageHtml(
       max-width: 58ch;
       text-wrap: pretty;
     }
+    .phone-note {
+      display: none;
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 0.86rem;
+      line-height: 1.45;
+      text-wrap: pretty;
+    }
+    @media (hover: none) and (pointer: coarse) { .phone-note { display: block; } }
 
     .actions {
       display: flex;
@@ -3833,6 +3851,7 @@ ${GAME_GOAL_CSS}
 
         <h1>${escapeHtml(game.title)}</h1>
         <p class="tagline">${escapeHtml(game.tagline)}</p>
+        ${note ? `<p class="phone-note">${escapeHtml(note)}</p>` : ''}
 
         <div class="actions">
           <div class="actions-main">
@@ -3870,10 +3889,14 @@ ${GAME_GOAL_CSS}
             </button>
 
             <div class="more-popover" id="more-popover" role="menu" data-open="0" aria-hidden="true">
-              <a class="more-item" role="menuitem" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(game.slug)}">
+              ${
+                offersRemix(game.slug)
+                  ? `<a class="more-item" role="menuitem" href="${escapeHtml(game.remixUrl)}" target="_blank" rel="noopener" data-cl-track="clay_remix" data-cl-target="${escapeHtml(game.slug)}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
                 <span>Remix in Clay</span>
-              </a>
+              </a>`
+                  : ''
+              }
               <a class="more-item" role="menuitem" href="${escapeHtml(game.pinUri)}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
                 <span>Pin to app</span>

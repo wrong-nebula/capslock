@@ -1,4 +1,5 @@
 import { aiMadeLabel } from './aiMade';
+import { LAST_SHOWN_RANK } from './creatorBadge';
 import { creatorName, creatorPath, findProfile, profileType, type CreatorProfile } from './creatorProfiles';
 import type { RankedCreator } from './creators';
 import {
@@ -73,8 +74,8 @@ function summaryFromGames({ creator, games, remixes }: RankedCreator): string {
 }
 
 /** Opens X with a post that is ready to send. The person can still change it. */
-function shareUrl(name: string, rank: number, total: number, pageUrl: string): string {
-  const text = `${name} is #${rank} of ${total} browser game creators on CAPSLOCK`;
+function shareUrl(name: string, rank: number | null, total: number, pageUrl: string): string {
+  const text = rank ? `${name} is #${rank} of ${total} browser game creators on CAPSLOCK` : `Browser games by ${name}, free to play on CAPSLOCK`;
   return `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(pageUrl)}`;
 }
 
@@ -87,6 +88,7 @@ export function renderCreatorPageHtml(
 ): string {
   const entry = ranking[index];
   const { creator } = entry;
+  const shownRank = index < LAST_SHOWN_RANK ? index + 1 : null;
   const profile = findProfile(creator.x);
   const works = [...entry.games, ...entry.remixes];
   const name = creatorName(creator);
@@ -262,7 +264,7 @@ export function renderCreatorPageHtml(
       <div class="intro">
         <h1>${escapeHtml(name)}</h1>
         <ul class="stats tabular">
-          <li><a href="/creators#${creatorAnchor(creator)}">${renderStat(`#${index + 1}`, `of ${ranking.length} creators`)}</a></li>
+          ${shownRank ? `<li><a href="/creators#${creatorAnchor(creator)}">${renderStat(`#${shownRank}`, `of ${ranking.length} creators`)}</a></li>` : ''}
           ${entry.games.length ? `<li>${renderStat(String(entry.games.length), entry.games.length === 1 ? 'game' : 'games')}</li>` : ''}
           ${entry.remixes.length ? `<li>${renderStat(String(entry.remixes.length), entry.remixes.length === 1 ? 'remix' : 'remixes')}</li>` : ''}
           ${played >= MIN_SHOWN_PLAYS ? `<li>${renderStat(played.toLocaleString('en-US'), 'plays on CAPSLOCK')}</li>` : ''}
@@ -274,7 +276,7 @@ export function renderCreatorPageHtml(
           ${profile?.site ? `<a href="${escapeHtml(profile.site)}" target="_blank" rel="noopener">${escapeHtml(new URL(profile.site).host.replace(/^www\./, ''))}</a>` : ''}
         </div>
         <div class="actions">
-          <a href="${escapeHtml(shareUrl(name, index + 1, ranking.length, canonicalUrl))}" target="_blank" rel="noopener" data-cl-track="x_share" data-cl-target="creator-page">${X_ICON}Share this page on X</a>
+          <a href="${escapeHtml(shareUrl(name, shownRank, ranking.length, canonicalUrl))}" target="_blank" rel="noopener" data-cl-track="x_share" data-cl-target="creator-page">${X_ICON}Share this page on X</a>
         </div>
       </div>
       ${noted.map(({ game, notes }) => renderGame(game, notes)).join('')}
