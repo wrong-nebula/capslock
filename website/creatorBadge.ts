@@ -3,8 +3,8 @@ import { CREATORS, type Creator, type RankedCreator } from './creators';
 import { CREATORS_CHROME_CSS, renderCreatorsTopbar } from './creatorsPage';
 import { SHARED_BASE_CSS, escapeHtml } from './playPages';
 
-/** Below this place the badge leaves the rank out, because nobody shows off being 131st. */
-export const LAST_RANK_ON_BADGE = 50;
+/** Below this place the badge and the creator's page leave the rank out, because nobody shows off being 131st. */
+export const LAST_SHOWN_RANK = 50;
 
 /** Leaves room for wider fonts, because an image on another site uses whatever the visitor has. */
 const WIDTH = 280;
@@ -19,7 +19,7 @@ export function findCreator(handle: string): Creator | null {
 
 /** `rank` starts at 1. Without one, or past the last rank shown, the badge only says the creator is listed. */
 export function renderBadgeSvg(rank: number | null): string {
-  const shown = rank !== null && rank <= LAST_RANK_ON_BADGE;
+  const shown = rank !== null && rank <= LAST_SHOWN_RANK;
   const top = shown ? `Ranked #${rank} on CAPSLOCK` : 'Browser game creator';
   const bottom = shown ? 'Top browser game creators' : 'Listed on CAPSLOCK';
   const font = `font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"`;
@@ -66,9 +66,9 @@ export function renderBadgePageHtml(ranking: RankedCreator[], chosen: Creator | 
   const chosenName = chosen ? creatorName(chosen) : '';
   const note = !chosen
     ? 'An example, for the creator in first place.'
-    : rank !== null && rank <= LAST_RANK_ON_BADGE
+    : rank !== null && rank <= LAST_SHOWN_RANK
       ? `${chosenName} is #${rank} of ${ranking.length}. When the rank changes, the badge changes by itself.`
-      : `The badge shows the rank of the top ${LAST_RANK_ON_BADGE} creators. If ${chosenName} gets there, the rank appears by itself.`;
+      : `The badge shows the rank of the top ${LAST_SHOWN_RANK} creators. If ${chosenName} gets there, the rank appears by itself.`;
 
   return `<!doctype html>
 <html lang="en">
