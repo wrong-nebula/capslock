@@ -35,6 +35,9 @@ final class ShiftStore {
     var experiences: [ExperienceItem] = []
     var integrations: [IntegrationSpec] = []
 
+    /// Studio → Publish
+    @ObservationIgnored lazy var publish = PublishModel()
+
     // Voice & Skydive (GlideCore embedded + conflict-free Glide.app coexistence)
     var isVoiceListening: Bool = false
     var voiceAudioLevel: Float = 0
@@ -862,9 +865,8 @@ final class ShiftStore {
         agents[idx].status = .working
         agents[idx].progress = 0.16
         agents[idx].pendingActionTitle = nil
-        agents[idx].currentTask = "Deploying approved prefab & syncing multiplayer state"
         wakeBackgroundTickerIfNeeded()
-        postBanner("Approved \(agents[idx].handle) — executing live")
+        postBanner("Approved \(agents[idx].handle)")
     }
 
     func dispatchAgent(_ agentID: String, task: String) {
@@ -997,6 +999,10 @@ final class ShiftStore {
             selectedTab = .studio
             selectedStudioSubTab = .voiceSkydive
             scanSkydiveTargets(showOverlay: true)
+        case "open_publish":
+            searchQuery = ""
+            selectedTab = .studio
+            selectedStudioSubTab = .publish
         case "ctx_mesh_grok_claude":
             runMeshRecipe("grok_claude_savi")
             selectedTab = .squad
@@ -1110,6 +1116,18 @@ final class ShiftStore {
             shortcutHint: nil,
             targetID: "live-hotfix",
             actionTag: "propose_ai_hotfix"
+        ))
+
+        commands.append(ShiftCommand(
+            id: "cmd-publish-game",
+            title: "Publish a browser game to itch.io",
+            subtitle: "Checks the folder, shows what would change, and uploads after you agree",
+            category: .contextAction,
+            surface: effectiveSurface,
+            badge: "PUBLISH",
+            shortcutHint: nil,
+            targetID: "publish",
+            actionTag: "open_publish"
         ))
 
         // Top Voice / Skydive + Cross-Vendor Mesh Commands

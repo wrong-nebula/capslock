@@ -100,7 +100,7 @@ struct MenuBarPopoverView: View {
                     tag: pendingAgent.surface.shortName.uppercased(),
                     title: "\(pendingAgent.handle) awaits approval",
                     body: pendingAgent.currentTask,
-                    primaryLabel: "Approve & Deploy",
+                    primaryLabel: "Approve",
                     onApprove: { store.approveAgent(pendingAgent.id) },
                     onSecondary: {
                         store.selectedTab = .squad
